@@ -1,0 +1,16 @@
+git status
+git pull origin main
+git add .
+git commit -m "message"
+git push origin main
+git log --oneline
+
+
+
+
+cd "C:\Users\Sumit kumar\OneDrive\Desktop\teamflow\backend"
+npm run dev
+
+
+cd "C:\Users\Sumit kumar\OneDrive\Desktop\teamflow"
+npm run dev

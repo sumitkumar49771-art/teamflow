@@ -12,9 +12,9 @@ const panel = 'bg-white rounded-2xl p-4 md:p-5 border border-slate-100 shadow-sm
 const prioDot = { High: 'bg-red-500', Medium: 'bg-amber-400', Low: 'bg-emerald-500' }
 
 const Stat = ({ to, icon: Icon, label, value, hint, tone, hintTone = 'text-slate-400' }) => (
-  <Link to={to} className="group flex items-center gap-3.5 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-    <div className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow-lg ${tone}`}><Icon size={21} /></div>
-    <div className="min-w-0"><p className="text-xs text-slate-500">{label}</p><p className="text-2xl font-bold leading-tight">{value}</p><p className={`truncate text-[11px] ${hintTone}`}>{hint}</p></div>
+  <Link to={to} className="group flex flex-col items-start gap-2.5 rounded-2xl border border-slate-100 bg-white/95 p-3.5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:flex-row sm:items-center sm:gap-3.5 sm:p-4">
+    <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow-lg sm:h-12 sm:w-12 ${tone}`}><Icon size={21} /></div>
+    <div className="min-w-0 max-w-full"><p className="truncate text-xs text-slate-500">{label}</p><p className="text-2xl font-bold leading-tight">{value}</p><p className={`truncate text-[11px] ${hintTone}`}>{hint}</p></div>
   </Link>
 )
 
@@ -42,11 +42,14 @@ export default function Dashboard() {
     <div className="flex flex-col gap-4">
       <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 p-5 text-white shadow-lg shadow-indigo-500/20 md:p-6">
         <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/15 blur-3xl" />
+        <div className="pointer-events-none absolute -right-10 -top-12 h-44 w-44 rounded-full border-2 border-white/25" />
+        <div className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full border border-white/15" />
+        <div className="pointer-events-none absolute -bottom-10 -left-8 h-28 w-28 rounded-full border-2 border-white/20" />
         <div className="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-fuchsia-300/20 blur-3xl" />
         <div className="relative flex flex-wrap items-center justify-between gap-5">
           <div className="min-w-0">
             <p className="text-xs font-medium text-white/70">{date}</p>
-            <h1 className="mt-1 text-2xl font-bold md:text-3xl">{hello}, {first}! 👋</h1>
+            <h1 className="mt-1 text-xl font-bold sm:text-2xl md:text-3xl">{hello}, {first}! 👋</h1>
             <p className="mt-1.5 text-sm text-white/85">
               {mine.length ? `You have ${mine.length} open task${mine.length > 1 ? 's' : ''}${dueToday ? `, ${dueToday} due today` : ''}.` : "You're all caught up. Let's make great things happen together."}
             </p>
@@ -55,7 +58,7 @@ export default function Dashboard() {
               <Link to="/projects?new=1" className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-indigo-600 shadow transition hover:bg-indigo-50"><Plus size={15} /> New project</Link>
             </div>
           </div>
-          <div className="flex items-center gap-4 rounded-2xl bg-white/15 px-5 py-4 ring-1 ring-white/25 backdrop-blur">
+          <div className="flex w-full items-center gap-4 rounded-2xl bg-white/15 px-5 py-4 ring-1 ring-white/25 backdrop-blur sm:w-auto">
             <svg width="68" height="68" viewBox="0 0 64 64" className="-rotate-90"><circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,.25)" strokeWidth="7" /><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeDasharray="163.4" strokeDashoffset={163.4 * (1 - pct / 100)} style={{ transition: 'stroke-dashoffset .8s ease' }} /></svg>
             <div><p className="text-2xl font-bold leading-none">{pct}%</p><p className="mt-1 text-xs text-white/75">tasks completed</p></div>
           </div>

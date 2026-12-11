@@ -66,7 +66,7 @@ function Card({ t, onEdit }) {
 function Column({ name, list, onAdd, onEdit }) {
   const { setNodeRef, isOver } = useDroppable({ id: name })
   return (
-    <div ref={setNodeRef} className={`rounded-lg p-2 min-h-40 ${tone[name]} ${isOver ? 'ring-2 ring-indigo-300' : ''}`}>
+    <div ref={setNodeRef} className={`min-h-44 w-[84%] shrink-0 snap-center rounded-xl p-2.5 sm:w-auto sm:shrink sm:min-h-40 sm:rounded-lg sm:p-2 ${tone[name]} ${isOver ? 'ring-2 ring-indigo-300' : ''}`}>
       <p className="text-xs font-semibold mb-2">{name} <span className="text-slate-400 ml-1">{list.length}</span></p>
       <div className="flex flex-col gap-2">{list.map((t) => <Card key={t.id} t={t} onEdit={onEdit} />)}</div>
       <button onClick={() => onAdd(name)} className="mt-2 text-xs text-indigo-600 flex items-center gap-1"><Plus size={12} /> Add Task</button>
@@ -81,7 +81,7 @@ export function Board({ filter = () => true }) {
   return (
     <>
       <DndContext sensors={sensors} onDragEnd={({ active, over }) => over && dispatch(moveTask({ id: active.id, col: over.id }))}>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        <div className="snap-board -mx-1 flex gap-3 overflow-x-auto px-1 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-4">
           {COLS.map((c) => <Column key={c} name={c} list={list.filter((t) => t.col === c)} onAdd={(col) => setModal({ col })} onEdit={setModal} />)}
         </div>
       </DndContext>
@@ -96,13 +96,13 @@ export default function Tasks() {
   return (
     <>
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-        <div><h1 className="text-2xl font-bold">My Tasks</h1><p className="text-sm text-slate-500">Drag cards between columns to update status.{q && ` Search: "${q}"`}</p></div>
-        <div className="flex gap-1 bg-white border border-slate-200 rounded-lg p-1 text-sm">
+        <div><h1 className="text-xl font-bold sm:text-2xl">My Tasks</h1><p className="text-sm text-slate-500">Drag cards between columns to update status.{q && ` Search: "${q}"`}</p></div>
+        <div className="grid w-full grid-cols-2 gap-1 bg-white border border-slate-200 rounded-lg p-1 text-sm sm:flex sm:w-auto">
           {[[true, 'Assigned to me'], [false, 'All tasks']].map(([v, l]) => (
-            <button key={l} onClick={() => setMine(v)} className={`px-3 py-1 rounded-md ${mine === v ? 'bg-indigo-600 text-white' : ''}`}>{l}</button>))}
+            <button key={l} onClick={() => setMine(v)} className={`px-3 py-1.5 rounded-md ${mine === v ? 'bg-indigo-600 text-white' : ''}`}>{l}</button>))}
         </div>
       </div>
-      <div className="bg-white rounded-xl p-4 border border-slate-100">
+      <div className="rounded-2xl border border-slate-100 bg-white/90 p-3 shadow-sm backdrop-blur sm:p-4">
         <Board filter={(t) => (!mine || t.assignee === me.id) && t.title.toLowerCase().includes(q)} />
       </div>
     </>
