@@ -107,6 +107,37 @@ function UserVisual() {
   )
 }
 
+/* ---------- mobile header (the big side panel is hidden on phones) ---------- */
+function MobileHero({ admin, th }) {
+  const chips = admin
+    ? [[Users, '1,284', 'Users'], [FolderKanban, '86', 'Projects'], [BarChart3, '3.2k', 'Tasks']]
+    : [[CheckCircle2, '12', 'Tasks done'], [Activity, '78%', 'Sprint'], [MessageSquare, '4', 'New chats']]
+  return (
+    <div className={`relative overflow-hidden bg-gradient-to-br px-6 pb-14 pt-[max(2.5rem,env(safe-area-inset-top))] text-white lg:hidden ${th.panel}`}>
+      <span className="af-drift pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-white/15 blur-2xl" />
+      <span className="af-drift pointer-events-none absolute -left-20 top-24 h-48 w-48 rounded-full bg-fuchsia-300/20 blur-3xl" style={{ animationDelay: '-6s' }} />
+      <span className="pointer-events-none absolute right-6 top-6 h-24 w-24 rounded-full border border-white/25" />
+      <span className="pointer-events-none absolute right-12 top-12 h-24 w-24 rounded-full border border-white/15" />
+      <div className="relative mx-auto max-w-md">
+        <div className="flex items-center gap-2.5">
+          <span className="grid h-10 w-10 place-items-center rounded-2xl bg-white/20 ring-1 ring-white/30 backdrop-blur"><Zap size={20} /></span>
+          <span className="text-xl font-bold tracking-tight">TeamFlow{admin && ' Admin'}</span>
+        </div>
+        <p className="mt-5 max-w-[16rem] text-[22px] font-semibold leading-snug">{admin ? 'Manage people, projects and access.' : 'Plan, chat and ship with your team.'}</p>
+        <div className="mt-5 grid grid-cols-3 gap-2">
+          {chips.map(([Icon, v, l], i) => (
+            <div key={l} className="af-glass af-float rounded-2xl px-3 py-2.5" style={{ animationDelay: `-${i * 1.7}s` }}>
+              <Icon size={14} className="mb-1.5 text-amber-200" />
+              <p className="text-base font-bold leading-none">{v}</p>
+              <p className="mt-1 text-[10px] text-white/75">{l}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 const Stat = ({ icon: Icon, v, l }) => (
   <div className="rounded-xl bg-white/15 p-2.5 text-white"><Icon size={14} className="mb-1.5 text-amber-200" /><p className="text-base font-bold leading-none">{v}</p><p className="mt-1 text-[10px] text-white/70">{l}</p></div>
 )
@@ -197,9 +228,10 @@ export default function Auth({ portal, mode }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <style>{css}</style>
-      <div className="relative grid place-items-center overflow-hidden p-6" style={{ background: `radial-gradient(60% 45% at 0% 0%, ${admin ? 'rgba(245,158,11,.12)' : 'rgba(99,102,241,.12)'}, transparent), radial-gradient(50% 40% at 100% 100%, ${admin ? 'rgba(234,88,12,.08)' : 'rgba(168,85,247,.09)'}, transparent), #f6f7fb` }}>
-        <form onSubmit={submit} className="af-up w-full max-w-sm">
-          <div className="mb-6 flex items-center gap-2.5">
+      <div className="relative flex flex-col overflow-hidden lg:grid lg:place-items-center lg:p-6" style={{ background: `radial-gradient(60% 45% at 0% 0%, ${admin ? 'rgba(245,158,11,.12)' : 'rgba(99,102,241,.12)'}, transparent), radial-gradient(50% 40% at 100% 100%, ${admin ? 'rgba(234,88,12,.08)' : 'rgba(168,85,247,.09)'}, transparent), #f6f7fb` }}>
+        <MobileHero admin={admin} th={th} />
+        <form onSubmit={submit} className="af-up relative z-10 -mt-8 w-full max-w-md flex-1 self-center rounded-t-[28px] bg-white px-6 pb-10 pt-7 shadow-[0_-14px_40px_-14px_rgba(15,23,42,.35)] lg:mt-0 lg:max-w-sm lg:flex-none lg:rounded-none lg:bg-transparent lg:p-0 lg:shadow-none">
+          <div className="mb-6 hidden items-center gap-2.5 lg:flex">
             <span className={`grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br text-white shadow-lg ${th.logo}`}><Zap size={18} /></span>
             <p className={`text-xl font-bold tracking-tight ${th.brand}`}>TeamFlow{admin && ' Admin'}</p>
           </div>
