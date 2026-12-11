@@ -21,13 +21,15 @@ async function complete({ system, user, messages, maxTokens = 700 }) {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents,
-        generationConfig: { maxOutputTokens: maxTokens * 3 }, // Gemini ke thinking tokens bhi isi limit me ginte hain
+        generationConfig: { maxOutputTokens: maxTokens * 3 }, // Gemini thinking tokens also count against this limit
       }),
     })
   } catch (e) {
     throw httpError(504, e.name === 'AbortError' ? 'AI took too long to answer. Please try again.' : 'Could not reach the AI service.')
   } finally { clearTimeout(timer) }
   if (!res.ok) {
+    const detail = await res.text().catch(() => '')
+    console.error(`Gemini error ${res.status}:`, detail.slice(0, 300))
     if (res.status === 400 || res.status === 401 || res.status === 403) throw httpError(502, 'The AI key was rejected. Check GEMINI_API_KEY in backend/.env.')
     if (res.status === 429) throw httpError(429, 'The AI service is busy right now. Try again in a minute.')
     throw httpError(502, `AI service error (${res.status}).`)

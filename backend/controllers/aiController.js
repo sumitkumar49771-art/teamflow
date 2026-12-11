@@ -79,7 +79,7 @@ exports.help = asyncHandler(async (req, res) => {
           myOpenTasks: open.map((t) => ({ title: String(t.title).slice(0, 80), status: t.status, priority: t.priority, due: t.dueDate ? new Date(t.dueDate).toISOString().slice(0, 10) : null, project: t.project?.name || null })),
         }
         out = { mode: 'ai', text: await ai.complete({ system: helpSystem(ctx), messages: cleanHistory(prior, question), maxTokens: 900 }) }
-           } catch (e) { console.error('AI help failed:', e.message) }
+      } catch (e) { console.error('AI help failed:', e.message) }
     }
   }
   await HelpMessage.create({ user: req.user._id, role: 'user', text: question })

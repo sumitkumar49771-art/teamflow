@@ -9,7 +9,7 @@ import { NotificationBell } from './notifUi'
 import { ProfileMenu, SidebarAccount } from './accountUi'
 
 const Item = ({ tone, icon: Icon, text, ms, onClose, role }) => (
-  <div role={role} className={`anim-toast relative flex max-w-md items-start gap-2.5 overflow-hidden rounded-xl px-4 py-3 text-sm text-white shadow-xl ${tone}`}>
+  <div role={role} className={`anim-toast relative flex w-full max-w-md items-start gap-2.5 overflow-hidden rounded-xl px-4 py-3 text-sm text-white shadow-xl ${tone}`}>
     <Icon size={18} className="mt-0.5 shrink-0" /><span className="flex-1 leading-snug">{text}</span>
     <button onClick={onClose} aria-label="Dismiss" className="-mr-1 shrink-0 rounded p-0.5 text-white/70 hover:text-white"><X size={15} /></button>
     <span className="drain absolute inset-x-0 bottom-0 h-0.5 bg-white/40" style={{ animationDuration: `${ms}ms` }} />
@@ -22,7 +22,7 @@ export function Toast() {
   useEffect(() => { if (!ok) return; const t = setTimeout(() => dispatch(clearNotice()), 3200); return () => clearTimeout(t) }, [ok, dispatch])
   if (!err && !ok) return null
   return (
-    <div className="fixed bottom-4 right-4 z-[60] flex flex-col gap-2">
+    <div className="fixed inset-x-3 bottom-24 z-[60] flex flex-col items-center gap-2 md:inset-x-auto md:bottom-4 md:right-4 md:items-end">
       {ok && <Item key={ok.id} role="status" tone="bg-emerald-600" icon={CheckCircle2} text={ok.text} ms={3200} onClose={() => dispatch(clearNotice())} />}
       {err && <Item key={err} role="alert" tone="bg-red-600" icon={AlertCircle} text={err} ms={5000} onClose={() => dispatch(clearToast())} />}
     </div>
@@ -40,9 +40,10 @@ export default function Layout() {
     ['/team', 'Team', Users], ['/chat', 'Chat', MessageSquare, chatNew], ['/notifications', 'Notifications', Bell, unread],
     ['/analytics', 'Analytics', BarChart3], ['/settings', 'Settings', Settings],
   ]
+  const tabs = [links[0], links[1], links[2], links[4]]
   return (
     <div className="flex min-h-screen">
-      <aside className={`${open ? 'flex fixed inset-y-0 left-0 z-40' : 'hidden'} md:flex md:sticky md:top-0 md:h-screen w-56 shrink-0 flex-col bg-[#1b1f3b] text-slate-300 p-4`}>
+      <aside className={`${open ? 'flex fixed inset-y-0 left-0 z-40' : 'hidden'} md:flex md:sticky md:top-0 md:h-screen w-64 md:w-56 shrink-0 flex-col overflow-y-auto bg-[#1b1f3b] text-slate-300 p-4 pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl md:shadow-none`}>
         <div className="text-white text-xl font-bold mb-8 px-2">TeamFlow</div>
         <nav className="flex flex-col gap-1">
           {links.map(([to, label, Icon, badge]) => (
@@ -56,19 +57,19 @@ export default function Layout() {
         <SidebarAccount roleLabel={me.role} />
       </aside>
       {open && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setOpen(false)} />}
-      <main className="flex-1 p-4 md:p-5 min-w-0">
-        <header className="flex items-center gap-3 mb-5">
-          <button className="md:hidden" onClick={() => setOpen(true)}><Menu size={22} /></button>
+      <main className="flex-1 min-w-0 p-3 pb-28 sm:p-4 sm:pb-28 md:p-5 md:pb-5">
+        <header className="sticky top-0 z-20 -mx-3 mb-4 flex items-center gap-2 border-b border-slate-200/70 bg-[#f6f7fb]/85 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur sm:-mx-4 sm:gap-3 sm:px-4 md:static md:mx-0 md:mb-5 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white shadow-md shadow-indigo-500/30 md:hidden">TF</span>
           <div className="flex-1 max-w-md flex items-center gap-2 bg-white rounded-lg px-3 py-2 text-sm border border-slate-200">
             <Search size={15} className="text-slate-400" />
-            <input className="flex-1 outline-none bg-transparent" placeholder="Search tasks… (press Enter)"
+            <input className="flex-1 outline-none bg-transparent" placeholder="Search tasks…" enterKeyHint="search"
               onKeyDown={(e) => { if (e.key === 'Enter') { nav(`/tasks?q=${encodeURIComponent(e.target.value)}`) } }} />
             <button type="button" onClick={openPalette} title="Command palette" className="hidden sm:inline-flex text-[10px] text-slate-400 border border-slate-200 rounded px-1.5 py-0.5 hover:text-indigo-600 hover:border-indigo-300">{isMac ? '⌘' : 'Ctrl'} K</button>
           </div>
-          <div className="ml-auto flex items-center gap-4">
+          <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-4">
             <span className="hidden sm:flex items-center gap-1.5 text-sm"><i className="h-2 w-2 rounded-full bg-emerald-500" /> Online</span>
             <NotificationBell />
-            <button onClick={() => nav('/projects?new=1')} className="flex items-center gap-1 bg-indigo-600 text-white text-sm rounded-lg px-3 py-2"><Plus size={15} /> New Project</button>
+            <button onClick={() => nav('/projects?new=1')} aria-label="New project" className="flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-2 text-sm text-white shadow-sm shadow-indigo-500/30 active:scale-95 sm:px-3"><Plus size={16} /><span className="hidden sm:inline">New Project</span></button>
             <ProfileMenu settingsTo="/settings" />
           </div>
         </header>
@@ -76,6 +77,23 @@ export default function Layout() {
         <CommandPalette />
         <Outlet />
       </main>
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden">
+        <div className="mx-auto grid max-w-md grid-cols-5">
+          {tabs.map(([to, label, Icon, badge]) => (
+            <NavLink key={to} to={to} end={to === '/'}
+              className={({ isActive }) => `relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium transition-colors ${isActive ? 'text-indigo-600' : 'text-slate-500'}`}>
+              {({ isActive }) => (<>
+                <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${isActive ? 'bg-indigo-50' : ''}`}><Icon size={19} strokeWidth={isActive ? 2.4 : 2} /></span>
+                {label}
+                {badge > 0 && <span className="absolute right-3.5 top-1 min-w-[16px] rounded-full bg-red-500 px-1 text-center text-[10px] leading-4 text-white">{badge}</span>}
+              </>)}
+            </NavLink>
+          ))}
+          <button onClick={() => setOpen(true)} className="flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-slate-500">
+            <span className="grid h-7 w-12 place-items-center rounded-full"><Menu size={19} /></span>More
+          </button>
+        </div>
+      </nav>
     </div>
   )
 }

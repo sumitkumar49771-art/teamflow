@@ -1,5 +1,10 @@
 @import "tailwindcss";
-body { font-family: Inter, system-ui, sans-serif; background: #f6f7fb; color: #1e2235; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { font-family: Inter, system-ui, sans-serif; background: #f6f7fb; color: #1e2235; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; -webkit-font-smoothing: antialiased; }
+button, a, [role="button"] { touch-action: manipulation; }
+/* iOS zooms into inputs under 16px; keep them readable on phones */
+@media (max-width: 767px) { input, select, textarea { font-size: 16px !important } }
+* { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
 
 /* ---- feedback motion: only answers to something the person did or is waiting for ---- */
 @keyframes toast-in { from { opacity: 0; transform: translateY(12px) scale(.98) } to { opacity: 1; transform: none } }
