@@ -1,6 +1,6 @@
 @import "tailwindcss";
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; overflow-x: clip; }
-body { font-family: Inter, system-ui, sans-serif; background: #f6f7fb; color: #1e2235; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; -webkit-font-smoothing: antialiased; }
+body { font-family: Inter, system-ui, sans-serif; background: #eef0fb; color: #1e2235; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; -webkit-font-smoothing: antialiased; }
 button, a, [role="button"] { touch-action: manipulation; }
 /* iOS zooms into inputs under 16px; keep them readable on phones */
 @media (max-width: 767px) { input, select, textarea { font-size: 16px !important } }
@@ -36,7 +36,10 @@ body::before {
     radial-gradient(circle at 2% 62%, transparent 0 calc(var(--u) * 124), rgba(168,85,247,.20) calc(var(--u) * 125) calc(var(--u) * 127), transparent calc(var(--u) * 128)),
     radial-gradient(circle at 88% 92%, rgba(56,189,248,.14) 0 calc(var(--u) * 110), transparent calc(var(--u) * 111)),
     radial-gradient(circle at 88% 92%, transparent 0 calc(var(--u) * 146), rgba(14,165,233,.20) calc(var(--u) * 147) calc(var(--u) * 149), transparent calc(var(--u) * 150)),
-    radial-gradient(circle at 40% 100%, transparent 0 calc(var(--u) * 60), rgba(99,102,241,.14) calc(var(--u) * 61) calc(var(--u) * 62), transparent calc(var(--u) * 63));
+    radial-gradient(circle at 40% 100%, transparent 0 calc(var(--u) * 60), rgba(99,102,241,.14) calc(var(--u) * 61) calc(var(--u) * 62), transparent calc(var(--u) * 63)),
+    radial-gradient(120% 60% at 0% 0%, rgba(165,180,252,.45), transparent 60%),
+    radial-gradient(100% 55% at 100% 100%, rgba(125,211,252,.40), transparent 60%),
+    linear-gradient(165deg, #eef1ff 0%, #f5eeff 50%, #e8f5ff 100%);
 }
 @media (min-width: 768px) {
   /* leave room for the sidebar on desktop so the circles sit in the content area */
