@@ -60,9 +60,9 @@ export default function Layout() {
       <main className="flex-1 min-w-0 p-3 pb-28 sm:p-4 sm:pb-28 md:p-5 md:pb-5">
         <header className="sticky top-0 z-20 -mx-3 mb-4 flex items-center gap-2 border-b border-slate-200/70 bg-[#f6f7fb]/85 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur sm:-mx-4 sm:gap-3 sm:px-4 md:static md:mx-0 md:mb-5 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white shadow-md shadow-indigo-500/30 md:hidden">TF</span>
-          <div className="flex-1 max-w-md flex items-center gap-2 bg-white rounded-lg px-3 py-2 text-sm border border-slate-200">
-            <Search size={15} className="text-slate-400" />
-            <input className="flex-1 outline-none bg-transparent" placeholder="Search tasks…" enterKeyHint="search"
+          <div className="flex min-w-0 flex-1 max-w-md items-center gap-2 bg-white rounded-lg px-3 py-2 text-sm border border-slate-200">
+            <Search size={15} className="shrink-0 text-slate-400" />
+            <input className="min-w-0 flex-1 outline-none bg-transparent" placeholder="Search tasks…" enterKeyHint="search"
               onKeyDown={(e) => { if (e.key === 'Enter') { nav(`/tasks?q=${encodeURIComponent(e.target.value)}`) } }} />
             <button type="button" onClick={openPalette} title="Command palette" className="hidden sm:inline-flex text-[10px] text-slate-400 border border-slate-200 rounded px-1.5 py-0.5 hover:text-indigo-600 hover:border-indigo-300">{isMac ? '⌘' : 'Ctrl'} K</button>
           </div>

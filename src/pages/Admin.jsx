@@ -58,7 +58,7 @@ export default function AdminDashboard() {
         <Kpi icon={Hourglass} label="Overdue" value={s.overdue} alert={s.overdue > 0} tone="from-rose-500 to-red-500 shadow-red-500/30" />
       </div>
 
-      <div className="grid items-start gap-4 xl:grid-cols-[1.6fr_1fr]">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <TeamPerformance rows={s.performance} />
         <AiAssistant />
       </div>

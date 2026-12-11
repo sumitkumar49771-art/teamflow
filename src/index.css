@@ -1,5 +1,5 @@
 @import "tailwindcss";
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; overflow-x: clip; }
 body { font-family: Inter, system-ui, sans-serif; background: #f6f7fb; color: #1e2235; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; -webkit-font-smoothing: antialiased; }
 button, a, [role="button"] { touch-action: manipulation; }
 /* iOS zooms into inputs under 16px; keep them readable on phones */
@@ -43,5 +43,5 @@ body::before {
   body::before { left: 14rem }
 }
 /* kanban: swipe sideways on phones, snap one column at a time */
-.snap-board { scroll-snap-type: x mandatory; scrollbar-width: none }
+.snap-board { scroll-snap-type: x mandatory; scroll-padding-inline: .75rem; scrollbar-width: none }
 .snap-board::-webkit-scrollbar { display: none }

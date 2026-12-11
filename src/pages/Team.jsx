@@ -10,7 +10,7 @@ export default function Team() {
   return (
     <>
       <div className="mb-4"><h1 className="text-2xl font-bold">Team</h1><p className="text-sm text-slate-500">{team.length} members. Teammates join by registering on the sign-up page.</p></div>
-      <div className="grid xl:grid-cols-[1fr_360px] gap-4">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-4">
         <div className={`${card} overflow-x-auto`}>
           <table className="w-full text-sm">
             <thead><tr className="text-left text-slate-500"><th className="pb-2">Member</th><th>Role</th><th>Open tasks</th></tr></thead>

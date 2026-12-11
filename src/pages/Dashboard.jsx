@@ -65,7 +65,7 @@ export default function Dashboard() {
         </div>
       </section>
 
-      <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex min-w-0 flex-col gap-4">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat to="/projects" icon={Folder} label="Total Projects" value={projects.length} hint="Your workspaces" tone="from-blue-500 to-blue-600 shadow-blue-500/30" />

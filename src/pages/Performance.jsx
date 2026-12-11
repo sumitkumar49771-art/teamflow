@@ -155,7 +155,7 @@ export function TeamPerformance({ rows }) {
 export function TeamPerformancePanel() {
   const tasks = useSelector((s) => s.tasks); const s = useApi('/analytics/summary', [tasks], 30000)
   return (
-    <div className="mt-4 grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+    <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
       <TeamPerformance rows={s?.performance} />
       <AutoAnalysis items={s?.insights} />
     </div>

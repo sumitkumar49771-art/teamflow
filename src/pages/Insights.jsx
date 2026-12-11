@@ -83,7 +83,7 @@ export function Analytics() {
         <Kpi icon={Percent} label="Completion rate" value={`${pct}%`} tone={admin ? 'from-amber-400 to-orange-500 shadow-amber-500/30' : 'from-indigo-500 to-violet-600 shadow-indigo-500/30'} />
         <Kpi icon={Hourglass} label="Overdue" value={overdue} tone="from-rose-500 to-red-500 shadow-red-500/30" />
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className={box}><Title sub="Where every task currently sits">Tasks by status</Title>
           <div className="h-60"><ResponsiveContainer><BarChart data={byCol} margin={{ left: -18, top: 8 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef0f6" /><XAxis dataKey="name" {...axis} /><YAxis allowDecimals={false} width={30} {...axis} />
@@ -99,7 +99,7 @@ export function Analytics() {
           </AreaChart></ResponsiveContainer></div></div>
 
         <div className={box}><Title sub="How urgent your work is">Priority split</Title>
-          <div className="flex items-center gap-6">
+          <div className="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
             <div className="relative h-48 w-48 shrink-0">
               <ResponsiveContainer><PieChart>
                 <Pie data={tasks.length ? byPrio : [{ name: 'None', v: 1 }]} dataKey="v" nameKey="name" innerRadius={58} outerRadius={84} paddingAngle={tasks.length ? 3 : 0} stroke="none" cornerRadius={5}>
@@ -108,7 +108,7 @@ export function Analytics() {
               </PieChart></ResponsiveContainer>
               <div className="pointer-events-none absolute inset-0 grid place-items-center text-center"><div><p className="text-2xl font-bold leading-none">{tasks.length}</p><p className="mt-1 text-[11px] text-slate-400">tasks</p></div></div>
             </div>
-            <ul className="flex flex-1 flex-col gap-3 text-sm">
+            <ul className="flex w-full min-w-0 flex-1 flex-col gap-3 text-sm">
               {byPrio.map((d) => (
                 <li key={d.name} className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full" style={{ background: pc[d.name] }} /><span className="flex-1 text-slate-600">{d.name}</span>
                   <b>{d.v}</b><span className="w-10 text-right text-xs text-slate-400">{tasks.length ? Math.round((100 * d.v) / tasks.length) : 0}%</span></li>))}

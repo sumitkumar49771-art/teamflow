@@ -81,7 +81,7 @@ export function Board({ filter = () => true }) {
   return (
     <>
       <DndContext sensors={sensors} onDragEnd={({ active, over }) => over && dispatch(moveTask({ id: active.id, col: over.id }))}>
-        <div className="snap-board -mx-1 flex gap-3 overflow-x-auto px-1 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-4">
+        <div className="snap-board -mx-3 flex gap-3 overflow-x-auto px-3 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-4">
           {COLS.map((c) => <Column key={c} name={c} list={list.filter((t) => t.col === c)} onAdd={(col) => setModal({ col })} onEdit={setModal} />)}
         </div>
       </DndContext>
