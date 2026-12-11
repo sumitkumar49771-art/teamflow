@@ -56,5 +56,6 @@ aiR.get('/status', aiC.status)
 aiR.post('/team-report', authorize('admin'), validate(s.teamReport), aiC.teamReport)
 aiR.post('/ask', authorize('admin'), validate(s.ask), aiC.ask)
 aiR.post('/my-plan', aiC.myPlan)
+aiR.route('/help').get(aiC.helpHistory).delete(aiC.helpClear).post(validate(s.help), aiC.help) // any signed-in user: their own help chat
 
 module.exports = { authR, userR, projR, taskR, notifR, chatR, anaR, aiR }

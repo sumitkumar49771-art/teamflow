@@ -216,7 +216,7 @@ export default function Auth({ portal, mode }) {
           <Row label="Password"><Input th={th} icon={Lock} type={pwType} value={f.password} onChange={set('password')} placeholder="••••••••" autoComplete={reg ? 'new-password' : 'current-password'} right={eye} required /></Row>
           {reg && f.password && <Strength pw={f.password} />}
           {reg && <Row label="Confirm password"><Input th={th} icon={Lock} type={pwType} value={f.confirm} onChange={set('confirm')} placeholder="Repeat password" autoComplete="new-password" required /></Row>}
-          {reg && admin && <Row label="Admin code" hint="backend/.env → ADMIN_CODE"><Input th={th} icon={KeyRound} type="password" value={f.adminCode} onChange={set('adminCode')} placeholder="Enter admin code" required /></Row>}
+          {reg && admin && <Row label="Admin code"><Input th={th} icon={KeyRound} type="password" value={f.adminCode} onChange={set('adminCode')} placeholder="Enter admin code" required /></Row>}
 
           {(local || error) && (
             <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-600"><AlertCircle size={16} className="mt-0.5 shrink-0" /><span>{local || error}</span></div>

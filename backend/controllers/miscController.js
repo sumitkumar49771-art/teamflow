@@ -22,7 +22,8 @@ exports.clearAll = asyncHandler(async (req, res) => { await Notification.deleteM
 exports.messages = asyncHandler(async (req, res) => {
   const channel = resolveChannel(req.user, { channel: req.query.channel, to: req.query.with })
   const rows = await Message.find({ channel }).sort('-createdAt').limit(100).populate('sender', 'name')
-  res.json({ channel, messages: rows.reverse().map((m) => ({ id: m.id, channel, text: m.text, createdAt: m.createdAt, sender: { id: m.sender.id, name: m.sender.name } })) })
+  // a sender whose account was deleted populates to null: show "Deleted user" instead of crashing the whole channel
+  res.json({ channel, messages: rows.reverse().map((m) => ({ id: m.id, channel, text: m.text, createdAt: m.createdAt, sender: m.sender ? { id: m.sender.id, name: m.sender.name } : { id: null, name: 'Deleted user' } })) })
 })
 exports.sendMessage = asyncHandler(async (req, res) => {
   const msg = await saveMessage(req.user, resolveChannel(req.user, req.body), req.body.text)

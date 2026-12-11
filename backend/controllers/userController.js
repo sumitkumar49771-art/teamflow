@@ -1,12 +1,13 @@
 const User = require('../models/User')
 const Task = require('../models/Task')
 const Notification = require('../models/Notification')
+const HelpMessage = require('../models/HelpMessage')
 const { asyncHandler, httpError } = require('../utils/http')
 const { upload } = require('../services/cloudinary')
 
 const cleanup = async (id) => {
   await Task.updateMany({ assignee: id }, { $unset: { assignee: 1 } })
-  await Notification.deleteMany({ user: id }); await User.findByIdAndDelete(id)
+  await Notification.deleteMany({ user: id }); await HelpMessage.deleteMany({ user: id }); await User.findByIdAndDelete(id)
 }
 exports.list = asyncHandler(async (_req, res) => res.json({ users: await User.find().sort('name') }))
 exports.updateMe = asyncHandler(async (req, res) => {

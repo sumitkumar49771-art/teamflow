@@ -310,4 +310,49 @@ describe('ai assistant (no key configured: graceful fallbacks)', () => {
     assert.equal(r.status, 200); assert.equal(r.body.mode, 'auto'); assert.ok(Array.isArray(r.body.plan))
     r.body.plan.forEach((p) => { assert.ok(p.id && p.title && p.why) })
   })
+  it('help chat works for any signed-in member without an AI key', async () => {
+    assert.equal((await api.post('/api/ai/help').send({ question: 'hi' })).status, 401)
+    assert.equal((await as('post', '/api/ai/help', U.B.token).send({ question: '  ' })).status, 400)
+    const r = await as('post', '/api/ai/help', U.B.token).send({ question: 'task kaise banau' })
+    assert.equal(r.status, 200); assert.equal(r.body.mode, 'auto'); assert.match(r.body.text, /Add Task/)
+    assert.equal((await as('post', '/api/ai/help', U.A.token).send({ question: 'How do I change my password?' })).status, 200)
+  })
+})
+
+describe('chat keeps working after a sender deletes their account', () => {
+  it('shows "Deleted user" instead of failing with a server error', async () => {
+    await mongoose.model('Message').create({ channel: 'general', sender: new mongoose.Types.ObjectId(), text: 'ghost message' })
+    const r = await as('get', '/api/chat/messages?channel=general', U.B.token)
+    assert.equal(r.status, 200)
+    assert.ok(r.body.messages.some((m) => m.text === 'ghost message' && m.sender.name === 'Deleted user'))
+  })
+})
+
+describe('DM notifications', () => {
+  it('tells the other person once per sender, never for #general, and again after it was read', async () => {
+    const P = await reg('Dm Sender', 'dms@t.com'), R = await reg('Dm Receiver', 'dmr@t.com')
+    const mine = async () => (await as('get', '/api/notifications', R.token)).body.notifications.filter((n) => /sent you a message/.test(n.text))
+    await as('post', '/api/chat/messages', P.token).send({ to: R.user.id, text: 'hi' })
+    await as('post', '/api/chat/messages', P.token).send({ to: R.user.id, text: 'hi again' })
+    await as('post', '/api/chat/messages', P.token).send({ channel: 'general', text: 'hello all' })
+    let list = await mine()
+    assert.equal(list.length, 1); assert.equal(list[0].link, `/chat?with=${P.user.id}`)
+    assert.equal((await as('get', '/api/notifications', P.token)).body.notifications.some((n) => /sent you a message/.test(n.text)), false)
+    await as('patch', `/api/notifications/${list[0]._id}/read`, R.token)
+    await as('post', '/api/chat/messages', P.token).send({ to: R.user.id, text: 'still there?' })
+    assert.equal((await mine()).length, 2)
+  })
+})
+
+describe('AI Help history', () => {
+  it('is saved per user, returned in order, private, and can be cleared', async () => {
+    const A = await reg('Help One', 'h1@t.com'), B = await reg('Help Two', 'h2@t.com')
+    assert.equal((await api.get('/api/ai/help')).status, 401)
+    await as('post', '/api/ai/help', A.token).send({ question: 'how do I add a task?' })
+    const r = await as('get', '/api/ai/help', A.token)
+    assert.deepEqual(r.body.messages.map((m) => m.role), ['user', 'ai']); assert.match(r.body.messages[1].text, /Add Task/)
+    assert.equal((await as('get', '/api/ai/help', B.token)).body.messages.length, 0)
+    assert.equal((await as('delete', '/api/ai/help', A.token)).status, 200)
+    assert.equal((await as('get', '/api/ai/help', A.token)).body.messages.length, 0)
+  })
 })

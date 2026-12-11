@@ -49,7 +49,7 @@ export default function AiAssistant() {
             <p className="flex items-center gap-1.5 text-xs text-slate-400"><i className={`h-1.5 w-1.5 rounded-full ${live ? 'bg-emerald-500' : 'bg-amber-400'}`} />{status ? (live ? 'Connected' : 'Built-in analysis mode') : 'Checking…'}</p></div>
         </div>
         <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs" role="group" aria-label="Report language">
-          {[['en', 'English'], ['hinglish', 'Hinglish']].map(([k, l]) => <button key={k} onClick={() => setLang(k)} aria-pressed={lang === k} className={`rounded-md px-2.5 py-1 font-medium transition ${lang === k ? 'bg-white text-amber-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>{l}</button>)}
+          {[['en', 'English'], ['hinglish', 'Hinglish']].map(([k, l]) => <button key={k} onClick={() => setLang(k)} disabled={k === 'hinglish' && !!status && !live} title={k === 'hinglish' && status && !live ? 'Hinglish reports need the AI key' : undefined} aria-pressed={lang === k} className={`rounded-md px-2.5 py-1 font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${lang === k ? 'bg-white text-amber-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>{l}</button>)}
         </div>
       </div>
 

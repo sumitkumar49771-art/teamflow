@@ -39,6 +39,7 @@ export default function App() {
         <Route path="projects" element={<AdminProjects />} />
         <Route path="tasks" element={<AdminTasks />} />
         <Route path="analytics" element={<Analytics />} />
+        <Route path="chat" element={<Chat />} />
         <Route path="settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/admin" replace />} />

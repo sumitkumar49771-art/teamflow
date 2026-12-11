@@ -30,6 +30,7 @@ module.exports = {
   task, taskUpdate: task.partial(), move: z.object({ status: z.enum(STATUS) }),
   teamReport: z.object({ lang: z.enum(['en', 'hinglish']).default('en') }),
   ask: z.object({ question: z.string().trim().min(3).max(300) }),
+  help: z.object({ question: z.string().trim().min(1).max(500) }),
   comment: z.object({ text: z.string().trim().min(1).max(1000) }),
   message: z.object({ channel: z.string().max(100).optional(), to: id.optional(), text: z.string().trim().min(1).max(2000) })
     .refine((m) => m.channel || m.to, 'channel or to is required'),

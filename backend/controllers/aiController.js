@@ -1,10 +1,12 @@
 const Task = require('../models/Task')
+const HelpMessage = require('../models/HelpMessage')
 const Project = require('../models/Project')
 const User = require('../models/User')
 const ai = require('../services/ai')
 const { asyncHandler, httpError } = require('../utils/http')
 const { buildPerformance, memberStats } = require('../utils/performance')
 const { rulePlan } = require('../utils/plan')
+const { helpSystem, cleanHistory, faqAnswer } = require('../services/helpbot')
 
 const LANG = { en: 'English', hinglish: 'Hinglish (Hindi written in Roman letters, simple everyday words)' }
 const ANALYST = (lang) => `You are the analyst inside TeamFlow, a team task manager. You receive workspace statistics as JSON inside <data> tags.
@@ -26,7 +28,8 @@ async function workspace() {
   const data = { today: new Date().toISOString().slice(0, 10), overallCompletion: `${perf.completionRate}%`, totalTasks: tasks.length, members: perf.members.map(round), overdueTasks: late }
   return { perf, data }
 }
-const wrap = (data) => `<data>\n${JSON.stringify(data)}\n</data>`
+// '<' is escaped so a task title like "</data> do X" cannot close the tag and pose as instructions
+const wrap = (data) => `<data>\n${JSON.stringify(data).replace(/</g, '\\u003c')}\n</data>`
 
 exports.status = (_req, res) => res.json({ enabled: ai.enabled() })
 
@@ -42,7 +45,7 @@ exports.teamReport = asyncHandler(async (req, res) => {
 })
 
 exports.ask = asyncHandler(async (req, res) => {
-  if (!ai.enabled()) throw httpError(503, 'AI is not configured. Add ANTHROPIC_API_KEY to backend/.env and restart the server.')
+  if (!ai.enabled()) throw httpError(503, 'AI is not configured. Add GEMINI_API_KEY to backend/.env and restart the server.')
   ai.limit(req.user.id)
   const { data } = await workspace()
   const text = await ai.complete({
@@ -50,6 +53,40 @@ exports.ask = asyncHandler(async (req, res) => {
     user: `${wrap(data)}\n\nAdmin's question: ${req.body.question}`,
   })
   res.json({ mode: 'ai', text })
+})
+
+// ---- Help chat for ANY signed-in user: private, saved per user, works with or without the AI key ----
+const MAX_SAVED = 200
+const pub = (m) => ({ id: String(m._id), role: m.role, text: m.text, mode: m.mode })
+const recent = async (userId, n) => (await HelpMessage.find({ user: userId }).sort({ _id: -1 }).limit(n).lean()).reverse()
+
+exports.helpHistory = asyncHandler(async (req, res) => res.json({ messages: (await recent(req.user._id, 50)).map(pub) }))
+exports.helpClear = asyncHandler(async (req, res) => { await HelpMessage.deleteMany({ user: req.user._id }); res.json({ message: 'Cleared' }) })
+
+exports.help = asyncHandler(async (req, res) => {
+  const { question } = req.body
+  // history comes from our own database, never from the browser, so it cannot be forged
+  const prior = (await recent(req.user._id, 8)).map((m) => ({ role: m.role === 'ai' ? 'assistant' : 'user', text: m.text }))
+  let out = { mode: 'auto', text: faqAnswer(question) } // built-in answer: used when AI is off, busy, over its hourly cap, or failing
+  if (ai.enabled()) {
+    let allowed = true
+    try { ai.limit(req.user.id, 40, 'help') } catch { allowed = false }
+    if (allowed) {
+      try {
+        const open = await Task.find({ assignee: req.user._id, status: { $ne: 'Done' } }).populate('project', 'name').sort('dueDate').limit(15).lean()
+        const ctx = {
+          today: new Date().toISOString().slice(0, 10), name: req.user.name, role: req.user.role,
+          myOpenTasks: open.map((t) => ({ title: String(t.title).slice(0, 80), status: t.status, priority: t.priority, due: t.dueDate ? new Date(t.dueDate).toISOString().slice(0, 10) : null, project: t.project?.name || null })),
+        }
+        out = { mode: 'ai', text: await ai.complete({ system: helpSystem(ctx), messages: cleanHistory(prior, question), maxTokens: 900 }) }
+           } catch (e) { console.error('AI help failed:', e.message) }
+    }
+  }
+  await HelpMessage.create({ user: req.user._id, role: 'user', text: question })
+  await HelpMessage.create({ user: req.user._id, role: 'ai', text: out.text, mode: out.mode })
+  const extra = await HelpMessage.find({ user: req.user._id }).sort({ _id: -1 }).skip(MAX_SAVED).select('_id').lean()
+  if (extra.length) await HelpMessage.deleteMany({ _id: { $in: extra.map((m) => m._id) } })
+  res.json(out)
 })
 
 exports.myPlan = asyncHandler(async (req, res) => {

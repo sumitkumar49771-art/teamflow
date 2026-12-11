@@ -9,6 +9,7 @@ import { fmt } from '../ui'
 const KINDS = [
   [/assigned you/i, { label: 'Assigned', icon: UserCheck, tone: 'bg-indigo-100 text-indigo-600' }],
   [/marked done/i, { label: 'Completed', icon: CheckCircle2, tone: 'bg-emerald-100 text-emerald-600' }],
+  [/sent you a message/i, { label: 'Message', icon: MessageSquare, tone: 'bg-amber-100 text-amber-600' }],
   [/commented/i, { label: 'Comment', icon: MessageSquare, tone: 'bg-sky-100 text-sky-600' }],
   [/new project/i, { label: 'Project', icon: FolderPlus, tone: 'bg-violet-100 text-violet-600' }],
 ]

@@ -34,9 +34,10 @@ export default function Layout() {
   const [open, setOpen] = useState(false)
   const mine = useSelector((s) => s.tasks.filter((t) => t.assignee === me.id && t.col !== 'Done').length)
   const unread = useSelector((s) => s.notifications.items.filter((n) => !n.read).length)
+  const chatNew = useSelector((s) => s.notifications.items.filter((n) => !n.read && (n.link || '').startsWith('/chat')).length)
   const links = [
     ['/', 'Dashboard', LayoutDashboard], ['/projects', 'Projects', FolderKanban], ['/tasks', 'My Tasks', CheckSquare, mine],
-    ['/team', 'Team', Users], ['/chat', 'Chat', MessageSquare], ['/notifications', 'Notifications', Bell, unread],
+    ['/team', 'Team', Users], ['/chat', 'Chat', MessageSquare, chatNew], ['/notifications', 'Notifications', Bell, unread],
     ['/analytics', 'Analytics', BarChart3], ['/settings', 'Settings', Settings],
   ]
   return (

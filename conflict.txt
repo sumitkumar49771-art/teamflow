@@ -1,5 +1,6 @@
-<<<<<<< HEAD
-This is the updated main version.
-=======
-This is the main version.
->>>>>>> feature-conflict
+git status
+git pull origin main
+git add .
+git commit -m "message"
+git push origin main
+git log --oneline
