@@ -1,0 +1,58 @@
+const Notification = require('../models/Notification')
+const Message = require('../models/Message')
+const Task = require('../models/Task')
+const Project = require('../models/Project')
+const User = require('../models/User')
+const { asyncHandler, httpError } = require('../utils/http')
+const { resolveChannel, saveMessage, deliver } = require('../services/chat')
+const { getIo } = require('../services/notify')
+const { STATUS } = require('../utils/schemas')
+
+exports.notifications = asyncHandler(async (req, res) => {
+  const items = await Notification.find({ user: req.user._id }).sort('-createdAt').limit(100)
+  res.json({ notifications: items, unread: items.filter((n) => !n.read).length })
+})
+exports.readOne = asyncHandler(async (req, res) => {
+  const n = await Notification.findOneAndUpdate({ _id: req.params.id, user: req.user._id }, { read: true }, { new: true })
+  if (!n) throw httpError(404, 'Notification not found'); res.json({ notification: n })
+})
+exports.readAll = asyncHandler(async (req, res) => { await Notification.updateMany({ user: req.user._id, read: false }, { read: true }); res.json({ message: 'All marked read' }) })
+exports.clearAll = asyncHandler(async (req, res) => { await Notification.deleteMany({ user: req.user._id }); res.json({ message: 'Cleared' }) })
+
+exports.messages = asyncHandler(async (req, res) => {
+  const channel = resolveChannel(req.user, { channel: req.query.channel, to: req.query.with })
+  const rows = await Message.find({ channel }).sort('-createdAt').limit(100).populate('sender', 'name')
+  res.json({ channel, messages: rows.reverse().map((m) => ({ id: m.id, channel, text: m.text, createdAt: m.createdAt, sender: { id: m.sender.id, name: m.sender.name } })) })
+})
+exports.sendMessage = asyncHandler(async (req, res) => {
+  const msg = await saveMessage(req.user, resolveChannel(req.user, req.body), req.body.text)
+  deliver(getIo(), msg); res.status(201).json({ message: msg })
+})
+
+const { buildPerformance, personalInsights } = require('../utils/performance')
+const snapshot = () => Promise.all([Task.find().lean(), Project.find().select('name').lean(), User.find().select('name email role title').lean()])
+
+exports.summary = asyncHandler(async (_req, res) => {
+  const [tasks, projectDocs, users] = await snapshot()
+  const projects = projectDocs.length
+  const now = Date.now(), done = tasks.filter((t) => t.status === 'Done')
+  const perf = buildPerformance(users, tasks, projectDocs, now)
+  res.json({
+    projects, totalTasks: tasks.length, completed: done.length, pending: tasks.length - done.length,
+    overdue: tasks.filter((t) => t.status !== 'Done' && t.dueDate && t.dueDate < now).length,
+    completionRate: perf.completionRate,
+    byStatus: Object.fromEntries(STATUS.map((s) => [s, tasks.filter((t) => t.status === s).length])),
+    byPriority: Object.fromEntries(['High', 'Medium', 'Low'].map((p) => [p, tasks.filter((t) => t.priority === p).length])),
+    weekly: [3, 2, 1, 0].map((ago, i) => ({ week: `Week ${i + 1}`, completed: done.filter((t) => t.completedAt && Math.floor((now - t.completedAt) / 6048e5) === ago).length })),
+    workload: users.map((u) => ({ id: u._id, name: u.name, open: tasks.filter((t) => String(t.assignee) === String(u._id) && t.status !== 'Done').length, done: done.filter((t) => String(t.assignee) === String(u._id)).length })),
+    performance: perf.members, insights: perf.insights, recent: perf.recent,
+  })
+})
+
+// Any signed-in member can see their OWN completion stats (never other people's).
+exports.myProgress = asyncHandler(async (req, res) => {
+  const [tasks, projectDocs, users] = await snapshot()
+  const perf = buildPerformance(users, tasks, projectDocs)
+  const me = perf.members.find((m) => m.id === req.user.id)
+  res.json({ me, teamRate: perf.completionRate, insights: personalInsights(me, perf.completionRate) })
+})

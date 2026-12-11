@@ -1,0 +1,159 @@
+import { configureStore, createSlice, createAsyncThunk, combineReducers, isRejected, isAnyOf } from '@reduxjs/toolkit'
+import { useSelector } from 'react-redux'
+import { api, setToken, getToken, setAuthFailHandler } from './api'
+import { connectSocket, disconnectSocket } from './socket'
+
+export const COLS = ['To Do', 'In Progress', 'Review', 'Done']
+export const ACCESS = ['admin', 'member']
+
+// ---- backend → frontend shapes -------------------------------------------
+const day = (d) => (d ? String(d).slice(0, 10) : '')
+const nUser = (u) => ({ id: u.id || u._id, name: u.name, email: u.email, role: u.title || 'Member', access: u.role, avatar: u.avatar })
+const nProject = (p) => ({ id: p._id, name: p.name, desc: p.description || '', status: p.status, due: day(p.dueDate), owner: p.owner?._id || p.owner, ownerName: p.owner?.name || '' })
+const nTask = (t) => ({
+  id: t._id, title: t.title, project: t.project?._id || t.project || '', assignee: t.assignee?._id || t.assignee || '',
+  priority: t.priority, col: t.status, due: day(t.dueDate), doneAt: day(t.completedAt) || undefined,
+})
+const nNotif = (n) => ({ id: n._id, text: n.text, time: n.createdAt, read: n.read, link: n.link || '' })
+const toTask = (f) => ({ title: f.title, project: f.project || null, assignee: f.assignee || null, priority: f.priority, status: f.col, dueDate: f.due || null })
+const toProject = (f) => ({ name: f.name, description: f.desc || '', status: f.status, dueDate: f.due || null })
+
+// ---- thunks ----------------------------------------------------------------
+const run = (fn) => async (arg, { rejectWithValue, dispatch }) => {
+  try { return await fn(arg, dispatch) } catch (e) { return rejectWithValue(e.response?.data?.message || e.message) }
+}
+const T = (name, fn) => createAsyncThunk(name, run(fn))
+const signIn = (path) => async (body) => { const { data } = await api.post(path, body); setToken(data.token); return nUser(data.user) }
+
+export const boot = createAsyncThunk('auth/boot', async () => {
+  if (!getToken()) return null
+  try { return nUser((await api.get('/auth/me')).data.user) } catch { setToken(null); return null }
+})
+export const login = T('auth/login', signIn('/auth/login'))
+export const register = T('auth/register', signIn('/auth/register'))
+export const adminLogin = T('auth/adminLogin', signIn('/auth/admin/login'))
+export const adminRegister = T('auth/adminRegister', signIn('/auth/admin/register'))
+export const loadAll = T('data/loadAll', async () => {
+  const [u, p, t, n] = await Promise.all([api.get('/users'), api.get('/projects'), api.get('/tasks'), api.get('/notifications')])
+  return { team: u.data.users.map(nUser), projects: p.data.projects.map(nProject), tasks: t.data.tasks.map(nTask), notifications: n.data.notifications.map(nNotif) }
+})
+export const fetchTasks = T('tasks/fetch', async () => (await api.get('/tasks')).data.tasks.map(nTask))
+export const addProject = T('projects/add', async (f) => nProject((await api.post('/projects', toProject(f))).data.project))
+export const updateProject = T('projects/update', async (f) => nProject((await api.patch(`/projects/${f.id}`, toProject(f))).data.project))
+export const removeProject = T('projects/remove', async (id) => { await api.delete(`/projects/${id}`); return id })
+export const addTask = T('tasks/add', async (f) => nTask((await api.post('/tasks', toTask(f))).data.task))
+export const updateTask = T('tasks/update', async (f) => nTask((await api.patch(`/tasks/${f.id}`, toTask(f))).data.task))
+export const removeTask = T('tasks/remove', async (id) => { await api.delete(`/tasks/${id}`); return id })
+export const setRole = T('team/role', async ({ id, role }) => nUser((await api.patch(`/users/${id}/role`, { role })).data.user))
+export const removeMember = T('team/remove', async (id) => { await api.delete(`/users/${id}`); return id })
+export const updateProfile = T('auth/profile', async (b) => nUser((await api.patch('/users/me', b)).data.user))
+export const setPassword = T('auth/password', async (b) => { await api.patch('/users/me/password', b) })
+export const deleteAccount = T('auth/delete', async (_a, dispatch) => { await api.delete('/users/me'); dispatch(logout()) })
+export const markAllRead = T('notifs/readAll', async () => { await api.patch('/notifications/read-all') })
+export const clearNotifications = T('notifs/clear', async () => { await api.delete('/notifications') })
+export const loadMessages = T('chat/load', async (channel) => (await api.get('/chat/messages', { params: { channel } })).data.messages)
+export const sendMessage = T('chat/send', async ({ channel, text }) => (await api.post('/chat/messages', { channel, text })).data.message)
+
+// optimistic drag & drop: move locally first, then confirm with the server
+export const moveTask = ({ id, col }) => async (dispatch) => {
+  dispatch(tasksSlice.actions.localMove({ id, col }))
+  try { dispatch(tasksSlice.actions.upsert(nTask((await api.patch(`/tasks/${id}/move`, { status: col })).data.task))) }
+  catch { dispatch(fetchTasks()) }
+}
+// optimistic: mark one notification read locally, then tell the server
+export const markRead = (id) => async (dispatch) => {
+  dispatch(notifSlice.actions.localRead(id))
+  try { await api.patch(`/notifications/${id}/read`) } catch { /* stays read locally; server retries on next load */ }
+}
+export const startSession = () => (dispatch) => {
+  dispatch(loadAll())
+  connectSocket(getToken(), {
+    message: (m) => dispatch(chatSlice.actions.addMessage(m)),
+    notification: (n) => dispatch(notifSlice.actions.addNotification(nNotif(n))),
+  })
+}
+export const logout = () => (dispatch) => { setToken(null); disconnectSocket(); dispatch({ type: 'session/clear' }) }
+
+// ---- slices ----------------------------------------------------------------
+const replace = (list, item) => { const i = list.findIndex((x) => x.id === item.id); if (i > -1) list[i] = item; else list.push(item) }
+const authSlice = createSlice({
+  name: 'auth', initialState: { user: null, ready: false, error: null },
+  reducers: { clearError: (s) => { s.error = null } },
+  extraReducers: (b) => b
+    .addCase(boot.fulfilled, (s, { payload }) => { s.user = payload; s.ready = true })
+    .addCase(boot.rejected, (s) => { s.ready = true })
+    .addCase(updateProfile.fulfilled, (s, { payload }) => { s.user = payload })
+    .addMatcher(isAnyOf(login.fulfilled, register.fulfilled, adminLogin.fulfilled, adminRegister.fulfilled), (s, { payload }) => { s.user = payload; s.error = null })
+    .addMatcher(isAnyOf(login.rejected, register.rejected, adminLogin.rejected, adminRegister.rejected), (s, a) => { s.error = a.payload || 'Something went wrong' }),
+})
+const teamSlice = createSlice({
+  name: 'team', initialState: [],
+  extraReducers: (b) => b
+    .addCase(loadAll.fulfilled, (_s, { payload }) => payload.team)
+    .addCase(setRole.fulfilled, (s, { payload }) => { replace(s, payload) })
+    .addCase(updateProfile.fulfilled, (s, { payload }) => { replace(s, payload) })
+    .addCase(removeMember.fulfilled, (s, { payload }) => s.filter((m) => m.id !== payload)),
+})
+const projectsSlice = createSlice({
+  name: 'projects', initialState: [],
+  extraReducers: (b) => b
+    .addCase(loadAll.fulfilled, (_s, { payload }) => payload.projects)
+    .addCase(addProject.fulfilled, (s, { payload }) => { s.unshift(payload) })
+    .addCase(updateProject.fulfilled, (s, { payload }) => { replace(s, payload) })
+    .addCase(removeProject.fulfilled, (s, { payload }) => s.filter((p) => p.id !== payload)),
+})
+const tasksSlice = createSlice({
+  name: 'tasks', initialState: [],
+  reducers: {
+    localMove: (s, { payload: { id, col } }) => { const t = s.find((x) => x.id === id); if (t) t.col = col },
+    upsert: (s, { payload }) => { replace(s, payload) },
+  },
+  extraReducers: (b) => b
+    .addCase(loadAll.fulfilled, (_s, { payload }) => payload.tasks)
+    .addCase(fetchTasks.fulfilled, (_s, { payload }) => payload)
+    .addCase(addTask.fulfilled, (s, { payload }) => { s.push(payload) })
+    .addCase(updateTask.fulfilled, (s, { payload }) => { replace(s, payload) })
+    .addCase(removeTask.fulfilled, (s, { payload }) => s.filter((t) => t.id !== payload))
+    .addCase(removeProject.fulfilled, (s, { payload }) => s.filter((t) => t.project !== payload))
+    .addCase(removeMember.fulfilled, (s, { payload }) => { s.forEach((t) => { if (t.assignee === payload) t.assignee = '' }) }),
+})
+const notifSlice = createSlice({
+  name: 'notifications', initialState: { items: [] },
+  reducers: {
+    addNotification: (s, { payload }) => { if (!s.items.some((n) => n.id === payload.id)) s.items.unshift(payload) },
+    localRead: (s, { payload }) => { const n = s.items.find((x) => x.id === payload); if (n) n.read = true },
+  },
+  extraReducers: (b) => b
+    .addCase(loadAll.fulfilled, (s, { payload }) => { s.items = payload.notifications })
+    .addCase(markAllRead.fulfilled, (s) => { s.items.forEach((n) => { n.read = true }) })
+    .addCase(clearNotifications.fulfilled, (s) => { s.items = [] }),
+})
+const pushMsg = (s, m) => { const l = (s[m.channel] ||= []); if (!l.some((x) => x.id === m.id)) l.push(m) }
+const chatSlice = createSlice({
+  name: 'chat', initialState: {},
+  reducers: { addMessage: (s, { payload }) => { pushMsg(s, payload) } },
+  extraReducers: (b) => b
+    .addCase(loadMessages.fulfilled, (s, { payload, meta }) => { s[meta.arg] = payload })
+    .addCase(sendMessage.fulfilled, (s, { payload }) => { pushMsg(s, payload) }),
+})
+const uiSlice = createSlice({
+  name: 'ui', initialState: { toast: null },
+  reducers: { clearToast: (s) => { s.toast = null } },
+  extraReducers: (b) => b.addMatcher(isRejected, (s, a) => {
+    if (typeof a.payload === 'string' && !a.type.startsWith('auth/') && a.type !== 'chat/load/rejected') s.toast = a.payload
+  }),
+})
+
+export const { clearError } = authSlice.actions
+export const { clearToast } = uiSlice.actions
+
+const root = combineReducers({
+  auth: authSlice.reducer, team: teamSlice.reducer, projects: projectsSlice.reducer, tasks: tasksSlice.reducer,
+  notifications: notifSlice.reducer, chat: chatSlice.reducer, ui: uiSlice.reducer,
+})
+export const store = configureStore({
+  reducer: (s, a) => root(a.type === 'session/clear' ? { auth: { user: null, ready: true, error: null } } : s, a),
+})
+setAuthFailHandler(() => store.dispatch(logout()))
+
+export const useMe = () => useSelector((s) => s.auth.user)

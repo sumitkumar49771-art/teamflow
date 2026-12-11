@@ -1,0 +1,313 @@
+process.env.JWT_SECRET = 'test-secret'
+process.env.NODE_ENV = 'test'
+process.env.ADMIN_CODE = 'test-admin-code'
+delete process.env.ANTHROPIC_API_KEY // AI tests below cover the no-key fallbacks
+const { describe, it, before, after } = require('node:test')
+const assert = require('node:assert/strict')
+const mongoose = require('mongoose')
+const request = require('supertest')
+const { io: Client } = require('socket.io-client')
+const { MongoMemoryServer } = require('mongodb-memory-server')
+
+let mongod, server, app, api, port
+const U = {} // users: A manager, B member, C member
+const as = (m, p, t) => api[m](p).set('Authorization', `Bearer ${t}`)
+const reg = async (name, email) => (await api.post('/api/auth/register').send({ name, email, password: 'secret123' })).body
+const regAdmin = async (name, email) => (await api.post('/api/auth/admin/register').send({ name, email, password: 'secret123', adminCode: process.env.ADMIN_CODE })).body
+const connect = (token) => new Promise((res, rej) => {
+  const s = Client(`http://localhost:${port}`, { auth: { token }, reconnection: false })
+  s.on('connect', () => res(s)); s.on('connect_error', rej)
+})
+
+before(async () => {
+  if (process.env.TEST_MONGO_URI) await mongoose.connect(process.env.TEST_MONGO_URI)
+  else { mongod = await MongoMemoryServer.create(); await mongoose.connect(mongod.getUri()) }
+  await mongoose.connection.dropDatabase()
+  server = require('../server'); app = require('../app'); api = request(app)
+  await new Promise((r) => server.listen(0, r)); port = server.address().port
+})
+after(async () => {
+  await new Promise((r) => server.io.close(r))
+  await mongoose.disconnect(); if (mongod) await mongod.stop()
+})
+
+describe('health + auth', () => {
+  it('health check works', async () => assert.equal((await api.get('/api/health')).body.ok, true))
+  it('rejects invalid registration', async () => {
+    const r = await api.post('/api/auth/register').send({ name: 'A', email: 'bad', password: '1' })
+    assert.equal(r.status, 400); assert.match(r.body.message, /email/)
+  })
+  it('admin signs up via admin portal, others are members, password never returned', async () => {
+    U.A = await regAdmin('Rohit Sharma', 'rohit@t.com'); U.B = await reg('Priya Singh', 'priya@t.com'); U.C = await reg('Amit Kumar', 'amit@t.com')
+    assert.equal(U.A.user.role, 'admin'); assert.equal(U.B.user.role, 'member')
+    assert.ok(U.A.token); assert.equal(U.A.user.password, undefined)
+  })
+  it('stores a bcrypt hash, not plaintext', async () => {
+    const u = await mongoose.model('User').findOne({ email: 'rohit@t.com' }).select('+password')
+    assert.match(u.password, /^\$2[aby]\$/)
+  })
+  it('blocks duplicate email', async () => assert.equal((await api.post('/api/auth/register').send({ name: 'Dup', email: 'ROHIT@t.com', password: 'secret123' })).status, 409))
+  it('login: wrong password 401, correct 200', async () => {
+    assert.equal((await api.post('/api/auth/login').send({ email: 'priya@t.com', password: 'nope123' })).status, 401)
+    const ok = await api.post('/api/auth/login').send({ email: 'priya@t.com', password: 'secret123' })
+    assert.equal(ok.status, 200); assert.ok(ok.body.token)
+  })
+  it('protects routes: no token / bad token → 401, valid → me', async () => {
+    assert.equal((await api.get('/api/auth/me')).status, 401)
+    assert.equal((await as('get', '/api/auth/me', 'garbage')).status, 401)
+    assert.equal((await as('get', '/api/auth/me', U.A.token)).body.user.email, 'rohit@t.com')
+  })
+  it('unknown route gives 404 JSON', async () => assert.equal((await api.get('/api/nothing')).status, 404))
+})
+
+describe('users + roles', () => {
+  it('lists team members', async () => assert.equal((await as('get', '/api/users', U.A.token)).body.users.length, 3))
+  it('member cannot change roles (403), admin can', async () => {
+    assert.equal((await as('patch', `/api/users/${U.C.user.id}/role`, U.B.token).send({ role: 'admin' })).status, 403)
+    const r = await as('patch', `/api/users/${U.C.user.id}/role`, U.A.token).send({ role: 'admin' })
+    assert.equal(r.body.user.role, 'admin')
+    await as('patch', `/api/users/${U.C.user.id}/role`, U.A.token).send({ role: 'member' })
+  })
+  it('updates profile, blocks email already in use', async () => {
+    assert.equal((await as('patch', '/api/users/me', U.B.token).send({ name: 'Priya S', title: 'Designer' })).body.user.title, 'Designer')
+    assert.equal((await as('patch', '/api/users/me', U.B.token).send({ email: 'amit@t.com' })).status, 409)
+  })
+  it('changes password (wrong current → 400, then works)', async () => {
+    assert.equal((await as('patch', '/api/users/me/password', U.C.token).send({ current: 'wrong', next: 'newpass123' })).status, 400)
+    assert.equal((await as('patch', '/api/users/me/password', U.C.token).send({ current: 'secret123', next: 'newpass123' })).status, 200)
+    assert.equal((await api.post('/api/auth/login').send({ email: 'amit@t.com', password: 'newpass123' })).status, 200)
+  })
+  it('invalid id → 400, unknown id → 404', async () => {
+    assert.equal((await as('patch', '/api/users/abc/role', U.A.token).send({ role: 'member' })).status, 400)
+    assert.equal((await as('patch', `/api/users/${new mongoose.Types.ObjectId()}/role`, U.A.token).send({ role: 'member' })).status, 404)
+  })
+  it('upload endpoints validate input and report missing Cloudinary config', async () => {
+    assert.equal((await as('post', '/api/users/me/avatar', U.A.token)).status, 400)
+    const r = await as('post', '/api/users/me/avatar', U.A.token).attach('file', Buffer.from('x'), { filename: 'a.png', contentType: 'image/png' })
+    assert.equal(r.status, 503)
+  })
+})
+
+describe('admin portal', () => {
+  it('admin signup needs the correct admin code', async () => {
+    const r = await api.post('/api/auth/admin/register').send({ name: 'Evil', email: 'evil@t.com', password: 'secret123', adminCode: 'guess' })
+    assert.equal(r.status, 403); assert.equal(await mongoose.model('User').exists({ email: 'evil@t.com' }), null)
+    assert.equal((await api.post('/api/auth/admin/register').send({ name: 'Evil', email: 'evil@t.com', password: 'secret123' })).status, 400)
+  })
+  it('admin signup blocks duplicate email', async () => {
+    assert.equal((await api.post('/api/auth/admin/register').send({ name: 'Dup', email: 'rohit@t.com', password: 'secret123', adminCode: process.env.ADMIN_CODE })).status, 409)
+  })
+  it('normal /register can never create an admin', async () => {
+    const r = await api.post('/api/auth/register').send({ name: 'Sneaky', email: 'sneaky@t.com', password: 'secret123', role: 'admin' })
+    assert.equal(r.body.user.role, 'member')
+  })
+  it('portals are separate: admin ≠ user login', async () => {
+    assert.equal((await api.post('/api/auth/login').send({ email: 'rohit@t.com', password: 'secret123' })).status, 403)
+    assert.equal((await api.post('/api/auth/admin/login').send({ email: 'priya@t.com', password: 'secret123' })).status, 403)
+    assert.equal((await api.post('/api/auth/admin/login').send({ email: 'rohit@t.com', password: 'wrong123' })).status, 401)
+    const ok = await api.post('/api/auth/admin/login').send({ email: 'rohit@t.com', password: 'secret123' })
+    assert.equal(ok.status, 200); assert.equal(ok.body.user.role, 'admin')
+  })
+  it('analytics is admin-only', async () => {
+    assert.equal((await as('get', '/api/analytics/summary', U.B.token)).status, 403)
+    assert.equal((await as('get', '/api/analytics/summary', U.A.token)).status, 200)
+  })
+  it('admin cannot change own role or delete self as the only admin', async () => {
+    assert.equal((await as('patch', `/api/users/${U.A.user.id}/role`, U.A.token).send({ role: 'member' })).status, 400)
+    assert.equal((await as('delete', '/api/users/me', U.A.token)).status, 400)
+  })
+})
+
+describe('projects + tasks', () => {
+  it('creates and validates projects', async () => {
+    assert.equal((await as('post', '/api/projects', U.B.token).send({ name: '' })).status, 400)
+    const r = await as('post', '/api/projects', U.B.token).send({ name: 'Redesign', status: 'In Progress' })
+    assert.equal(r.status, 201); U.P = r.body.project; assert.equal(U.P.progress, 0)
+  })
+  it('only owner/manager can edit project; others get 403', async () => {
+    assert.equal((await as('patch', `/api/projects/${U.P._id}`, U.C.token).send({ name: 'Hack' })).status, 403)
+    assert.equal((await as('patch', `/api/projects/${U.P._id}`, U.B.token).send({ name: 'Redesign v2' })).body.project.name, 'Redesign v2')
+    assert.equal((await as('patch', `/api/projects/${U.P._id}`, U.A.token).send({ status: 'Review' })).body.project.status, 'Review')
+  })
+  it('creates tasks, validates, and notifies the assignee', async () => {
+    assert.equal((await as('post', '/api/tasks', U.A.token).send({ title: 'x', priority: 'Urgent' })).status, 400)
+    assert.equal((await as('post', '/api/tasks', U.A.token).send({ title: 'x', project: new mongoose.Types.ObjectId() })).status, 404)
+    const t1 = await as('post', '/api/tasks', U.A.token).send({ title: 'Design login page', project: U.P._id, assignee: U.B.user.id, priority: 'High', dueDate: '2020-01-01' })
+    const t2 = await as('post', '/api/tasks', U.A.token).send({ title: 'API integration', project: U.P._id, assignee: U.C.user.id })
+    assert.equal(t1.status, 201); U.T1 = t1.body.task; U.T2 = t2.body.task
+    const n = await as('get', '/api/notifications', U.B.token)
+    assert.equal(n.body.unread, 1); assert.match(n.body.notifications[0].text, /assigned you/)
+  })
+  it('filters + searches tasks', async () => {
+    assert.equal((await as('get', `/api/tasks?project=${U.P._id}`, U.A.token)).body.tasks.length, 2)
+    assert.equal((await as('get', '/api/tasks?assignee=me', U.B.token)).body.tasks.length, 1)
+    assert.equal((await as('get', '/api/tasks?q=api', U.A.token)).body.tasks[0].title, 'API integration')
+    assert.equal((await as('get', '/api/tasks?q=(', U.A.token)).status, 200) // regex-safe
+  })
+  it('moves tasks, sets completedAt, project progress updates', async () => {
+    const r = await as('patch', `/api/tasks/${U.T1._id}/move`, U.B.token).send({ status: 'Done' })
+    assert.equal(r.body.task.status, 'Done'); assert.ok(r.body.task.completedAt)
+    assert.equal((await as('patch', `/api/tasks/${U.T1._id}/move`, U.B.token).send({ status: 'Nope' })).status, 400)
+    const p = await as('get', `/api/projects/${U.P._id}`, U.A.token)
+    assert.equal(p.body.project.progress, 50); assert.equal(p.body.project.doneCount, 1)
+    const back = await as('patch', `/api/tasks/${U.T1._id}/move`, U.B.token).send({ status: 'In Progress' })
+    assert.equal(back.body.task.completedAt, undefined)
+    await as('patch', `/api/tasks/${U.T1._id}/move`, U.B.token).send({ status: 'Done' })
+  })
+  it('updates task and re-notifies on reassignment', async () => {
+    const r = await as('patch', `/api/tasks/${U.T2._id}`, U.A.token).send({ priority: 'Low', assignee: U.B.user.id })
+    assert.equal(r.body.task.priority, 'Low'); assert.equal(r.body.task.assignee.name, 'Priya S')
+    assert.equal((await as('get', '/api/notifications', U.B.token)).body.notifications.length, 2) // T1 + T2 assignments
+  })
+  it('comments on tasks', async () => {
+    assert.equal((await as('post', `/api/tasks/${U.T2._id}/comments`, U.C.token).send({ text: '' })).status, 400)
+    await as('post', `/api/tasks/${U.T2._id}/comments`, U.C.token).send({ text: 'Looks good' })
+    const r = await as('get', `/api/tasks/${U.T2._id}/comments`, U.A.token)
+    assert.equal(r.body.comments.length, 1); assert.equal(r.body.comments[0].author.name, 'Amit Kumar')
+  })
+  it('task delete: only creator/manager', async () => {
+    const t = (await as('post', '/api/tasks', U.B.token).send({ title: 'Temp' })).body.task
+    assert.equal((await as('delete', `/api/tasks/${t._id}`, U.C.token)).status, 403)
+    assert.equal((await as('delete', `/api/tasks/${t._id}`, U.B.token)).status, 200)
+    assert.equal((await as('get', `/api/tasks/${t._id}`, U.B.token)).status, 404)
+  })
+  it('attachment upload validates and reports missing config', async () => {
+    assert.equal((await as('post', `/api/tasks/${U.T2._id}/attachments`, U.A.token)).status, 400)
+    assert.equal((await as('post', `/api/tasks/${U.T2._id}/attachments`, U.A.token).attach('file', Buffer.from('%PDF'), { filename: 'a.pdf', contentType: 'application/pdf' })).status, 503)
+  })
+})
+
+describe('analytics + notifications', () => {
+  it('summary numbers are correct', async () => {
+    const s = (await as('get', '/api/analytics/summary', U.A.token)).body
+    assert.equal(s.projects, 1); assert.equal(s.totalTasks, 2); assert.equal(s.completed, 1); assert.equal(s.pending, 1)
+    assert.equal(s.byStatus.Done, 1); assert.equal(s.byPriority.High, 1); assert.equal(s.weekly[3].completed, 1)
+    assert.equal(s.workload.find((w) => w.name === 'Priya S').open, 1)
+  })
+  it('overdue counts only open tasks with past due dates', async () => {
+    await as('patch', `/api/tasks/${U.T2._id}`, U.A.token).send({ dueDate: '2020-01-01' })
+    assert.equal((await as('get', '/api/analytics/summary', U.A.token)).body.overdue, 1)
+  })
+  it('summary includes per-member completion analysis + auto insights', async () => {
+    const s = (await as('get', '/api/analytics/summary', U.A.token)).body
+    assert.equal(s.completionRate, 50)
+    assert.equal(s.performance.length, 3)
+    s.performance.forEach((m) => assert.ok(m.completionRate >= 0 && m.completionRate <= 100))
+    assert.equal(s.performance.reduce((a, m) => a + m.done, 0) <= s.completed, true)
+    assert.ok(s.insights.length > 0 && s.insights.every((i) => i.text && i.tone))
+    assert.ok(Array.isArray(s.recent))
+  })
+  it('members can read their own progress but not the admin summary', async () => {
+    const r = await as('get', '/api/analytics/me', U.B.token)
+    assert.equal(r.status, 200); assert.equal(r.body.me.id, U.B.user.id)
+    assert.equal(typeof r.body.teamRate, 'number'); assert.ok(r.body.insights.length > 0)
+    assert.equal((await api.get('/api/analytics/me')).status, 401)
+    assert.equal((await as('get', '/api/analytics/summary', U.B.token)).status, 403)
+  })
+  it('mark read / read all / clear', async () => {
+    const list = (await as('get', '/api/notifications', U.B.token)).body
+    await as('patch', `/api/notifications/${list.notifications[0]._id}/read`, U.B.token)
+    assert.equal((await as('get', '/api/notifications', U.B.token)).body.unread, list.unread - 1)
+    await as('patch', '/api/notifications/read-all', U.B.token)
+    assert.equal((await as('get', '/api/notifications', U.B.token)).body.unread, 0)
+    await as('delete', '/api/notifications', U.B.token)
+    assert.equal((await as('get', '/api/notifications', U.B.token)).body.notifications.length, 0)
+  })
+  it("users can't read others' notifications", async () => {
+    const id = (await as('get', '/api/notifications', U.A.token)).body.notifications[0]?._id
+    if (id) assert.equal((await as('patch', `/api/notifications/${id}/read`, U.B.token)).status, 404)
+  })
+})
+
+describe('chat (REST + Socket.io)', () => {
+  it('general + direct messages over REST, with access control', async () => {
+    await as('post', '/api/chat/messages', U.A.token).send({ channel: 'general', text: 'Hello team' })
+    assert.equal((await as('get', '/api/chat/messages?channel=general', U.C.token)).body.messages[0].text, 'Hello team')
+    await as('post', '/api/chat/messages', U.A.token).send({ to: U.B.user.id, text: 'Private hi' })
+    const dm = await as('get', `/api/chat/messages?with=${U.A.user.id}`, U.B.token)
+    assert.equal(dm.body.messages[0].text, 'Private hi')
+    assert.equal((await as('get', `/api/chat/messages?with=${U.B.user.id}`, U.C.token)).body.messages.length, 0) // C's own DM with B is empty
+    assert.equal((await as('get', `/api/chat/messages?channel=${dm.body.channel}`, U.C.token)).status, 403) // C cannot read A↔B
+    assert.equal((await as('post', '/api/chat/messages', U.A.token).send({ text: 'x' })).status, 400)
+  })
+  it('socket rejects missing/invalid token', async () => {
+    await assert.rejects(connect('bad'), /Unauthorized/)
+  })
+  it('real-time: general broadcast and private DM delivery', async () => {
+    const [sa, sb, sc] = await Promise.all([connect(U.A.token), connect(U.B.token), connect(U.C.token)])
+    const got = (s, ev) => new Promise((r) => s.once(ev, r))
+    const bGeneral = got(sb, 'message'); const cGeneral = got(sc, 'message')
+    const ack = await new Promise((r) => sa.emit('message', { channel: 'general', text: 'live!' }, r))
+    assert.equal(ack.ok, true)
+    assert.equal((await bGeneral).text, 'live!'); assert.equal((await cGeneral).text, 'live!')
+    let leaked = false; sc.on('message', (m) => { if (m.text === 'secret') leaked = true })
+    const bDm = got(sb, 'message')
+    await new Promise((r) => sa.emit('message', { to: U.B.user.id, text: 'secret' }, r))
+    assert.equal((await bDm).text, 'secret')
+    await new Promise((r) => setTimeout(r, 150)); assert.equal(leaked, false)
+    const bad = await new Promise((r) => sa.emit('message', { channel: `${U.B.user.id}_${U.C.user.id}`, text: 'sneaky' }, r))
+    assert.equal(bad.ok, false)
+    sa.close(); sb.close(); sc.close()
+  })
+  it('real-time notification is pushed to assignee', async () => {
+    const sc = await connect(U.C.token)
+    const note = new Promise((r) => sc.once('notification', r))
+    await as('post', '/api/tasks', U.A.token).send({ title: 'Live task', assignee: U.C.user.id })
+    assert.match((await note).text, /Live task/); sc.close()
+  })
+})
+
+describe('cascade + cleanup', () => {
+  it('deleting a project removes its tasks and comments', async () => {
+    assert.equal((await as('delete', `/api/projects/${U.P._id}`, U.C.token)).status, 403)
+    assert.equal((await as('delete', `/api/projects/${U.P._id}`, U.B.token)).status, 200)
+    assert.equal((await as('get', `/api/tasks?project=${U.P._id}`, U.A.token)).body.tasks.length, 0)
+    assert.equal(await mongoose.model('Comment').countDocuments(), 0)
+  })
+  it('manager removes user → their tasks become unassigned; cannot remove self via admin route', async () => {
+    const t = (await as('get', '/api/tasks?q=Live', U.A.token)).body.tasks[0]
+    assert.equal((await as('delete', `/api/users/${U.A.user.id}`, U.A.token)).status, 400)
+    assert.equal((await as('delete', `/api/users/${U.C.user.id}`, U.B.token)).status, 403)
+    assert.equal((await as('delete', `/api/users/${U.C.user.id}`, U.A.token)).status, 200)
+    assert.ok(!(await as('get', `/api/tasks/${t._id}`, U.A.token)).body.task.assignee)
+  })
+  it('user can delete own account; old token stops working', async () => {
+    assert.equal((await as('delete', '/api/users/me', U.B.token)).status, 200)
+    assert.equal((await as('get', '/api/auth/me', U.B.token)).status, 401)
+  })
+})
+
+describe('admin brute-force protection (runs last)', () => {
+  it('locks out repeated wrong admin codes with 429', async () => {
+    let got429 = false
+    for (let i = 0; i < 12 && !got429; i++) {
+      const r = await api.post('/api/auth/admin/register').send({ name: 'Bot', email: `bot${i}@t.com`, password: 'secret123', adminCode: 'x' })
+      got429 = r.status === 429
+    }
+    assert.equal(got429, true)
+  })
+})
+
+describe('ai assistant (no key configured: graceful fallbacks)', () => {
+  it('needs login and reports that AI is off', async () => {
+    assert.equal((await api.get('/api/ai/status')).status, 401)
+    assert.equal((await as('get', '/api/ai/status', U.B.token)).body.enabled, false)
+  })
+  it('team report is admin-only and falls back to the automatic analysis', async () => {
+    assert.equal((await as('post', '/api/ai/team-report', U.B.token).send({})).status, 403)
+    const r = await as('post', '/api/ai/team-report', U.A.token).send({ lang: 'hinglish' })
+    assert.equal(r.status, 200); assert.equal(r.body.mode, 'auto'); assert.match(r.body.text, /completed/)
+    assert.equal((await as('post', '/api/ai/team-report', U.A.token).send({ lang: 'fr' })).status, 400)
+  })
+  it('ask validates input and explains that AI must be configured', async () => {
+    assert.equal((await as('post', '/api/ai/ask', U.B.token).send({ question: 'who is late?' })).status, 403)
+    assert.equal((await as('post', '/api/ai/ask', U.A.token).send({ question: 'x' })).status, 400)
+    const r = await as('post', '/api/ai/ask', U.A.token).send({ question: 'Who needs help this week?' })
+    assert.equal(r.status, 503); assert.match(r.body.message, /ANTHROPIC_API_KEY/)
+  })
+  it("my-plan ranks the caller's own open tasks without AI", async () => {
+    const r = await as('post', '/api/ai/my-plan', U.B.token).send({})
+    assert.equal(r.status, 200); assert.equal(r.body.mode, 'auto'); assert.ok(Array.isArray(r.body.plan))
+    r.body.plan.forEach((p) => { assert.ok(p.id && p.title && p.why) })
+  })
+})
