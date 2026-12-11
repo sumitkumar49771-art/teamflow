@@ -1,8 +1,0 @@
-const { v2: cloudinary } = require('cloudinary')
-const { httpError } = require('../utils/http')
-exports.enabled = () => !!(process.env.CLOUDINARY_URL || process.env.CLOUDINARY_CLOUD_NAME)
-exports.upload = (buffer, folder) => new Promise((resolve, reject) => {
-  if (!exports.enabled()) return reject(httpError(503, 'File uploads are not configured (add Cloudinary keys to .env)'))
-  if (process.env.CLOUDINARY_CLOUD_NAME) cloudinary.config({ cloud_name: process.env.CLOUDINARY_CLOUD_NAME, api_key: process.env.CLOUDINARY_API_KEY, api_secret: process.env.CLOUDINARY_API_SECRET })
-  cloudinary.uploader.upload_stream({ folder: `teamflow/${folder}`, resource_type: 'auto' }, (e, r) => (e ? reject(e) : resolve(r))).end(buffer)
-})

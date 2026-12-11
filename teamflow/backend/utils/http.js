@@ -1,5 +1,0 @@
-const jwt = require('jsonwebtoken')
-exports.httpError = (status, message) => Object.assign(new Error(message), { status })
-exports.asyncHandler = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next)
-exports.signToken = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES || '7d' })
-exports.escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
