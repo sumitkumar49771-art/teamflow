@@ -55,10 +55,13 @@ export const loadMessages = T('chat/load', async (channel) => (await api.get('/c
 export const sendMessage = T('chat/send', async ({ channel, text }) => (await api.post('/chat/messages', { channel, text })).data.message)
 
 // optimistic drag & drop: move locally first, then confirm with the server
-export const moveTask = ({ id, col }) => async (dispatch) => {
+export const moveTask = ({ id, col }) => async (dispatch, getState) => {
+  const before = getState().tasks.find((x) => x.id === id)
   dispatch(tasksSlice.actions.localMove({ id, col }))
-  try { dispatch(tasksSlice.actions.upsert(nTask((await api.patch(`/tasks/${id}/move`, { status: col })).data.task))) }
-  catch { dispatch(fetchTasks()) }
+  try {
+    dispatch(tasksSlice.actions.upsert(nTask((await api.patch(`/tasks/${id}/move`, { status: col })).data.task)))
+    if (col === 'Done' && before?.col !== 'Done') dispatch(uiSlice.actions.notify(`Nice work! "${(before?.title || 'Task').slice(0, 40)}" is done 🎉`))
+  } catch { dispatch(fetchTasks()) }
 }
 // optimistic: mark one notification read locally, then tell the server
 export const markRead = (id) => async (dispatch) => {
@@ -136,16 +139,27 @@ const chatSlice = createSlice({
     .addCase(loadMessages.fulfilled, (s, { payload, meta }) => { s[meta.arg] = payload })
     .addCase(sendMessage.fulfilled, (s, { payload }) => { pushMsg(s, payload) }),
 })
+const OK = {
+  'tasks/add': 'Task created', 'projects/add': 'Project created', 'tasks/update': 'Task saved', 'projects/update': 'Project saved',
+  'tasks/remove': 'Task deleted', 'projects/remove': 'Project deleted', 'auth/profile': 'Profile updated', 'auth/password': 'Password changed',
+  'team/role': 'Role updated', 'team/remove': 'Member removed', 'notifs/clear': 'Notifications cleared', 'notifs/readAll': 'All caught up',
+}
 const uiSlice = createSlice({
-  name: 'ui', initialState: { toast: null },
-  reducers: { clearToast: (s) => { s.toast = null } },
-  extraReducers: (b) => b.addMatcher(isRejected, (s, a) => {
-    if (typeof a.payload === 'string' && !a.type.startsWith('auth/') && a.type !== 'chat/load/rejected') s.toast = a.payload
-  }),
+  name: 'ui', initialState: { toast: null, notice: null },
+  reducers: {
+    clearToast: (s) => { s.toast = null },
+    notify: (s, { payload }) => { s.notice = { text: payload, id: Date.now() } },
+    clearNotice: (s) => { s.notice = null },
+  },
+  extraReducers: (b) => b
+    .addMatcher(isRejected, (s, a) => {
+      if (typeof a.payload === 'string' && !a.type.startsWith('auth/') && a.type !== 'chat/load/rejected') s.toast = a.payload
+    })
+    .addMatcher((a) => a.type.endsWith('/fulfilled') && OK[a.type.slice(0, -10)], (s, a) => { s.notice = { text: OK[a.type.slice(0, -10)], id: Date.now() } }),
 })
 
 export const { clearError } = authSlice.actions
-export const { clearToast } = uiSlice.actions
+export const { clearToast, clearNotice, notify } = uiSlice.actions
 
 const root = combineReducers({
   auth: authSlice.reducer, team: teamSlice.reducer, projects: projectsSlice.reducer, tasks: tasksSlice.reducer,
