@@ -1,1 +1,5 @@
+<<<<<<< HEAD
 This is the updated main version.
+=======
+This is the main version.
+>>>>>>> feature-conflict
