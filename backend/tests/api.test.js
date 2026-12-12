@@ -282,6 +282,47 @@ describe('chat (REST + Socket.io)', () => {
     assert.equal((await as('post', `/api/projects/${pr._id}/leave`, X.token)).status, 200)
     assert.equal((await as('get', `/api/chat/messages?channel=${room}`, X.token)).status, 403) // left → no access
   })
+  it('reactions: tap to add, tap again to remove, team only, blocked on deleted messages', async () => {
+    const send = async (tok, text) => (await as('post', '/api/chat/messages', tok).send({ channel: U.room, text })).body.message.id
+    const id = await send(U.B.token, 'react to me'); const thumbs = '\u{1F44D}'
+    let r = await as('post', `/api/chat/messages/${id}/reactions`, U.C.token).send({ emoji: thumbs })
+    assert.deepEqual(r.body.reactions, [{ emoji: thumbs, users: [U.C.user.id] }])
+    r = await as('post', `/api/chat/messages/${id}/reactions`, U.B.token).send({ emoji: thumbs })
+    assert.equal(r.body.reactions[0].users.length, 2)
+    assert.equal((await as('get', `/api/chat/messages?channel=${U.room}`, U.B.token)).body.messages.find((m) => m.id === id).reactions[0].users.length, 2)
+    r = await as('post', `/api/chat/messages/${id}/reactions`, U.C.token).send({ emoji: thumbs })
+    assert.deepEqual(r.body.reactions[0].users, [U.B.user.id]) // C took it back
+    assert.equal((await as('post', `/api/chat/messages/${id}/reactions`, U.C.token).send({ emoji: 'x' })).status, 400) // not an allowed emoji
+    assert.equal((await as('post', `/api/chat/messages/${id}/reactions`, U.D.token).send({ emoji: thumbs })).status, 403) // outsider
+    assert.equal((await as('post', `/api/chat/messages/${id}/reactions`, U.A.token).send({ emoji: thumbs })).status, 403) // admin
+    await as('delete', `/api/chat/messages/${id}?scope=all`, U.B.token)
+    assert.equal((await as('post', `/api/chat/messages/${id}/reactions`, U.C.token).send({ emoji: thumbs })).status, 400)
+  })
+  it('project chat notifies the team once until they open it (not the sender, never admins)', async () => {
+    const O = await reg('Note Owner', 'no@t.com'), M = await reg('Note Member', 'nm@t.com'); const room = await mkTeam(O.token, M, 'Note project')
+    const mine = async (u) => (await as('get', '/api/notifications', u.token)).body.notifications.filter((n) => n.link === `/chat?room=${room}`)
+    await as('post', '/api/chat/messages', O.token).send({ channel: room, text: 'one' })
+    await as('post', '/api/chat/messages', O.token).send({ channel: room, text: 'two' })
+    const list = await mine(M)
+    assert.equal(list.length, 1); assert.match(list[0].text, /Note project/)
+    assert.equal((await mine(O)).length, 0) // not the sender
+    await as('patch', `/api/notifications/${list[0]._id}/read`, M.token)
+    await as('post', '/api/chat/messages', O.token).send({ channel: room, text: 'three' })
+    assert.equal((await mine(M)).length, 2) // a fresh one after it was read
+  })
+  it('presence: teammates see you come online and go offline, strangers do not', async () => {
+    const got = (s, ev) => new Promise((r) => s.once(ev, r))
+    const sb = await connect(U.B.token); const sd = await connect(U.D.token)
+    const leaks = []; sd.on('presence', (p) => leaks.push(p))
+    const seen = got(sb, 'presence'); const sc = await connect(U.C.token)
+    assert.deepEqual(await seen, { id: U.C.user.id, online: true })
+    const initB = await got(await connect(U.B.token), 'presence:init') // a second B tab sees C already online
+    assert.ok(initB.includes(U.C.user.id))
+    const gone = got(sb, 'presence'); sc.close()
+    assert.deepEqual(await gone, { id: U.C.user.id, online: false })
+    await new Promise((r) => setTimeout(r, 150)); assert.equal(leaks.length, 0)
+    sb.close(); sd.close()
+  })
   it('socket rejects missing/invalid token', async () => {
     await assert.rejects(connect('bad'), /Unauthorized/)
   })

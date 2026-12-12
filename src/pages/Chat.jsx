@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import { Ban, ChevronDown, Hash, Send, Sparkles, Trash2 } from 'lucide-react'
-import { useMe, loadMessages, sendMessage, deleteMessage, markRead } from '../store'
+import { Ban, ChevronDown, Hash, Send, Smile, Sparkles, Trash2 } from 'lucide-react'
+import { useMe, loadMessages, sendMessage, deleteMessage, reactMessage, markRead } from '../store'
 import { api } from '../api'
 import { Avatar, clock, inputCls, card } from '../ui'
 import { Rich } from './AiPanel'
@@ -10,18 +10,23 @@ import { useApi } from './Performance'
 
 const EMPTY = []
 
+// the same six the server accepts (escapes, so the heart keeps its emoji form)
+const REACTIONS = ['\u{1F44D}', '\u2764\uFE0F', '\u{1F602}', '\u{1F62E}', '\u{1F622}', '\u{1F64F}']
+const EMOJIS = ['😀', '😂', '😊', '😍', '🥰', '😎', '🤔', '😮', '😢', '😡', '👍', '👎', '👏', '🙌', '🙏', '💪', '🔥', '🎉', '✅', '❌', '❤️', '💯', '🚀', '👀']
+
 export function ChatBox({ channel, height = 'h-96' }) {
   const dispatch = useDispatch(); const me = useMe()
   const msgs = useSelector((s) => s.chat[channel]) || EMPTY
-  const [text, setText] = useState(''); const [menu, setMenu] = useState(null); const end = useRef(null)
+  const [text, setText] = useState(''); const [menu, setMenu] = useState(null); const [pick, setPick] = useState(false); const end = useRef(null)
   useEffect(() => { dispatch(loadMessages(channel)) }, [channel, dispatch])
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [msgs.length])
-  const send = () => { const v = text.trim(); if (!v) return; dispatch(sendMessage({ channel, text: v })); setText('') }
+  const send = () => { const v = text.trim(); if (!v) return; dispatch(sendMessage({ channel, text: v })); setText(''); setPick(false) }
   const del = (m, scope) => {
     setMenu(null)
     if (scope === 'all' && !window.confirm('Delete this message for everyone in this chat?')) return
     dispatch(deleteMessage({ id: m.id, channel, scope }))
   }
+  const react = (m, emoji) => { setMenu(null); dispatch(reactMessage({ id: m.id, emoji })) }
   return (
     <div className="flex flex-col min-h-0">
       <div className={`${height} overflow-y-auto flex flex-col gap-2 pr-1`}>
@@ -34,13 +39,25 @@ export function ChatBox({ channel, height = 'h-96' }) {
               {m.deleted
                 ? <p className="flex items-center gap-1 text-xs italic"><Ban size={12} />This message was deleted</p>
                 : <p className="whitespace-pre-wrap break-words">{m.text}</p>}
+              {!m.deleted && m.reactions?.length > 0 && (
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {m.reactions.map((r) => {
+                    const on = r.users.includes(me.id)
+                    return <button key={r.emoji} onClick={() => react(m, r.emoji)} aria-label={`${r.emoji} ${r.users.length}`}
+                      className={`rounded-full border px-1.5 py-0.5 text-xs ${on ? 'border-indigo-300 bg-indigo-100 text-indigo-700' : mine ? 'border-white/30 bg-white/15 text-white' : 'border-slate-200 bg-white text-slate-600'}`}>{r.emoji} {r.users.length}</button>
+                  })}
+                </div>)}
               <p className={`text-[10px] text-right ${m.deleted ? 'text-slate-300' : mine ? 'text-indigo-200' : 'text-slate-400'}`}>{clock(m.createdAt)}</p>
-              <button onClick={() => setMenu(menu === m.id ? null : m.id)} aria-label="Message options" title="Delete"
+              <button onClick={() => setMenu(menu === m.id ? null : m.id)} aria-label="Message options" title="React or delete"
                 className={`absolute -top-2 ${mine ? '-left-2' : '-right-2'} grid h-5 w-5 place-items-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 ${menu === m.id ? 'md:opacity-100' : ''}`}><ChevronDown size={12} /></button>
               {menu === m.id && (
                 <>
                   <button aria-label="Close menu" className="fixed inset-0 z-10 cursor-default" onClick={() => setMenu(null)} />
-                  <div className={`absolute top-full z-20 mt-1 w-44 rounded-lg border border-slate-200 bg-white py-1 text-xs text-slate-700 shadow-lg ${mine ? 'right-0' : 'left-0'}`}>
+                  <div className={`absolute top-full z-20 mt-1 w-52 rounded-lg border border-slate-200 bg-white py-1 text-xs text-slate-700 shadow-lg ${mine ? 'right-0' : 'left-0'}`}>
+                    {!m.deleted && (
+                      <div className="flex justify-between border-b border-slate-100 px-2 pb-1.5 pt-1">
+                        {REACTIONS.map((e) => <button key={e} onClick={() => react(m, e)} aria-label={`React ${e}`} className="rounded px-1 text-base hover:bg-slate-100">{e}</button>)}
+                      </div>)}
                     <button onClick={() => del(m, 'me')} className="block w-full px-3 py-2 text-left hover:bg-slate-50">Delete for me</button>
                     {mine && !m.deleted && <button onClick={() => del(m, 'all')} className="block w-full px-3 py-2 text-left text-red-600 hover:bg-red-50">Delete for everyone</button>}
                   </div>
@@ -49,7 +66,15 @@ export function ChatBox({ channel, height = 'h-96' }) {
         })}
         <div ref={end} />
       </div>
-      <div className="flex gap-2 mt-2">
+      <div className="relative flex gap-2 mt-2">
+        {pick && (
+          <>
+            <button aria-label="Close emoji list" className="fixed inset-0 z-10 cursor-default" onClick={() => setPick(false)} />
+            <div className="absolute bottom-full left-0 z-20 mb-2 grid grid-cols-8 gap-0.5 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+              {EMOJIS.map((e) => <button key={e} onClick={() => setText((t) => t + e)} className="rounded p-1 text-lg hover:bg-slate-100">{e}</button>)}
+            </div>
+          </>)}
+        <button type="button" onClick={() => setPick((p) => !p)} aria-label="Add emoji" className="grid w-9 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50"><Smile size={16} /></button>
         <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} placeholder="Type a message..." className={inputCls} />
         <button onClick={send} className="bg-indigo-600 text-white rounded-lg px-3"><Send size={15} /></button>
       </div>
@@ -151,15 +176,17 @@ export default function Chat() {
   const dispatch = useDispatch(); const [sp] = useSearchParams()
   const me = useMe(); const ch = useChannels()
   const notifs = useSelector((s) => s.notifications.items)
-  const [sel, setSel] = useState(sp.get('with') || '')
-  useEffect(() => { const w = sp.get('with'); if (w) setSel(w) }, [sp]) // a notification click opens that person's DM
+  const online = useSelector((s) => s.online)
+  const [sel, setSel] = useState(sp.get('with') || sp.get('room') || '')
+  useEffect(() => { const w = sp.get('with') || sp.get('room'); if (w) setSel(w) }, [sp]) // a notification click opens that DM or project chat
   const cur = sel || ch?.projects[0]?.id || 'ai' // open the first project team by default
   const project = ch?.projects.find((p) => p.id === cur)
   const partner = ch?.people.find((m) => m.id === cur)
   const channel = project ? project.id : partner ? [me.id, partner.id].sort().join('_') : null
   const unreadFrom = (id) => notifs.filter((n) => !n.read && n.link === `/chat?with=${id}`)
+  const unreadRoom = (id) => notifs.filter((n) => !n.read && n.link === `/chat?room=${id}`)
   // reading a conversation clears its "new message" notification (also when a new one arrives while it is open)
-  useEffect(() => { if (partner) unreadFrom(partner.id).forEach((n) => dispatch(markRead(n.id))) }) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (partner) unreadFrom(partner.id).forEach((n) => dispatch(markRead(n.id))); if (project) unreadRoom(project.id).forEach((n) => dispatch(markRead(n.id))) }) // eslint-disable-line react-hooks/exhaustive-deps
   // two people can share a name: show the email only then, so they can be told apart
   const dupe = (m) => (ch?.people || []).filter((x) => x.name.toLowerCase() === m.name.toLowerCase()).length > 1
   const tab = (on) => `text-left text-sm rounded-lg px-3 py-2 whitespace-nowrap ${on ? 'bg-indigo-50 text-indigo-700' : ''}`
@@ -172,13 +199,14 @@ export default function Chat() {
           <button onClick={() => setSel('ai')} className={`flex items-center gap-2 ${tab(cur === 'ai')}`}><Sparkles size={14} className="text-amber-500" />AI Help</button>
           {ch?.projects.length > 0 && <p className={`${head} hidden md:block`}>Project teams</p>}
           {ch?.projects.map((p) => (
-            <button key={p.id} onClick={() => setSel(p.id)} className={`flex items-center gap-2 ${tab(cur === p.id)}`}><Hash size={14} className="shrink-0 text-slate-400" /><span className="truncate">{p.name}</span></button>))}
+            <button key={p.id} onClick={() => setSel(p.id)} className={`flex items-center gap-2 ${tab(cur === p.id)}`}><Hash size={14} className="shrink-0 text-slate-400" /><span className={`truncate ${unreadRoom(p.id).length && cur !== p.id ? 'font-semibold' : ''}`}>{p.name}</span>
+              {unreadRoom(p.id).length > 0 && cur !== p.id && <span className="ml-auto rounded-full bg-red-500 px-1.5 text-[10px] text-white" aria-label="New messages">New</span>}</button>))}
           {ch?.people.length > 0 && <p className={`${head} hidden md:block`}>Direct messages</p>}
           {ch?.people.map((m) => {
             const u = unreadFrom(m.id).length
             return (
               <button key={m.id} onClick={() => setSel(m.id)} className={`flex items-center gap-2 ${tab(cur === m.id)}`}>
-                <Avatar name={m.name} size={22} />
+                <span className="relative shrink-0"><Avatar name={m.name} size={22} />{online[m.id] && <i title="Online" className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />}</span>
                 <span className="min-w-0 flex-1"><span className={`block truncate ${u && cur !== m.id ? 'font-semibold' : ''}`}>{m.name}</span><span className="block truncate text-[10px] text-slate-400">{dupe(m) ? m.email : m.title}</span></span>
                 {u > 0 && cur !== m.id && <span className="ml-auto rounded-full bg-red-500 px-1.5 text-[10px] text-white" aria-label="New message">New</span>}
               </button>)
@@ -194,9 +222,9 @@ export default function Chat() {
             </>
           ) : channel ? (
             <>
-              <p className="flex items-center gap-1.5 font-semibold">{project ? <><Hash size={15} className="text-slate-400" />{project.name}</> : partner.name}</p>
+              <p className="flex items-center gap-1.5 font-semibold">{project ? <><Hash size={15} className="text-slate-400" />{project.name}</> : <>{partner.name}<span className={`flex items-center gap-1 text-xs font-normal ${online[partner.id] ? 'text-emerald-600' : 'text-slate-400'}`}><i className={`h-2 w-2 rounded-full ${online[partner.id] ? 'bg-emerald-500' : 'bg-slate-300'}`} />{online[partner.id] ? 'Online' : 'Offline'}</span></>}</p>
               <p className="text-xs text-slate-400 mb-3">{project
-                ? `Project team chat: only the ${project.members.length} people in this project can read it (${project.members.map((m) => (m.id === me.id ? 'you' : m.name)).join(', ')}). Admins cannot see it.`
+                ? `Project team chat · ${project.members.filter((m) => m.id === me.id || online[m.id]).length} of ${project.members.length} online. Only the people in this project can read it (${project.members.map((m) => (m.id === me.id ? 'you' : m.name)).join(', ')}). Admins cannot see it.`
                 : `Private: only you and ${partner.name} can read this.`}</p>
               <ChatBox key={channel} channel={channel} />
             </>

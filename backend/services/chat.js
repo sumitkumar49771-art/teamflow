@@ -5,6 +5,7 @@ const Task = require('../models/Task')
 const User = require('../models/User')
 const { notify } = require('./notify')
 const { httpError } = require('../utils/http')
+const { REACTIONS } = require('../utils/schemas')
 const DM = /^[a-f\d]{24}_[a-f\d]{24}$/i
 const PROJECT = /^project:([a-f\d]{24})$/i
 exports.dmKey = (a, b) => [String(a), String(b)].sort().join('_')
@@ -63,10 +64,24 @@ async function notifyDm(user, channel) {
     await notify([other], `${user.name} sent you a message`, link, user.id)
   } catch (e) { console.error('DM notification failed:', e.message) }
 }
+// Same idea for a project chat: one unread "new messages" notification per person until they open it.
+async function notifyProject(user, channel) {
+  try {
+    const projectId = channel.slice('project:'.length)
+    const others = (await exports.projectMembers(projectId)).map((m) => m.id).filter((id) => id !== user.id)
+    const link = `/chat?room=${channel}`
+    const already = new Set((await Notification.find({ user: { $in: others }, link, read: false }).select('user').lean()).map((n) => String(n.user)))
+    const todo = others.filter((id) => !already.has(id))
+    if (!todo.length) return
+    const p = await Project.findById(projectId).select('name').lean()
+    await notify(todo, `New messages in "${p?.name || 'your project'}" chat`, link, user.id)
+  } catch (e) { console.error('Project chat notification failed:', e.message) }
+}
+exports.shapeReactions = (m) => (m.reactions || []).filter((r) => r.users.length).map((r) => ({ emoji: r.emoji, users: r.users.map(String) }))
 exports.saveMessage = async (user, channel, text) => {
   const m = await Message.create({ channel, sender: user._id, text })
-  if (!channel.startsWith('project:')) await notifyDm(user, channel)
-  return { id: m.id, channel, text, createdAt: m.createdAt, sender: { id: user.id, name: user.name } }
+  await (channel.startsWith('project:') ? notifyProject(user, channel) : notifyDm(user, channel))
+  return { id: m.id, channel, text, createdAt: m.createdAt, reactions: [], sender: { id: user.id, name: user.name } }
 }
 // who should hear about an event in this channel
 const audience = async (channel) => {
@@ -86,8 +101,27 @@ exports.deleteMessage = async (user, id, scope, io) => {
   await exports.resolveChannel(user, { channel: m.channel })
   if (scope === 'all') {
     if (String(m.sender) !== user.id) throw httpError(403, 'Only the sender can delete a message for everyone')
-    m.deletedForAll = true; m.text = ''; await m.save()
+    m.deletedForAll = true; m.text = ''; m.reactions = []; await m.save()
     await exports.emitToChannel(io, m.channel, 'message:deleted', { id: m.id, channel: m.channel })
   } else await Message.updateOne({ _id: m._id }, { $addToSet: { deletedFor: user._id } })
   return { id: m.id, channel: m.channel, scope }
+}
+
+// tap an emoji to react, tap it again to take it back
+exports.toggleReaction = async (user, id, emoji, io) => {
+  if (!REACTIONS.includes(emoji)) throw httpError(400, 'Unsupported reaction')
+  const m = await Message.findById(id)
+  if (!m) throw httpError(404, 'Message not found')
+  await exports.resolveChannel(user, { channel: m.channel })
+  if (m.deletedForAll) throw httpError(400, 'This message was deleted')
+  const r = m.reactions.find((x) => x.emoji === emoji)
+  if (!r) m.reactions.push({ emoji, users: [user._id] })
+  else if (r.users.some((u) => String(u) === user.id)) {
+    r.users = r.users.filter((u) => String(u) !== user.id)
+    if (!r.users.length) m.reactions = m.reactions.filter((x) => x.emoji !== emoji)
+  } else r.users.push(user._id)
+  await m.save()
+  const payload = { id: m.id, channel: m.channel, reactions: exports.shapeReactions(m) }
+  await exports.emitToChannel(io, m.channel, 'message:reaction', payload)
+  return payload
 }

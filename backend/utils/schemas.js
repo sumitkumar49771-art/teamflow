@@ -19,8 +19,11 @@ const project = z.object({
   dueDate: z.coerce.date().nullable().optional(),
   members: z.array(id).max(50).optional(),
 })
+// the only reactions allowed (kept as escapes so the file encoding can never break them)
+const REACTIONS = ['\u{1F44D}', '\u2764\uFE0F', '\u{1F602}', '\u{1F62E}', '\u{1F622}', '\u{1F64F}']
 module.exports = {
-  STATUS,
+  STATUS, REACTIONS,
+  reaction: z.object({ emoji: z.enum(REACTIONS) }),
   register: z.object({ name, email, password: z.string().min(6).max(100) }),
   adminRegister: z.object({ name, email, password: z.string().min(6).max(100), adminCode: z.string().min(1).max(200) }),
   login: z.object({ email, password: z.string().min(1) }),

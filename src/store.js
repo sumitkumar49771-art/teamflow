@@ -55,6 +55,7 @@ export const clearNotifications = T('notifs/clear', async () => { await api.dele
 export const loadMessages = T('chat/load', async (channel) => (await api.get('/chat/messages', { params: { channel } })).data.messages)
 export const sendMessage = T('chat/send', async ({ channel, text }) => (await api.post('/chat/messages', { channel, text })).data.message)
 // scope 'me' hides it only for me; 'all' (sender only) turns it into "This message was deleted" for everyone
+export const reactMessage = T('chat/react', async ({ id, emoji }) => (await api.post(`/chat/messages/${id}/reactions`, { emoji })).data)
 export const deleteMessage = T('chat/delete', async ({ id, channel, scope }) => { await api.delete(`/chat/messages/${id}`, { params: { scope } }); return { id, channel, scope } })
 
 // optimistic drag & drop: move locally first, then confirm with the server
@@ -76,6 +77,9 @@ export const startSession = () => (dispatch) => {
   connectSocket(getToken(), {
     message: (m) => dispatch(chatSlice.actions.addMessage(m)),
     'message:deleted': (m) => dispatch(chatSlice.actions.markDeleted(m)),
+    'message:reaction': (m) => dispatch(chatSlice.actions.setReactions(m)),
+    'presence:init': (ids) => dispatch(onlineSlice.actions.setOnline(ids)),
+    presence: (p) => dispatch(onlineSlice.actions.presence(p)),
     notification: (n) => dispatch(notifSlice.actions.addNotification(nNotif(n))),
   })
 }
@@ -141,15 +145,25 @@ const chatSlice = createSlice({
   name: 'chat', initialState: {},
   reducers: {
     addMessage: (s, { payload }) => { pushMsg(s, payload) },
+    setReactions: (s, { payload }) => { const m = (s[payload.channel] || []).find((x) => x.id === payload.id); if (m) m.reactions = payload.reactions },
     markDeleted: (s, { payload }) => { const m = (s[payload.channel] || []).find((x) => x.id === payload.id); if (m) { m.deleted = true; m.text = '' } },
   },
   extraReducers: (b) => b
     .addCase(loadMessages.fulfilled, (s, { payload, meta }) => { s[meta.arg] = payload })
     .addCase(sendMessage.fulfilled, (s, { payload }) => { pushMsg(s, payload) })
+    .addCase(reactMessage.fulfilled, (s, { payload }) => { chatSlice.caseReducers.setReactions(s, { payload }) })
     .addCase(deleteMessage.fulfilled, (s, { payload: { id, channel, scope } }) => {
       if (scope === 'all') chatSlice.caseReducers.markDeleted(s, { payload: { id, channel } })
       else s[channel] = (s[channel] || []).filter((m) => m.id !== id)
     }),
+})
+// who is online right now (only the people I share a project with are ever sent to me)
+const onlineSlice = createSlice({
+  name: 'online', initialState: {},
+  reducers: {
+    setOnline: (_s, { payload }) => Object.fromEntries(payload.map((id) => [id, true])),
+    presence: (s, { payload: { id, online } }) => { if (online) s[id] = true; else delete s[id] },
+  },
 })
 const OK = {
   'tasks/add': 'Task created', 'projects/add': 'Project created', 'tasks/update': 'Task saved', 'projects/update': 'Project saved', 'projects/leave': 'You left the project',
@@ -175,7 +189,7 @@ export const { clearToast, clearNotice, notify } = uiSlice.actions
 
 const root = combineReducers({
   auth: authSlice.reducer, team: teamSlice.reducer, projects: projectsSlice.reducer, tasks: tasksSlice.reducer,
-  notifications: notifSlice.reducer, chat: chatSlice.reducer, ui: uiSlice.reducer,
+  notifications: notifSlice.reducer, chat: chatSlice.reducer, online: onlineSlice.reducer, ui: uiSlice.reducer,
 })
 export const store = configureStore({
   reducer: (s, a) => root(a.type === 'session/clear' ? { auth: { user: null, ready: true, error: null } } : s, a),

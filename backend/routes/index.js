@@ -51,6 +51,7 @@ chatR.use((req, _res, next) => (req.user.role === 'admin' ? next(httpError(403, 
 chatR.get('/channels', misc.channels)
 chatR.get('/messages', misc.messages); chatR.post('/messages', validate(s.message), misc.sendMessage)
 chatR.delete('/messages/:id', misc.deleteMessage)
+chatR.post('/messages/:id/reactions', validate(s.reaction), misc.reactMessage)
 
 const anaR = r(); anaR.use(protect)
 anaR.get('/me', misc.myProgress)
