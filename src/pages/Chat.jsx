@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import { Ban, Check, CheckCheck, ChevronDown, Download, FileText, Hash, Paperclip, Send, Smile, Sparkles, Trash2 } from 'lucide-react'
+import { Ban, Check, CheckCheck, ChevronDown, Download, FileText, Hash, Mic, Paperclip, Send, Smile, Sparkles, Trash2 } from 'lucide-react'
 import { useMe, loadMessages, sendMessage, sendFile, deleteMessage, reactMessage, markRead } from '../store'
 import { api } from '../api'
 import { Avatar, clock, inputCls, card } from '../ui'
@@ -16,6 +16,10 @@ const EMOJIS = ['😀', '😂', '😊', '😍', '🥰', '😎', '🤔', '😮', 
 
 const kb = (n = 0) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
 const MAX_FILE = 5 * 1024 * 1024
+const MAX_VOICE = 120 // seconds
+const dur = (s = 0) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+// Safari cannot play webm/opus, so offer Cloudinary's mp3 version of the same recording as a fallback source
+const mp3 = (url) => (url.includes('/video/upload/') ? url.replace(/\.[a-z0-9]+$/i, '.mp3') : null)
 
 // one tick = sent, two grey = delivered to everyone, two blue = everyone has seen it (only on my own messages)
 function Ticks({ m, others }) {
@@ -30,6 +34,7 @@ export function ChatBox({ channel, height = 'h-96', others = 1 }) {
   const dispatch = useDispatch(); const me = useMe()
   const msgs = useSelector((s) => s.chat[channel]) || EMPTY
   const [text, setText] = useState(''); const [menu, setMenu] = useState(null); const [pick, setPick] = useState(false); const [busy, setBusy] = useState(false); const [note, setNote] = useState(''); const end = useRef(null); const fileRef = useRef(null)
+  const [rec, setRec] = useState(null); const recorder = useRef(null); const chunks = useRef([]); const timer = useRef(null); const startedAt = useRef(0); const cancelled = useRef(false)
   useEffect(() => { dispatch(loadMessages(channel)) }, [channel, dispatch])
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [msgs.length])
   // opening a chat (or a new message arriving while it is open and visible) marks it seen
@@ -40,6 +45,31 @@ export function ChatBox({ channel, height = 'h-96', others = 1 }) {
     ping(); document.addEventListener('visibilitychange', ping)
     return () => document.removeEventListener('visibilitychange', ping)
   }, [channel, msgs.length, lastFromOther])
+  // voice message: record with the microphone, then upload it like any other file
+  const stopRec = () => { if (recorder.current?.state === 'recording') recorder.current.stop() }
+  const cancelRec = () => { cancelled.current = true; stopRec() }
+  const startRec = async () => {
+    setNote('')
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { setNote('Voice messages are not supported in this browser.'); return }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find((t) => MediaRecorder.isTypeSupported(t))
+      const mr = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
+      chunks.current = []; cancelled.current = false
+      mr.ondataavailable = (e) => { if (e.data.size) chunks.current.push(e.data) }
+      mr.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop()); clearInterval(timer.current); setRec(null)
+        if (cancelled.current || !chunks.current.length) return
+        const type = (mr.mimeType || 'audio/webm').split(';')[0]
+        const file = new File(chunks.current, `voice-message.${type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm'}`, { type })
+        if (file.size > MAX_FILE) { setNote('That recording is too long to send.'); return }
+        setBusy(true); await dispatch(sendFile({ channel, file, duration: Math.round((Date.now() - startedAt.current) / 1000) })); setBusy(false)
+      }
+      mr.start(); recorder.current = mr; startedAt.current = Date.now(); setRec({ secs: 0 })
+      timer.current = setInterval(() => { const secs = Math.round((Date.now() - startedAt.current) / 1000); setRec({ secs }); if (secs >= MAX_VOICE) stopRec() }, 250)
+    } catch { setNote('Microphone access was blocked. Allow the microphone in your browser to record.') }
+  }
+  useEffect(() => () => { cancelled.current = true; clearInterval(timer.current); if (recorder.current?.state === 'recording') recorder.current.stop() }, []) // leaving the chat drops a recording
   const pickFile = async (e) => {
     const file = e.target.files?.[0]; e.target.value = ''
     if (!file) return
@@ -65,7 +95,9 @@ export function ChatBox({ channel, height = 'h-96', others = 1 }) {
           return (
             <div key={m.id} className={`group relative max-w-[85%] text-sm rounded-lg px-3 py-1.5 ${m.deleted ? `border border-dashed border-slate-300 text-slate-400 ${mine ? 'self-end' : 'self-start'}` : mine ? 'self-end bg-indigo-600 text-white' : 'self-start bg-slate-100'}`}>
               {!mine && <p className="text-xs font-semibold">{m.sender.name}</p>}
-              {!m.deleted && m.attachment && (m.attachment.kind === 'image'
+              {!m.deleted && m.attachment && (m.attachment.kind === 'audio'
+                ? <div className="mb-1 flex items-center gap-2"><audio controls preload="none" className="h-9 max-w-[230px]"><source src={m.attachment.url} />{mp3(m.attachment.url) && <source src={mp3(m.attachment.url)} type="audio/mpeg" />}</audio><span className="text-[10px] opacity-70">{dur(m.attachment.duration)}</span></div>
+                : m.attachment.kind === 'image'
                 ? <a href={m.attachment.url} target="_blank" rel="noopener noreferrer"><img src={m.attachment.url} alt={m.attachment.name} loading="lazy" className="mb-1 max-h-56 max-w-full rounded-md object-cover" /></a>
                 : <a href={m.attachment.url} target="_blank" rel="noopener noreferrer" className={`mb-1 flex items-center gap-2 rounded-md border px-2 py-1.5 text-xs ${mine ? 'border-white/30 bg-white/10' : 'border-slate-200 bg-white text-slate-700'}`}>
                   <FileText size={16} className="shrink-0" /><span className="min-w-0"><span className="block max-w-[14rem] truncate font-medium">{m.attachment.name}</span><span className="opacity-70">{kb(m.attachment.size)}</span></span><Download size={14} className="shrink-0 opacity-70" /></a>)}
@@ -100,6 +132,15 @@ export function ChatBox({ channel, height = 'h-96', others = 1 }) {
         <div ref={end} />
       </div>
       {note && <p className="mt-2 text-xs text-red-500">{note}</p>}
+      {rec ? (
+        <div className="mt-2 flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2">
+          <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" />
+          <span className="text-sm tabular-nums text-red-600">{dur(rec.secs)} / {dur(MAX_VOICE)}</span>
+          <span className="flex-1 text-xs text-slate-500">Recording…</span>
+          <button onClick={cancelRec} aria-label="Cancel recording" title="Cancel" className="text-slate-500 hover:text-red-500"><Trash2 size={16} /></button>
+          <button onClick={stopRec} aria-label="Send voice message" title="Send" className="rounded-lg bg-indigo-600 px-3 py-1 text-white"><Send size={15} /></button>
+        </div>
+      ) : (
       <div className="relative flex gap-2 mt-2">
         <input ref={fileRef} type="file" hidden onChange={pickFile} accept="image/jpeg,image/png,image/gif,image/webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" />
         {pick && (
@@ -112,8 +153,10 @@ export function ChatBox({ channel, height = 'h-96', others = 1 }) {
         <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} aria-label="Send a photo or file" title="Photo or file (max 5 MB)" className="grid w-9 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-50">{busy ? <span className="text-[10px]">…</span> : <Paperclip size={16} />}</button>
         <button type="button" onClick={() => setPick((p) => !p)} aria-label="Add emoji" className="grid w-9 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50"><Smile size={16} /></button>
         <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} placeholder="Type a message..." className={inputCls} />
-        <button onClick={send} className="bg-indigo-600 text-white rounded-lg px-3"><Send size={15} /></button>
-      </div>
+        {text.trim()
+          ? <button onClick={send} aria-label="Send" className="bg-indigo-600 text-white rounded-lg px-3"><Send size={15} /></button>
+          : <button onClick={startRec} disabled={busy} aria-label="Record a voice message" title="Voice message" className="bg-indigo-600 text-white rounded-lg px-3 disabled:opacity-50"><Mic size={15} /></button>}
+      </div>)}
     </div>
   )
 }

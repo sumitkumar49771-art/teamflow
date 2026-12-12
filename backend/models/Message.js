@@ -5,7 +5,7 @@ module.exports = mongoose.model('Message', new Schema({
   sender: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   // text is blanked when the sender deletes the message "for everyone"
   text: { type: String, default: '', required() { return !this.deletedForAll && !this.attachment?.url } }, // a photo/file may come with no caption
-  attachment: { url: String, publicId: String, resourceType: String, name: String, mime: String, size: Number, kind: { type: String, enum: ['image', 'file'] } },
+  attachment: { url: String, publicId: String, resourceType: String, name: String, mime: String, size: Number, duration: Number, kind: { type: String, enum: ['image', 'file', 'audio'] } },
   deliveredTo: [{ type: Schema.Types.ObjectId, ref: 'User' }], // had the app open when it arrived (or opened it later)
   seenBy: [{ type: Schema.Types.ObjectId, ref: 'User' }],      // opened the chat while it was there
   deletedForAll: { type: Boolean, default: false },

@@ -81,7 +81,7 @@ async function notifyProject(user, channel) {
 }
 exports.shapeReactions = (m) => (m.reactions || []).filter((r) => r.users.length).map((r) => ({ emoji: r.emoji, users: r.users.map(String) }))
 // what the browser may see of an attachment (never the storage id)
-exports.publicAttachment = (m) => (m.deletedForAll || !m.attachment?.url ? undefined : { url: m.attachment.url, name: m.attachment.name, kind: m.attachment.kind, size: m.attachment.size })
+exports.publicAttachment = (m) => (m.deletedForAll || !m.attachment?.url ? undefined : { url: m.attachment.url, name: m.attachment.name, kind: m.attachment.kind, size: m.attachment.size, duration: m.attachment.duration })
 // ticks are for the sender only: who got it and who opened it
 exports.statusFor = (m, viewerId) => (String(m.sender?._id || m.sender) === String(viewerId) ? { deliveredTo: (m.deliveredTo || []).map(String), seenBy: (m.seenBy || []).map(String) } : {})
 exports.saveMessage = async (user, channel, text, attachment) => {

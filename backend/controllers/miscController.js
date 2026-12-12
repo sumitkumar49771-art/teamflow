@@ -35,9 +35,10 @@ exports.sendFile = asyncHandler(async (req, res) => {
   const channel = await resolveChannel(req.user, { channel: req.body.channel, to: req.body.to })
   if (!req.file) throw httpError(400, 'Choose a photo, PDF or Office document (max 5 MB)')
   const r = await cloud.upload(req.file.buffer, 'chat')
-  const image = /^image\//.test(req.file.mimetype)
+  const type = String(req.file.mimetype).split(';')[0]; const image = type.startsWith('image/'); const audio = type.startsWith('audio/')
   const msg = await saveMessage(req.user, channel, String(req.body.text || '').trim().slice(0, 2000), {
-    url: r.secure_url, publicId: r.public_id, resourceType: r.resource_type, name: req.file.originalname.slice(0, 120), mime: req.file.mimetype, size: req.file.size, kind: image ? 'image' : 'file',
+    url: r.secure_url, publicId: r.public_id, resourceType: r.resource_type, name: req.file.originalname.slice(0, 120), mime: type, size: req.file.size, kind: image ? 'image' : audio ? 'audio' : 'file',
+    ...(audio ? { duration: Math.min(300, Math.max(0, Math.round(Number(req.body.duration) || 0))) } : {}), // seconds, for the player label
   })
   await deliver(getIo(), msg); res.status(201).json({ message: msg })
 })

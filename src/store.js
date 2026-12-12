@@ -56,8 +56,8 @@ export const loadMessages = T('chat/load', async (channel) => (await api.get('/c
 export const sendMessage = T('chat/send', async ({ channel, text }) => (await api.post('/chat/messages', { channel, text })).data.message)
 // scope 'me' hides it only for me; 'all' (sender only) turns it into "This message was deleted" for everyone
 export const reactMessage = T('chat/react', async ({ id, emoji }) => (await api.post(`/chat/messages/${id}/reactions`, { emoji })).data)
-export const sendFile = T('chat/sendFile', async ({ channel, file, text }) => {
-  const fd = new FormData(); fd.append('channel', channel); fd.append('text', text || ''); fd.append('file', file)
+export const sendFile = T('chat/sendFile', async ({ channel, file, text, duration }) => {
+  const fd = new FormData(); fd.append('channel', channel); fd.append('text', text || ''); if (duration) fd.append('duration', duration); fd.append('file', file)
   return (await api.post('/chat/messages/upload', fd)).data.message
 })
 export const deleteMessage = T('chat/delete', async ({ id, channel, scope }) => { await api.delete(`/chat/messages/${id}`, { params: { scope } }); return { id, channel, scope } })

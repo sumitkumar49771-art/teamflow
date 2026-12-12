@@ -332,6 +332,9 @@ describe('chat (REST + Socket.io)', () => {
       const ok = await up(U.B.token, 'pic.png', 'image/png')
       assert.equal(ok.status, 201); assert.equal(ok.body.message.attachment.kind, 'image'); assert.equal(ok.body.message.attachment.publicId, undefined) // storage id never leaves the server
       const pdf = await up(U.B.token, 'plan.pdf', 'application/pdf'); assert.equal(pdf.body.message.attachment.kind, 'file')
+      const voice = (secs) => as('post', '/api/chat/messages/upload', U.B.token).field('channel', U.room).field('duration', secs).attach('file', Buffer.from('x'), { filename: 'voice-message.webm', contentType: 'audio/webm;codecs=opus' })
+      const v = await voice('7'); assert.equal(v.status, 201); assert.equal(v.body.message.attachment.kind, 'audio'); assert.equal(v.body.message.attachment.duration, 7)
+      assert.equal((await voice('99999')).body.message.attachment.duration, 300) // clamped
       const row = (await as('get', `/api/chat/messages?channel=${U.room}`, U.C.token)).body.messages.find((m) => m.id === ok.body.message.id)
       assert.equal(row.attachment.url, 'https://res.test/pic.png'); assert.equal(row.text, 'look')
       assert.equal((await up(U.D.token, 'pic.png', 'image/png')).status, 403) // outsider
