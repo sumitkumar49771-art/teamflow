@@ -39,7 +39,7 @@ function ProjectModal({ project, onClose }) {
               <option value="">{options.length ? '+ Add a teammate…' : 'No one else to add yet'}</option>
               {options.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
             </select>
-            <p className="mt-1 text-[11px] text-slate-400">Everyone in the team can chat in this project. Admins cannot see the chat.</p>
+            <p className="mt-1 text-[11px] text-slate-400">Everyone in the team can chat in this project. Workspace admins can also view chats.</p>
           </Field>)}
         <button className={`${btn} w-full justify-center`}>{f.id ? 'Save changes' : 'Create project'}</button>
       </form>

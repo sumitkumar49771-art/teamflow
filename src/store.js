@@ -83,6 +83,7 @@ export const startSession = () => (dispatch) => {
     'message:deleted': (m) => dispatch(chatSlice.actions.markDeleted(m)),
     'message:reaction': (m) => dispatch(chatSlice.actions.setReactions(m)),
     'message:status': (p) => dispatch(chatSlice.actions.setStatus(p)),
+    'chat:cleared': (p) => dispatch(chatSlice.actions.clearChannel(p)),
     'presence:init': (ids) => dispatch(onlineSlice.actions.setOnline(ids)),
     presence: (p) => dispatch(onlineSlice.actions.presence(p)),
     notification: (n) => dispatch(notifSlice.actions.addNotification(nNotif(n))),
@@ -153,6 +154,7 @@ const chatSlice = createSlice({
   name: 'chat', initialState: {},
   reducers: {
     addMessage: (s, { payload }) => { pushMsg(s, payload) },
+    clearChannel: (s, { payload }) => { s[payload.channel] = [] },
     setStatus: (s, { payload }) => { payload.updates.forEach((u) => { const m = (s[u.channel] || []).find((x) => x.id === u.id); if (m) mergeStatus(m, u) }) },
     setReactions: (s, { payload }) => { const m = (s[payload.channel] || []).find((x) => x.id === payload.id); if (m) m.reactions = payload.reactions },
     markDeleted: (s, { payload }) => { const m = (s[payload.channel] || []).find((x) => x.id === payload.id); if (m) { m.deleted = true; m.text = '' } },

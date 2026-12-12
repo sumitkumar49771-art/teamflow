@@ -16,11 +16,12 @@ exports.initSockets = (server) => {
       socket.user = user; next()
     } catch { next(new Error('Unauthorized')) }
   })
-  // presence goes only to the people you share a project with (admins are not part of chat, so they are never tracked)
+  // presence goes to the people you can chat with, and always to admins
   const mates = async (user) => (await channelsFor(user)).people.map((p) => p.id)
-  const tell = (ids, payload) => ids.forEach((id) => io.to(`user:${id}`).emit('presence', payload))
+  const tell = (ids, payload) => { ids.forEach((id) => io.to(`user:${id}`).emit('presence', payload)); io.to('admins').emit('presence', payload) }
   io.on('connection', (socket) => {
     socket.join(`user:${socket.user.id}`)
+    if (socket.user.role === 'admin') socket.join('admins') // admins hear every chat and every presence change
     socket.on('message', async (payload, ack) => {
       try {
         const data = schemas.message.parse(payload)
@@ -29,11 +30,10 @@ exports.initSockets = (server) => {
       } catch (e) { ack?.({ ok: false, error: e.message }) }
     })
     const me = socket.user
-    if (me.role === 'admin') return
     ;(async () => {
       try {
         const ids = await mates(me)
-        socket.emit('presence:init', ids.filter((id) => online.has(id)))
+        socket.emit('presence:init', me.role === 'admin' ? [...online.keys()] : ids.filter((id) => online.has(id))) // admins see everyone
         const n = (online.get(me.id) || 0) + 1; online.set(me.id, n); socket.counted = true
         if (n === 1) tell(ids, { id: me.id, online: true })
         await deliverPending(io, me)

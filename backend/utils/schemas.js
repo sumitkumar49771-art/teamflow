@@ -25,6 +25,7 @@ module.exports = {
   STATUS, REACTIONS,
   reaction: z.object({ emoji: z.enum(REACTIONS) }),
   seen: z.object({ channel: z.string().max(100) }),
+  mute: z.object({ channel: z.string().max(100), muted: z.boolean() }),
   register: z.object({ name, email, password: z.string().min(6).max(100) }),
   adminRegister: z.object({ name, email, password: z.string().min(6).max(100), adminCode: z.string().min(1).max(200) }),
   login: z.object({ email, password: z.string().min(1) }),

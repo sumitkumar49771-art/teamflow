@@ -10,6 +10,7 @@ import Projects from './pages/Projects'
 import Tasks from './pages/Tasks'
 import Team from './pages/Team'
 import Chat from './pages/Chat'
+import AdminChat from './pages/AdminChat'
 import AdminDashboard from './pages/Admin'
 import { AdminUsers, AdminProjects, AdminTasks } from './pages/AdminPages'
 import { Notifications, Analytics } from './pages/Insights'
@@ -39,6 +40,7 @@ export default function App() {
         <Route path="projects" element={<AdminProjects />} />
         <Route path="tasks" element={<AdminTasks />} />
         <Route path="analytics" element={<Analytics />} />
+        <Route path="chat" element={<AdminChat />} />
         <Route path="settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/admin" replace />} />

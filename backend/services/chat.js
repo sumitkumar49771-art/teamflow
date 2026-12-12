@@ -7,13 +7,15 @@ const { notify } = require('./notify')
 const { httpError } = require('../utils/http')
 const { REACTIONS } = require('../utils/schemas')
 const cloud = require('./cloudinary')
+const ChatRead = require('../models/ChatRead')
+const isAdmin = (u) => u.role === 'admin'
 exports.online = new Map() // userId -> number of open tabs (kept by the socket layer); online = message is "delivered" at once
 const DM = /^[a-f\d]{24}_[a-f\d]{24}$/i
 const PROJECT = /^project:([a-f\d]{24})$/i
 exports.dmKey = (a, b) => [String(a), String(b)].sort().join('_')
 
 // Chat lives inside project teams. A project's team = its owner + the members added to it + anyone who has a task in it.
-// Admins are never part of a team chat, so they can neither read nor write it.
+// Admins are not team members, but they can read every chat and write in project groups and in their own 1:1 chats.
 exports.projectMembers = async (projectId) => {
   const p = await Project.findById(projectId).select('owner members').lean()
   if (!p) return []
@@ -25,24 +27,48 @@ const myProjects = async (user) => {
   const assigned = await Task.distinct('project', { assignee: user._id })
   return Project.find({ $or: [{ owner: user._id }, { members: user._id }, { _id: { $in: assigned } }] }).select('name').sort('name')
 }
-// the project teams I am in, plus the people I share a project with (for private 1:1 chats)
+// people I already have a 1:1 chat with. This is how an admin and a member find each other: the admin starts it, the member can answer.
+const dmPartners = async (user) => {
+  const keys = await Message.distinct('channel', { channel: new RegExp(`^(${user.id}_[a-f0-9]{24}|[a-f0-9]{24}_${user.id})$`, 'i') })
+  return keys.map((k) => k.split('_').find((x) => x !== String(user.id)))
+}
+// the project teams I am in, plus the people I can message privately (teammates, and admins who wrote to me)
 exports.channelsFor = async (user) => {
+  const muted = new Set((await ChatRead.find({ user: user._id, muted: true }).select('channel').lean()).map((r) => r.channel))
   const projects = []; const people = new Map()
-  for (const p of await myProjects(user)) {
-    const members = await exports.projectMembers(p.id)
-    if (!members.some((m) => m.id === user.id)) continue
-    projects.push({ id: `project:${p.id}`, name: p.name, members: members.map((m) => ({ id: m.id, name: m.name })) })
-    members.filter((m) => m.id !== user.id).forEach((m) => people.set(m.id, { id: m.id, name: m.name, email: m.email, title: m.title }))
+  if (!isAdmin(user)) {
+    for (const p of await myProjects(user)) {
+      const members = await exports.projectMembers(p.id)
+      if (!members.some((m) => m.id === user.id)) continue
+      projects.push({ id: `project:${p.id}`, name: p.name, muted: muted.has(`project:${p.id}`), members: members.map((m) => ({ id: m.id, name: m.name })) })
+      members.filter((m) => m.id !== user.id).forEach((m) => people.set(m.id, { id: m.id, name: m.name, email: m.email, title: m.title }))
+    }
   }
-  return { projects, people: [...people.values()] }
+  const others = await User.find({ _id: { $in: await dmPartners(user) }, role: isAdmin(user) ? { $ne: 'admin' } : 'admin' }).select('name email title role')
+  others.forEach((o) => people.set(o.id, { id: o.id, name: o.name, email: o.email, title: o.role === 'admin' ? 'Admin' : o.title }))
+  return { projects, people: [...people.values()].map((p) => ({ ...p, muted: muted.has(exports.dmKey(user.id, p.id)) })) }
 }
 const assertTeammate = async (user, otherId) => {
   const { people } = await exports.channelsFor(user)
   if (!people.some((p) => p.id === String(otherId))) throw httpError(403, 'You can only message people you share a project with')
 }
-
-exports.resolveChannel = async (user, { channel, to }) => {
-  if (user.role === 'admin') throw httpError(403, 'Chat is only for project team members')
+const HEX = /^[a-f\d]{24}$/i
+// admins: read any chat; write in project groups and in 1:1 chats they are part of
+const resolveForAdmin = async (admin, { channel, to }, mode) => {
+  if (to) {
+    if (!HEX.test(to) || !(await User.exists({ _id: to, role: { $ne: 'admin' } }))) throw httpError(404, 'User not found')
+    return exports.dmKey(admin.id, to)
+  }
+  const pm = PROJECT.exec(channel || '')
+  if (pm) { if (!(await Project.exists({ _id: pm[1] }))) throw httpError(404, 'Project not found'); return `project:${pm[1]}` }
+  if (DM.test(channel || '')) {
+    if (mode === 'write' && !channel.split('_').includes(admin.id)) throw httpError(403, "Admins can read other people's private chats but only write in their own")
+    return channel
+  }
+  throw httpError(400, 'Unknown chat')
+}
+exports.resolveChannel = async (user, { channel, to }, mode = 'write') => {
+  if (isAdmin(user)) return resolveForAdmin(user, { channel, to }, mode)
   if (to) { await assertTeammate(user, to); return exports.dmKey(user.id, to) }
   const pm = PROJECT.exec(channel || '')
   if (pm) {
@@ -61,7 +87,9 @@ async function notifyDm(user, channel) {
   try {
     const other = channel.split('_').find((id) => id !== String(user.id))
     if (!other) return
-    const link = `/chat?with=${user.id}`
+    if (await ChatRead.exists({ user: other, channel, muted: true })) return // muted
+    const toAdmin = !!(await User.exists({ _id: other, role: 'admin' }))
+    const link = `${toAdmin ? '/admin' : ''}/chat?with=${user.id}`
     if (await Notification.exists({ user: other, link, read: false })) return
     await notify([other], `${user.name} sent you a message`, link, user.id)
   } catch (e) { console.error('DM notification failed:', e.message) }
@@ -70,7 +98,8 @@ async function notifyDm(user, channel) {
 async function notifyProject(user, channel) {
   try {
     const projectId = channel.slice('project:'.length)
-    const others = (await exports.projectMembers(projectId)).map((m) => m.id).filter((id) => id !== user.id)
+    const quiet = new Set((await ChatRead.find({ channel, muted: true }).select('user').lean()).map((r) => String(r.user)))
+    const others = (await exports.projectMembers(projectId)).map((m) => m.id).filter((id) => id !== user.id && !quiet.has(id))
     const link = `/chat?room=${channel}`
     const already = new Set((await Notification.find({ user: { $in: others }, link, read: false }).select('user').lean()).map((n) => String(n.user)))
     const todo = others.filter((id) => !already.has(id))
@@ -94,9 +123,11 @@ const audience = async (channel) => {
   const pm = PROJECT.exec(channel)
   return pm ? (await exports.projectMembers(pm[1])).map((m) => m.id) : channel.split('_')
 }
+// admins sit in the "admins" room: they hear every chat event, once (except(...) skips the ones who are already in the chat)
+const toAdmins = (io, ids, event, payload) => io.to('admins').except(ids.map((id) => `user:${id}`)).emit(event, payload)
 exports.emitToChannel = async (io, channel, event, payload) => {
   if (!io) return
-  try { (await audience(channel)).forEach((id) => io.to(`user:${id}`).emit(event, payload)) } catch (e) { console.error('chat emit failed:', e.message) }
+  try { const ids = await audience(channel); ids.forEach((id) => io.to(`user:${id}`).emit(event, payload)); toAdmins(io, ids, event, payload) } catch (e) { console.error('chat emit failed:', e.message) }
 }
 // Send it to the team. Anyone who is online right now has "got" it: that is the grey double tick for the sender.
 exports.deliver = async (io, msg) => {
@@ -107,6 +138,7 @@ exports.deliver = async (io, msg) => {
   if (!io) return
   const { deliveredTo, seenBy, ...pub } = msg
   ids.forEach((id) => io.to(`user:${id}`).emit('message', id === msg.sender.id ? msg : pub))
+  toAdmins(io, ids, 'message', pub)
 }
 // tell each sender how their messages are doing: { updates: [{ id, channel, deliveredTo, seenBy }] }
 const pushStatus = (io, rows, meId, seen) => {
@@ -131,7 +163,10 @@ exports.deliverPending = async (io, user) => {
 }
 // the person is looking at this chat: the messages in it from others are seen
 exports.markSeen = async (user, channelRaw, io) => {
-  const channel = await exports.resolveChannel(user, { channel: channelRaw })
+  const channel = await exports.resolveChannel(user, { channel: channelRaw }, 'read')
+  if (isAdmin(user)) await ChatRead.updateOne({ user: user._id, channel }, { $set: { at: new Date() } }, { upsert: true }) // clears the admin's unread count
+  // an admin reading a chat they are not part of is not a "seen" for the people in it
+  if (isAdmin(user) && !channel.split('_').includes(user.id)) return { marked: 0 }
   const rows = await Message.find({ channel, sender: { $ne: user._id }, seenBy: { $ne: user._id }, deletedForAll: false }).limit(300).select('channel sender deliveredTo seenBy')
   if (rows.length) {
     await Message.updateMany({ _id: { $in: rows.map((r) => r._id) } }, { $addToSet: { deliveredTo: user._id, seenBy: user._id } })
@@ -144,7 +179,7 @@ exports.markSeen = async (user, channelRaw, io) => {
 exports.deleteMessage = async (user, id, scope, io) => {
   const m = await Message.findById(id)
   if (!m) throw httpError(404, 'Message not found')
-  await exports.resolveChannel(user, { channel: m.channel })
+  await exports.resolveChannel(user, { channel: m.channel }, 'read')
   if (scope === 'all') {
     if (String(m.sender) !== user.id) throw httpError(403, 'Only the sender can delete a message for everyone')
     const gone = m.attachment?.publicId ? { id: m.attachment.publicId, type: m.attachment.resourceType } : null
@@ -160,7 +195,7 @@ exports.toggleReaction = async (user, id, emoji, io) => {
   if (!REACTIONS.includes(emoji)) throw httpError(400, 'Unsupported reaction')
   const m = await Message.findById(id)
   if (!m) throw httpError(404, 'Message not found')
-  await exports.resolveChannel(user, { channel: m.channel })
+  await exports.resolveChannel(user, { channel: m.channel }) // reacting is writing
   if (m.deletedForAll) throw httpError(400, 'This message was deleted')
   const r = m.reactions.find((x) => x.emoji === emoji)
   if (!r) m.reactions.push({ emoji, users: [user._id] })
@@ -172,4 +207,64 @@ exports.toggleReaction = async (user, id, emoji, io) => {
   const payload = { id: m.id, channel: m.channel, reactions: exports.shapeReactions(m) }
   await exports.emitToChannel(io, m.channel, 'message:reaction', payload)
   return payload
+}
+
+// ---- mute (everyone) ----
+exports.setMuted = async (user, channelRaw, muted) => {
+  const channel = await exports.resolveChannel(user, { channel: channelRaw }, 'read')
+  await ChatRead.updateOne({ user: user._id, channel }, { $set: { muted: !!muted }, $setOnInsert: { at: new Date(0) } }, { upsert: true })
+  return { channel, muted: !!muted }
+}
+
+// ---- admin tools ----
+const preview = (m) => (m.deletedForAll ? 'Message deleted' : m.attachment?.url ? `${m.attachment.kind === 'image' ? 'Photo' : m.attachment.kind === 'audio' ? 'Voice message' : m.attachment.name}${m.text ? `: ${m.text}` : ''}` : m.text)
+// every group and every 1:1 chat, newest first, with the admin's own unread count
+exports.adminConversations = async (admin) => {
+  const [projects, last, reads, users] = await Promise.all([
+    Project.find().select('name owner members').lean(),
+    Message.aggregate([{ $match: { deletedForAll: false } }, { $sort: { createdAt: -1 } }, { $group: { _id: '$channel', last: { $first: '$$ROOT' } } }]),
+    ChatRead.find({ user: admin._id }).lean(),
+    User.find().select('name email title role').lean(),
+  ])
+  const lastOf = new Map(last.map((x) => [x._id, x.last])); const readOf = new Map(reads.map((r) => [r.channel, r]))
+  const name = new Map(users.map((u) => [String(u._id), u.name]))
+  const unread = (channel) => Message.countDocuments({ channel, sender: { $ne: admin._id }, deletedForAll: false, createdAt: { $gt: readOf.get(channel)?.at || new Date(0) } })
+  const shape = (channel, m) => ({ channel, muted: !!readOf.get(channel)?.muted, last: m ? { text: preview(m), at: m.createdAt, sender: name.get(String(m.sender)) || 'Deleted user' } : null })
+  const groups = await Promise.all(projects.map(async (p) => {
+    const channel = `project:${p._id}`; const members = await exports.projectMembers(p._id)
+    return { id: String(p._id), name: p.name, owner: String(p.owner), explicit: (p.members || []).map(String), members: members.map((u) => ({ id: u.id, name: u.name })), ...shape(channel, lastOf.get(channel)), unread: await unread(channel) }
+  }))
+  const direct = await Promise.all(last.filter((x) => DM.test(x._id)).map(async (x) => {
+    const ids = x._id.split('_'); const mine = ids.includes(admin.id)
+    const people = ids.map((id) => ({ id, name: name.get(id) || 'Deleted user' }))
+    const other = people.find((p) => p.id !== admin.id)
+    return { ...shape(x._id, x.last), people, mine, title: mine ? other.name : people.map((p) => p.name).join(' & '), with: mine ? other.id : null, unread: await unread(x._id) }
+  }))
+  const byRecent = (a, b) => new Date(b.last?.at || 0) - new Date(a.last?.at || 0)
+  return { groups: groups.sort(byRecent), direct: direct.sort(byRecent), users: users.filter((u) => u.role !== 'admin').map((u) => ({ id: String(u._id), name: u.name, email: u.email, title: u.title })) }
+}
+// shared photos, voice notes and documents, in one chat or across all of them
+exports.adminFiles = async ({ channel, kind }) => {
+  const q = { 'attachment.url': { $exists: true, $ne: null }, deletedForAll: false }
+  if (channel) q.channel = channel
+  if (['image', 'file', 'audio'].includes(kind)) q['attachment.kind'] = kind
+  const rows = await Message.find(q).sort('-createdAt').limit(200).populate('sender', 'name')
+  return rows.map((m) => ({ id: m.id, channel: m.channel, ...exports.publicAttachment(m), sender: m.sender?.name || 'Deleted user', createdAt: m.createdAt }))
+}
+exports.adminSearch = async (q) => {
+  const text = String(q || '').trim().slice(0, 60)
+  if (text.length < 2) return []
+  const re = new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
+  const rows = await Message.find({ text: re, deletedForAll: false }).sort('-createdAt').limit(30).populate('sender', 'name')
+  return rows.map((m) => ({ id: m.id, channel: m.channel, text: m.text.slice(0, 140), sender: m.sender?.name || 'Deleted user', createdAt: m.createdAt }))
+}
+// "delete group" = wipe the group's chat (messages and their files). The project itself stays; it is deleted on the Projects page.
+exports.adminClearGroup = async (projectId, io) => {
+  if (!HEX.test(projectId) || !(await Project.exists({ _id: projectId }))) throw httpError(404, 'Project not found')
+  const channel = `project:${projectId}`
+  const files = await Message.find({ channel, 'attachment.publicId': { $exists: true } }).select('attachment').lean()
+  const { deletedCount } = await Message.deleteMany({ channel }); await ChatRead.deleteMany({ channel, muted: { $ne: true } })
+  await Promise.all(files.map((m) => cloud.remove(m.attachment.publicId, m.attachment.resourceType)))
+  await exports.emitToChannel(io, channel, 'chat:cleared', { channel })
+  return { channel, deleted: deletedCount }
 }

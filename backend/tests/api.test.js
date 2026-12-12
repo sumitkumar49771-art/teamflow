@@ -232,11 +232,10 @@ describe('chat (REST + Socket.io)', () => {
     U.room = await mkTeam(U.B.token, U.C) // B owns, C is assigned a task; A is admin, D is outside
     assert.equal((await as('post', '/api/chat/messages', U.B.token).send({ channel: U.room, text: 'Hello team' })).status, 201)
     assert.equal((await as('get', `/api/chat/messages?channel=${U.room}`, U.C.token)).body.messages[0].text, 'Hello team')
-    for (const t of [U.D.token, U.A.token]) {
-      assert.equal((await as('get', `/api/chat/messages?channel=${U.room}`, t)).status, 403)
-      assert.equal((await as('post', '/api/chat/messages', t).send({ channel: U.room, text: 'let me in' })).status, 403)
-    }
-    assert.equal((await as('get', '/api/chat/channels', U.A.token)).status, 403) // admin cannot even list chats
+    assert.equal((await as('get', `/api/chat/messages?channel=${U.room}`, U.D.token)).status, 403)
+    assert.equal((await as('post', '/api/chat/messages', U.D.token).send({ channel: U.room, text: 'let me in' })).status, 403)
+    assert.equal((await as('get', `/api/chat/messages?channel=${U.room}`, U.A.token)).status, 200) // admins can read every chat
+    assert.deepEqual((await as('get', '/api/chat/channels', U.A.token)).body.projects, []) // admins are in no team; they use the /admin/* tools
     assert.equal((await as('post', '/api/chat/messages', U.B.token).send({ channel: 'general', text: 'x' })).status, 403) // no workspace-wide room any more
     assert.equal((await as('post', '/api/chat/messages', U.B.token).send({ text: 'x' })).status, 400)
   })
@@ -294,7 +293,7 @@ describe('chat (REST + Socket.io)', () => {
     assert.deepEqual(r.body.reactions[0].users, [U.B.user.id]) // C took it back
     assert.equal((await as('post', `/api/chat/messages/${id}/reactions`, U.C.token).send({ emoji: 'x' })).status, 400) // not an allowed emoji
     assert.equal((await as('post', `/api/chat/messages/${id}/reactions`, U.D.token).send({ emoji: thumbs })).status, 403) // outsider
-    assert.equal((await as('post', `/api/chat/messages/${id}/reactions`, U.A.token).send({ emoji: thumbs })).status, 403) // admin
+    assert.equal((await as('post', `/api/chat/messages/${id}/reactions`, U.A.token).send({ emoji: thumbs })).status, 200) // admins may react in groups
     await as('delete', `/api/chat/messages/${id}?scope=all`, U.B.token)
     assert.equal((await as('post', `/api/chat/messages/${id}/reactions`, U.C.token).send({ emoji: thumbs })).status, 400)
   })
@@ -338,7 +337,7 @@ describe('chat (REST + Socket.io)', () => {
       const row = (await as('get', `/api/chat/messages?channel=${U.room}`, U.C.token)).body.messages.find((m) => m.id === ok.body.message.id)
       assert.equal(row.attachment.url, 'https://res.test/pic.png'); assert.equal(row.text, 'look')
       assert.equal((await up(U.D.token, 'pic.png', 'image/png')).status, 403) // outsider
-      assert.equal((await up(U.A.token, 'pic.png', 'image/png')).status, 403) // admin
+      assert.equal((await up(U.A.token, 'pic.png', 'image/png')).status, 201) // admins may post files in groups
       assert.equal((await up(U.B.token, 'evil.svg', 'image/svg+xml')).status, 400) // svg/html/exe are refused
       assert.equal((await up(U.B.token, 'big.pdf', 'application/pdf', Buffer.alloc(6 * 1024 * 1024))).status, 400) // over 5 MB
       assert.equal((await as('post', '/api/chat/messages/upload', U.B.token).field('channel', U.room)).status, 400) // no file
@@ -364,13 +363,62 @@ describe('chat (REST + Socket.io)', () => {
     assert.equal((await as('post', '/api/chat/seen', U.D.token).send({ channel: room })).status, 403)
     se.close(); sf.close()
   })
+  it('admin: reads every chat, writes in groups and own 1:1 chats only, and sees files and search', async () => {
+    const conv = async () => (await as('get', '/api/chat/admin/conversations', U.A.token)).body
+    let c = await conv()
+    assert.ok(c.groups.some((g) => `project:${g.id}` === U.room))
+    const bc = c.direct.find((d) => !d.mine && [U.B.user.id, U.C.user.id].every((id) => d.people.some((p) => p.id === id)))
+    assert.equal((await as('get', `/api/chat/messages?channel=${bc.channel}`, U.A.token)).body.messages[0].text, 'Private hi') // reads a private chat
+    assert.equal((await as('post', '/api/chat/messages', U.A.token).send({ channel: bc.channel, text: 'x' })).status, 403) // but cannot write in it
+    assert.equal((await as('post', '/api/chat/messages', U.A.token).send({ channel: U.room, text: 'admin here' })).status, 201) // groups: yes
+    // a 1:1 chat with any member; the member can answer, and a stranger cannot start one with the admin
+    assert.equal((await as('post', '/api/chat/messages', U.A.token).send({ to: U.D.user.id, text: 'Hello from admin' })).status, 201)
+    assert.ok((await as('get', '/api/chat/channels', U.D.token)).body.people.some((p) => p.id === U.A.user.id && p.title === 'Admin'))
+    assert.equal((await as('post', '/api/chat/messages', U.D.token).send({ to: U.A.user.id, text: 'hi admin' })).status, 201)
+    assert.equal((await as('post', '/api/chat/messages', U.B.token).send({ to: U.A.user.id, text: 'hi' })).status, 403)
+    // unread counts for the admin: the member's reply counts, opening the chat clears it, muting is remembered
+    let d = (await conv()).direct.find((x) => x.with === U.D.user.id); assert.equal(d.unread, 1); assert.equal(d.title, 'Dev Outsider')
+    await as('post', '/api/chat/seen', U.A.token).send({ channel: d.channel })
+    d = (await conv()).direct.find((x) => x.with === U.D.user.id); assert.equal(d.unread, 0)
+    await as('post', '/api/chat/mute', U.A.token).send({ channel: d.channel, muted: true })
+    assert.equal((await conv()).direct.find((x) => x.with === U.D.user.id).muted, true)
+    // files and search
+    const files = (await as('get', `/api/chat/admin/files?channel=${U.room}`, U.A.token)).body.files
+    assert.ok(files.some((f) => f.name === 'plan.pdf' && f.sender === 'Team Owner' || f.kind === 'file')); assert.equal(files.every((f) => f.url && !f.publicId), true)
+    assert.ok((await as('get', '/api/chat/admin/search?q=private', U.A.token)).body.results.some((r) => r.text === 'Private hi'))
+    assert.equal((await as('get', '/api/chat/admin/search?q=x', U.A.token)).body.results.length, 0) // too short
+    for (const url of ['/api/chat/admin/conversations', '/api/chat/admin/files', '/api/chat/admin/search?q=hello']) assert.equal((await as('get', url, U.B.token)).status, 403) // members cannot use the admin tools
+  })
+  it('admin: reading is not a "seen"; presence of everyone; delete group clears the chat; members can mute', async () => {
+    const E = await reg('Obs Owner', 'ob1@t.com'), F = await reg('Obs Member', 'ob2@t.com'); const room = await mkTeam(E.token, F, 'Observed project')
+    await as('post', '/api/chat/mute', F.token).send({ channel: room, muted: true }) // F mutes this project chat before anything is said
+    const got = (s, ev) => new Promise((r) => s.once(ev, r))
+    const sa = await connect(U.A.token) // admins hear everyone's presence changes...
+    const cameOnline = new Promise((r) => sa.on('presence', (p) => p.id === E.user.id && p.online && r(true)))
+    const sb = await connect(E.token); await cameOnline
+    const sa2 = await connect(U.A.token) // ...and a later admin tab is told who is online right now
+    assert.ok((await got(sa2, 'presence:init')).includes(E.user.id)); sa2.close()
+    const m = (await as('post', '/api/chat/messages', E.token).send({ channel: room, text: 'watched' })).body.message
+    await as('post', '/api/chat/seen', U.A.token).send({ channel: room }) // the admin opens it
+    assert.deepEqual((await as('get', `/api/chat/messages?channel=${room}`, E.token)).body.messages.find((x) => x.id === m.id).seenBy, [])
+    // a muted project chat sends the muting member no "new messages" notification
+    await as('post', '/api/chat/messages', E.token).send({ channel: room, text: 'quiet' })
+    assert.equal((await as('get', '/api/notifications', F.token)).body.notifications.filter((n) => n.link === `/chat?room=${room}`).length, 0)
+    // delete group: only admins, wipes the messages, tells the members
+    const cleared = got(sb, 'chat:cleared'); const pid = room.slice('project:'.length)
+    assert.equal((await as('delete', `/api/chat/admin/groups/${pid}`, E.token)).status, 403)
+    assert.ok((await as('delete', `/api/chat/admin/groups/${pid}`, U.A.token)).body.deleted >= 2)
+    assert.equal((await cleared).channel, room)
+    assert.equal((await as('get', `/api/chat/messages?channel=${room}`, E.token)).body.messages.length, 0)
+    sb.close(); sa.close()
+  })
   it('socket rejects missing/invalid token', async () => {
     await assert.rejects(connect('bad'), /Unauthorized/)
   })
   it('real-time: project messages reach the team only, DMs stay private, deletions are pushed', async () => {
     const [sb, sc, sd, sa] = await Promise.all([connect(U.B.token), connect(U.C.token), connect(U.D.token), connect(U.A.token)])
     const got = (s, ev) => new Promise((r) => s.once(ev, r))
-    const leaks = []; for (const s of [sd, sa]) s.onAny((ev, m) => { if (ev === 'message' || ev === 'message:deleted') leaks.push(m) })
+    const leaks = []; const adminHeard = []; sa.on('message', (m) => adminHeard.push(m.text)); for (const s of [sd]) s.onAny((ev, m) => { if (ev === 'message' || ev === 'message:deleted') leaks.push(m) })
     const cMsg = got(sc, 'message')
     const ack = await new Promise((r) => sb.emit('message', { channel: U.room, text: 'live!' }, r))
     assert.equal(ack.ok, true); assert.equal((await cMsg).text, 'live!')
@@ -379,8 +427,9 @@ describe('chat (REST + Socket.io)', () => {
     assert.equal((await cDel).id, ack.message.id)
     await new Promise((r) => sb.emit('message', { to: U.C.user.id, text: 'secret' }, r))
     assert.equal((await new Promise((r) => sd.emit('message', { channel: U.room, text: 'sneaky' }, r))).ok, false) // outsider
-    assert.equal((await new Promise((r) => sa.emit('message', { channel: U.room, text: 'admin' }, r))).ok, false) // admin
+    assert.equal((await new Promise((r) => sa.emit('message', { channel: U.room, text: 'admin' }, r))).ok, true) // admins may write in groups
     await new Promise((r) => setTimeout(r, 150)); assert.equal(leaks.length, 0)
+    assert.ok(adminHeard.includes('live!')) // admins hear every chat live, without being in it
     sb.close(); sc.close(); sd.close(); sa.close()
   })
   it('real-time notification is pushed to assignee', async () => {

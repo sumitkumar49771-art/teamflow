@@ -1,15 +1,24 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { LayoutDashboard, Users, FolderKanban, CheckSquare, BarChart3, MessageSquare, Settings, Menu, ShieldCheck, Zap } from 'lucide-react'
+import { api } from '../api'
 import { Toast } from './Layout'
 import { ProfileMenu, SidebarAccount } from './accountUi'
 
 const links = [['/admin', 'Dashboard', LayoutDashboard], ['/admin/users', 'Users', Users], ['/admin/projects', 'Projects', FolderKanban],
-  ['/admin/tasks', 'Tasks', CheckSquare], ['/admin/analytics', 'Analytics', BarChart3], ['/admin/settings', 'Settings', Settings]]
+  ['/admin/tasks', 'Tasks', CheckSquare], ['/admin/analytics', 'Analytics', BarChart3], ['/admin/chat', 'Chat', MessageSquare], ['/admin/settings', 'Settings', Settings]]
 
 export default function AdminLayout() {
   const [open, setOpen] = useState(false)
+  // unread chat messages (the admin's own count; muted chats are left out)
+  const msgCount = useSelector((s) => Object.values(s.chat).reduce((n, l) => n + l.length, 0))
+  const [chatUnread, setChatUnread] = useState(0)
+  useEffect(() => {
+    const load = () => api.get('/chat/admin/conversations').then(({ data }) => setChatUnread([...data.groups, ...data.direct].filter((c) => !c.muted).reduce((n, c) => n + c.unread, 0))).catch(() => {})
+    const t = setTimeout(load, 800); window.addEventListener('chat-read', load)
+    return () => { clearTimeout(t); window.removeEventListener('chat-read', load) }
+  }, [msgCount])
   return (
     <div className="flex min-h-screen">
       <aside className={`${open ? 'flex fixed inset-y-0 left-0 z-40' : 'hidden'} md:flex md:sticky md:top-0 md:h-screen w-56 shrink-0 flex-col bg-slate-900 text-slate-300 p-4`}>
@@ -18,7 +27,7 @@ export default function AdminLayout() {
           <div><p className="text-xl font-bold leading-none text-white">TeamFlow</p><p className="mt-1 text-[10px] font-semibold tracking-widest text-amber-400">ADMIN PANEL</p></div>
         </div>
         <nav className="flex flex-col gap-1">
-          {links.map(([to, label, Icon]) => { const badge = 0; return (
+          {links.map(([to, label, Icon]) => { const badge = to === '/admin/chat' ? chatUnread : 0; return (
             <NavLink key={to} to={to} end={to === '/admin'} onClick={() => setOpen(false)}
               className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition ${isActive ? 'bg-amber-500 text-white shadow-md shadow-amber-500/20' : 'hover:bg-white/10'}`}>
               <Icon size={16} /><span className="flex-1">{label}</span>{badge > 0 && <span className="rounded-full bg-red-500 px-1.5 text-[10px] text-white">{badge}</span>}</NavLink>) })}
