@@ -9,18 +9,18 @@ const DM = /^[a-f\d]{24}_[a-f\d]{24}$/i
 const PROJECT = /^project:([a-f\d]{24})$/i
 exports.dmKey = (a, b) => [String(a), String(b)].sort().join('_')
 
-// Chat lives inside project teams. A project's team = its owner + everyone who has a task in it.
+// Chat lives inside project teams. A project's team = its owner + the members added to it + anyone who has a task in it.
 // Admins are never part of a team chat, so they can neither read nor write it.
 exports.projectMembers = async (projectId) => {
-  const p = await Project.findById(projectId).select('owner').lean()
+  const p = await Project.findById(projectId).select('owner members').lean()
   if (!p) return []
-  const ids = new Set([String(p.owner)])
+  const ids = new Set([String(p.owner), ...(p.members || []).map(String)])
   ;(await Task.distinct('assignee', { project: projectId })).forEach((x) => x && ids.add(String(x)))
   return User.find({ _id: { $in: [...ids] }, role: { $ne: 'admin' } }).select('name email title').sort('name')
 }
 const myProjects = async (user) => {
   const assigned = await Task.distinct('project', { assignee: user._id })
-  return Project.find({ $or: [{ owner: user._id }, { _id: { $in: assigned } }] }).select('name').sort('name')
+  return Project.find({ $or: [{ owner: user._id }, { members: user._id }, { _id: { $in: assigned } }] }).select('name').sort('name')
 }
 // the project teams I am in, plus the people I share a project with (for private 1:1 chats)
 exports.channelsFor = async (user) => {

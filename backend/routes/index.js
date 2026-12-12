@@ -32,6 +32,7 @@ userR.delete('/:id', authorize('admin'), users.remove)
 
 const projR = r(); projR.use(protect)
 projR.route('/').get(projects.list).post(validate(s.project), projects.create)
+projR.post('/:id/leave', projects.leave)
 projR.route('/:id').get(projects.get).patch(validate(s.projectUpdate), projects.update).delete(projects.remove)
 
 const taskR = r(); taskR.use(protect)

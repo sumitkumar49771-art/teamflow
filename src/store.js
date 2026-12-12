@@ -9,14 +9,14 @@ export const ACCESS = ['admin', 'member']
 // ---- backend → frontend shapes -------------------------------------------
 const day = (d) => (d ? String(d).slice(0, 10) : '')
 const nUser = (u) => ({ id: u.id || u._id, name: u.name, email: u.email, role: u.title || 'Member', access: u.role, avatar: u.avatar })
-const nProject = (p) => ({ id: p._id, name: p.name, desc: p.description || '', status: p.status, due: day(p.dueDate), owner: p.owner?._id || p.owner, ownerName: p.owner?.name || '' })
+const nProject = (p) => ({ id: p._id, name: p.name, desc: p.description || '', status: p.status, due: day(p.dueDate), owner: p.owner?._id || p.owner, ownerName: p.owner?.name || '', members: (p.members || []).map((m) => ({ id: m._id || m.id, name: m.name })) })
 const nTask = (t) => ({
   id: t._id, title: t.title, project: t.project?._id || t.project || '', assignee: t.assignee?._id || t.assignee || '',
   priority: t.priority, col: t.status, due: day(t.dueDate), doneAt: day(t.completedAt) || undefined,
 })
 const nNotif = (n) => ({ id: n._id, text: n.text, time: n.createdAt, read: n.read, link: n.link || '' })
 const toTask = (f) => ({ title: f.title, project: f.project || null, assignee: f.assignee || null, priority: f.priority, status: f.col, dueDate: f.due || null })
-const toProject = (f) => ({ name: f.name, description: f.desc || '', status: f.status, dueDate: f.due || null })
+const toProject = (f) => ({ name: f.name, description: f.desc || '', status: f.status, dueDate: f.due || null, members: (f.members || []).map((m) => m.id) })
 
 // ---- thunks ----------------------------------------------------------------
 const run = (fn) => async (arg, { rejectWithValue, dispatch }) => {
@@ -40,6 +40,7 @@ export const loadAll = T('data/loadAll', async () => {
 export const fetchTasks = T('tasks/fetch', async () => (await api.get('/tasks')).data.tasks.map(nTask))
 export const addProject = T('projects/add', async (f) => nProject((await api.post('/projects', toProject(f))).data.project))
 export const updateProject = T('projects/update', async (f) => nProject((await api.patch(`/projects/${f.id}`, toProject(f))).data.project))
+export const leaveProject = T('projects/leave', async ({ id, me }) => { await api.post(`/projects/${id}/leave`); return { id, me } })
 export const removeProject = T('projects/remove', async (id) => { await api.delete(`/projects/${id}`); return id })
 export const addTask = T('tasks/add', async (f) => nTask((await api.post('/tasks', toTask(f))).data.task))
 export const updateTask = T('tasks/update', async (f) => nTask((await api.patch(`/tasks/${f.id}`, toTask(f))).data.task))
@@ -106,6 +107,7 @@ const projectsSlice = createSlice({
     .addCase(loadAll.fulfilled, (_s, { payload }) => payload.projects)
     .addCase(addProject.fulfilled, (s, { payload }) => { s.unshift(payload) })
     .addCase(updateProject.fulfilled, (s, { payload }) => { replace(s, payload) })
+    .addCase(leaveProject.fulfilled, (s, { payload: { id, me } }) => { const p = s.find((x) => x.id === id); if (p) p.members = p.members.filter((m) => m.id !== me) })
     .addCase(removeProject.fulfilled, (s, { payload }) => s.filter((p) => p.id !== payload)),
 })
 const tasksSlice = createSlice({
@@ -150,7 +152,7 @@ const chatSlice = createSlice({
     }),
 })
 const OK = {
-  'tasks/add': 'Task created', 'projects/add': 'Project created', 'tasks/update': 'Task saved', 'projects/update': 'Project saved',
+  'tasks/add': 'Task created', 'projects/add': 'Project created', 'tasks/update': 'Task saved', 'projects/update': 'Project saved', 'projects/leave': 'You left the project',
   'tasks/remove': 'Task deleted', 'projects/remove': 'Project deleted', 'auth/profile': 'Profile updated', 'auth/password': 'Password changed',
   'chat/delete': 'Message deleted', 'team/role': 'Role updated', 'team/remove': 'Member removed', 'notifs/clear': 'Notifications cleared', 'notifs/readAll': 'All caught up',
 }

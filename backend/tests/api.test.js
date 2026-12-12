@@ -266,6 +266,22 @@ describe('chat (REST + Socket.io)', () => {
     assert.equal((await as('delete', `/api/chat/messages/${m2}?scope=all`, U.B.token)).status, 200)
     for (const t of [U.B.token, U.C.token]) { const m = (await list(t)).find((x) => x.id === m2); assert.equal(m.deleted, true); assert.equal(m.text, '') }
   })
+  it('project members (no task needed) get the chat; admins cannot be added; leaving removes access', async () => {
+    const O = await reg('Team Owner', 'to@t.com'), M = await reg('Team Member', 'tm@t.com'), X = await reg('Team Stranger', 'ts@t.com')
+    const pr = (await as('post', '/api/projects', O.token).send({ name: 'Members project', members: [M.user.id, U.A.user.id] })).body.project
+    const room = `project:${pr._id}`
+    assert.deepEqual(pr.members.map((m) => m._id), [M.user.id]) // the admin id was dropped
+    assert.equal((await as('post', '/api/chat/messages', M.token).send({ channel: room, text: 'in without a task' })).status, 201)
+    assert.equal((await as('get', `/api/chat/messages?channel=${room}`, X.token)).status, 403)
+    assert.equal((await as('patch', `/api/projects/${pr._id}`, M.token).send({ members: [X.user.id] })).status, 403) // only owner/admin edits the team
+    const up = await as('patch', `/api/projects/${pr._id}`, O.token).send({ members: [M.user.id, X.user.id] })
+    assert.equal(up.body.project.members.length, 2)
+    assert.equal((await as('get', `/api/chat/messages?channel=${room}`, X.token)).status, 200) // added → can read
+    assert.ok((await as('get', '/api/notifications', X.token)).body.notifications.some((n) => /added to the "Members project" team/.test(n.text)))
+    assert.equal((await as('post', `/api/projects/${pr._id}/leave`, O.token)).status, 400) // owner cannot leave
+    assert.equal((await as('post', `/api/projects/${pr._id}/leave`, X.token)).status, 200)
+    assert.equal((await as('get', `/api/chat/messages?channel=${room}`, X.token)).status, 403) // left → no access
+  })
   it('socket rejects missing/invalid token', async () => {
     await assert.rejects(connect('bad'), /Unauthorized/)
   })
