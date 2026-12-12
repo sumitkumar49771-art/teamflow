@@ -17,12 +17,12 @@ exports.initSockets = (server) => {
     } catch { next(new Error('Unauthorized')) }
   })
   io.on('connection', (socket) => {
-    socket.join(['general', `user:${socket.user.id}`])
+    socket.join(`user:${socket.user.id}`)
     socket.on('message', async (payload, ack) => {
       try {
         const data = schemas.message.parse(payload)
-        const msg = await saveMessage(socket.user, resolveChannel(socket.user, data), data.text)
-        deliver(io, msg); ack?.({ ok: true, message: msg })
+        const msg = await saveMessage(socket.user, await resolveChannel(socket.user, data), data.text)
+        await deliver(io, msg); ack?.({ ok: true, message: msg })
       } catch (e) { ack?.({ ok: false, error: e.message }) }
     })
   })

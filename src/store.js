@@ -53,6 +53,8 @@ export const markAllRead = T('notifs/readAll', async () => { await api.patch('/n
 export const clearNotifications = T('notifs/clear', async () => { await api.delete('/notifications') })
 export const loadMessages = T('chat/load', async (channel) => (await api.get('/chat/messages', { params: { channel } })).data.messages)
 export const sendMessage = T('chat/send', async ({ channel, text }) => (await api.post('/chat/messages', { channel, text })).data.message)
+// scope 'me' hides it only for me; 'all' (sender only) turns it into "This message was deleted" for everyone
+export const deleteMessage = T('chat/delete', async ({ id, channel, scope }) => { await api.delete(`/chat/messages/${id}`, { params: { scope } }); return { id, channel, scope } })
 
 // optimistic drag & drop: move locally first, then confirm with the server
 export const moveTask = ({ id, col }) => async (dispatch, getState) => {
@@ -72,6 +74,7 @@ export const startSession = () => (dispatch) => {
   dispatch(loadAll())
   connectSocket(getToken(), {
     message: (m) => dispatch(chatSlice.actions.addMessage(m)),
+    'message:deleted': (m) => dispatch(chatSlice.actions.markDeleted(m)),
     notification: (n) => dispatch(notifSlice.actions.addNotification(nNotif(n))),
   })
 }
@@ -134,15 +137,22 @@ const notifSlice = createSlice({
 const pushMsg = (s, m) => { const l = (s[m.channel] ||= []); if (!l.some((x) => x.id === m.id)) l.push(m) }
 const chatSlice = createSlice({
   name: 'chat', initialState: {},
-  reducers: { addMessage: (s, { payload }) => { pushMsg(s, payload) } },
+  reducers: {
+    addMessage: (s, { payload }) => { pushMsg(s, payload) },
+    markDeleted: (s, { payload }) => { const m = (s[payload.channel] || []).find((x) => x.id === payload.id); if (m) { m.deleted = true; m.text = '' } },
+  },
   extraReducers: (b) => b
     .addCase(loadMessages.fulfilled, (s, { payload, meta }) => { s[meta.arg] = payload })
-    .addCase(sendMessage.fulfilled, (s, { payload }) => { pushMsg(s, payload) }),
+    .addCase(sendMessage.fulfilled, (s, { payload }) => { pushMsg(s, payload) })
+    .addCase(deleteMessage.fulfilled, (s, { payload: { id, channel, scope } }) => {
+      if (scope === 'all') chatSlice.caseReducers.markDeleted(s, { payload: { id, channel } })
+      else s[channel] = (s[channel] || []).filter((m) => m.id !== id)
+    }),
 })
 const OK = {
   'tasks/add': 'Task created', 'projects/add': 'Project created', 'tasks/update': 'Task saved', 'projects/update': 'Project saved',
   'tasks/remove': 'Task deleted', 'projects/remove': 'Project deleted', 'auth/profile': 'Profile updated', 'auth/password': 'Password changed',
-  'team/role': 'Role updated', 'team/remove': 'Member removed', 'notifs/clear': 'Notifications cleared', 'notifs/readAll': 'All caught up',
+  'chat/delete': 'Message deleted', 'team/role': 'Role updated', 'team/remove': 'Member removed', 'notifs/clear': 'Notifications cleared', 'notifs/readAll': 'All caught up',
 }
 const uiSlice = createSlice({
   name: 'ui', initialState: { toast: null, notice: null },

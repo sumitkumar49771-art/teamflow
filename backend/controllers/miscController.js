@@ -4,7 +4,7 @@ const Task = require('../models/Task')
 const Project = require('../models/Project')
 const User = require('../models/User')
 const { asyncHandler, httpError } = require('../utils/http')
-const { resolveChannel, saveMessage, deliver } = require('../services/chat')
+const { resolveChannel, saveMessage, deliver, deleteMessage, channelsFor } = require('../services/chat')
 const { getIo } = require('../services/notify')
 const { STATUS } = require('../utils/schemas')
 
@@ -19,15 +19,20 @@ exports.readOne = asyncHandler(async (req, res) => {
 exports.readAll = asyncHandler(async (req, res) => { await Notification.updateMany({ user: req.user._id, read: false }, { read: true }); res.json({ message: 'All marked read' }) })
 exports.clearAll = asyncHandler(async (req, res) => { await Notification.deleteMany({ user: req.user._id }); res.json({ message: 'Cleared' }) })
 
+exports.channels = asyncHandler(async (req, res) => res.json(await channelsFor(req.user)))
 exports.messages = asyncHandler(async (req, res) => {
-  const channel = resolveChannel(req.user, { channel: req.query.channel, to: req.query.with })
-  const rows = await Message.find({ channel }).sort('-createdAt').limit(100).populate('sender', 'name')
+  const channel = await resolveChannel(req.user, { channel: req.query.channel, to: req.query.with })
+  const rows = await Message.find({ channel, deletedFor: { $ne: req.user._id } }).sort('-createdAt').limit(100).populate('sender', 'name')
   // a sender whose account was deleted populates to null: show "Deleted user" instead of crashing the whole channel
-  res.json({ channel, messages: rows.reverse().map((m) => ({ id: m.id, channel, text: m.text, createdAt: m.createdAt, sender: m.sender ? { id: m.sender.id, name: m.sender.name } : { id: null, name: 'Deleted user' } })) })
+  res.json({ channel, messages: rows.reverse().map((m) => ({ id: m.id, channel, text: m.deletedForAll ? '' : m.text, deleted: m.deletedForAll, createdAt: m.createdAt, sender: m.sender ? { id: m.sender.id, name: m.sender.name } : { id: null, name: 'Deleted user' } })) })
 })
 exports.sendMessage = asyncHandler(async (req, res) => {
-  const msg = await saveMessage(req.user, resolveChannel(req.user, req.body), req.body.text)
-  deliver(getIo(), msg); res.status(201).json({ message: msg })
+  const msg = await saveMessage(req.user, await resolveChannel(req.user, req.body), req.body.text)
+  await deliver(getIo(), msg); res.status(201).json({ message: msg })
+})
+exports.deleteMessage = asyncHandler(async (req, res) => {
+  const scope = req.query.scope === 'all' ? 'all' : 'me'
+  res.json(await deleteMessage(req.user, req.params.id, scope, getIo()))
 })
 
 const { buildPerformance, personalInsights } = require('../utils/performance')

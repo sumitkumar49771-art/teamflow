@@ -219,35 +219,71 @@ describe('analytics + notifications', () => {
   })
 })
 
+// chat lives inside project teams: owner + people with a task in the project. Admins are never in it.
+const mkTeam = async (ownerTok, member, name = 'Chat project') => {
+  const pr = await as('post', '/api/projects', ownerTok).send({ name })
+  const id = pr.body.project._id || pr.body.project.id
+  await as('post', '/api/tasks', ownerTok).send({ title: `${name} task`, project: id, assignee: member.user.id })
+  return `project:${id}`
+}
 describe('chat (REST + Socket.io)', () => {
-  it('general + direct messages over REST, with access control', async () => {
-    await as('post', '/api/chat/messages', U.A.token).send({ channel: 'general', text: 'Hello team' })
-    assert.equal((await as('get', '/api/chat/messages?channel=general', U.C.token)).body.messages[0].text, 'Hello team')
-    await as('post', '/api/chat/messages', U.A.token).send({ to: U.B.user.id, text: 'Private hi' })
-    const dm = await as('get', `/api/chat/messages?with=${U.A.user.id}`, U.B.token)
+  it('project team chat: members read/write, outsiders and admins are blocked', async () => {
+    U.D = await reg('Dev Outsider', 'dev@t.com')
+    U.room = await mkTeam(U.B.token, U.C) // B owns, C is assigned a task; A is admin, D is outside
+    assert.equal((await as('post', '/api/chat/messages', U.B.token).send({ channel: U.room, text: 'Hello team' })).status, 201)
+    assert.equal((await as('get', `/api/chat/messages?channel=${U.room}`, U.C.token)).body.messages[0].text, 'Hello team')
+    for (const t of [U.D.token, U.A.token]) {
+      assert.equal((await as('get', `/api/chat/messages?channel=${U.room}`, t)).status, 403)
+      assert.equal((await as('post', '/api/chat/messages', t).send({ channel: U.room, text: 'let me in' })).status, 403)
+    }
+    assert.equal((await as('get', '/api/chat/channels', U.A.token)).status, 403) // admin cannot even list chats
+    assert.equal((await as('post', '/api/chat/messages', U.B.token).send({ channel: 'general', text: 'x' })).status, 403) // no workspace-wide room any more
+    assert.equal((await as('post', '/api/chat/messages', U.B.token).send({ text: 'x' })).status, 400)
+  })
+  it('channels list = my project teams + people I share a project with', async () => {
+    const c = (await as('get', '/api/chat/channels', U.C.token)).body
+    assert.deepEqual(c.projects.map((p) => p.id), [U.room]); assert.deepEqual(c.people.map((p) => p.id), [U.B.user.id])
+    assert.deepEqual((await as('get', '/api/chat/channels', U.D.token)).body, { projects: [], people: [] })
+  })
+  it('direct messages only between teammates, private to the two', async () => {
+    await as('post', '/api/chat/messages', U.B.token).send({ to: U.C.user.id, text: 'Private hi' })
+    const dm = await as('get', `/api/chat/messages?with=${U.B.user.id}`, U.C.token)
     assert.equal(dm.body.messages[0].text, 'Private hi')
-    assert.equal((await as('get', `/api/chat/messages?with=${U.B.user.id}`, U.C.token)).body.messages.length, 0) // C's own DM with B is empty
-    assert.equal((await as('get', `/api/chat/messages?channel=${dm.body.channel}`, U.C.token)).status, 403) // C cannot read A↔B
-    assert.equal((await as('post', '/api/chat/messages', U.A.token).send({ text: 'x' })).status, 400)
+    assert.equal((await as('post', '/api/chat/messages', U.B.token).send({ to: U.D.user.id, text: 'x' })).status, 403) // no shared project
+    assert.equal((await as('post', '/api/chat/messages', U.B.token).send({ to: U.A.user.id, text: 'x' })).status, 403) // admins are not chat partners
+    assert.equal((await as('get', `/api/chat/messages?channel=${dm.body.channel}`, U.D.token)).status, 403)
+  })
+  it('delete for me hides it only for me; delete for everyone is sender-only and leaves a tombstone', async () => {
+    const send = async (tok, text) => (await as('post', '/api/chat/messages', tok).send({ channel: U.room, text })).body.message.id
+    const list = async (tok) => (await as('get', `/api/chat/messages?channel=${U.room}`, tok)).body.messages
+    const m1 = await send(U.B.token, 'only for B to forget')
+    assert.equal((await as('delete', `/api/chat/messages/${m1}?scope=me`, U.B.token)).status, 200)
+    assert.ok(!(await list(U.B.token)).some((m) => m.id === m1)); assert.ok((await list(U.C.token)).some((m) => m.id === m1))
+    const m2 = await send(U.B.token, 'oops wrong chat')
+    assert.equal((await as('delete', `/api/chat/messages/${m2}?scope=all`, U.C.token)).status, 403) // not the sender
+    assert.equal((await as('delete', `/api/chat/messages/${m2}?scope=all`, U.D.token)).status, 403) // not in the team
+    assert.equal((await as('delete', `/api/chat/messages/${m2}?scope=all`, U.A.token)).status, 403) // admin
+    assert.equal((await as('delete', `/api/chat/messages/${m2}?scope=all`, U.B.token)).status, 200)
+    for (const t of [U.B.token, U.C.token]) { const m = (await list(t)).find((x) => x.id === m2); assert.equal(m.deleted, true); assert.equal(m.text, '') }
   })
   it('socket rejects missing/invalid token', async () => {
     await assert.rejects(connect('bad'), /Unauthorized/)
   })
-  it('real-time: general broadcast and private DM delivery', async () => {
-    const [sa, sb, sc] = await Promise.all([connect(U.A.token), connect(U.B.token), connect(U.C.token)])
+  it('real-time: project messages reach the team only, DMs stay private, deletions are pushed', async () => {
+    const [sb, sc, sd, sa] = await Promise.all([connect(U.B.token), connect(U.C.token), connect(U.D.token), connect(U.A.token)])
     const got = (s, ev) => new Promise((r) => s.once(ev, r))
-    const bGeneral = got(sb, 'message'); const cGeneral = got(sc, 'message')
-    const ack = await new Promise((r) => sa.emit('message', { channel: 'general', text: 'live!' }, r))
-    assert.equal(ack.ok, true)
-    assert.equal((await bGeneral).text, 'live!'); assert.equal((await cGeneral).text, 'live!')
-    let leaked = false; sc.on('message', (m) => { if (m.text === 'secret') leaked = true })
-    const bDm = got(sb, 'message')
-    await new Promise((r) => sa.emit('message', { to: U.B.user.id, text: 'secret' }, r))
-    assert.equal((await bDm).text, 'secret')
-    await new Promise((r) => setTimeout(r, 150)); assert.equal(leaked, false)
-    const bad = await new Promise((r) => sa.emit('message', { channel: `${U.B.user.id}_${U.C.user.id}`, text: 'sneaky' }, r))
-    assert.equal(bad.ok, false)
-    sa.close(); sb.close(); sc.close()
+    const leaks = []; for (const s of [sd, sa]) s.onAny((ev, m) => { if (ev === 'message' || ev === 'message:deleted') leaks.push(m) })
+    const cMsg = got(sc, 'message')
+    const ack = await new Promise((r) => sb.emit('message', { channel: U.room, text: 'live!' }, r))
+    assert.equal(ack.ok, true); assert.equal((await cMsg).text, 'live!')
+    const cDel = got(sc, 'message:deleted')
+    await as('delete', `/api/chat/messages/${ack.message.id}?scope=all`, U.B.token)
+    assert.equal((await cDel).id, ack.message.id)
+    await new Promise((r) => sb.emit('message', { to: U.C.user.id, text: 'secret' }, r))
+    assert.equal((await new Promise((r) => sd.emit('message', { channel: U.room, text: 'sneaky' }, r))).ok, false) // outsider
+    assert.equal((await new Promise((r) => sa.emit('message', { channel: U.room, text: 'admin' }, r))).ok, false) // admin
+    await new Promise((r) => setTimeout(r, 150)); assert.equal(leaks.length, 0)
+    sb.close(); sc.close(); sd.close(); sa.close()
   })
   it('real-time notification is pushed to assignee', async () => {
     const sc = await connect(U.C.token)
@@ -321,20 +357,22 @@ describe('ai assistant (no key configured: graceful fallbacks)', () => {
 
 describe('chat keeps working after a sender deletes their account', () => {
   it('shows "Deleted user" instead of failing with a server error', async () => {
-    await mongoose.model('Message').create({ channel: 'general', sender: new mongoose.Types.ObjectId(), text: 'ghost message' })
-    const r = await as('get', '/api/chat/messages?channel=general', U.B.token)
+    const O = await reg('Ghost Owner', 'go@t.com'), M = await reg('Ghost Member', 'gm@t.com'); const room = await mkTeam(O.token, M, 'Ghost project')
+    await mongoose.model('Message').create({ channel: room, sender: new mongoose.Types.ObjectId(), text: 'ghost message' })
+    const r = await as('get', `/api/chat/messages?channel=${room}`, M.token)
     assert.equal(r.status, 200)
     assert.ok(r.body.messages.some((m) => m.text === 'ghost message' && m.sender.name === 'Deleted user'))
   })
 })
 
 describe('DM notifications', () => {
-  it('tells the other person once per sender, never for #general, and again after it was read', async () => {
+  it('tells the other person once per sender, never for project chat, and again after it was read', async () => {
     const P = await reg('Dm Sender', 'dms@t.com'), R = await reg('Dm Receiver', 'dmr@t.com')
+    const room = await mkTeam(P.token, R, 'Dm project')
     const mine = async () => (await as('get', '/api/notifications', R.token)).body.notifications.filter((n) => /sent you a message/.test(n.text))
     await as('post', '/api/chat/messages', P.token).send({ to: R.user.id, text: 'hi' })
     await as('post', '/api/chat/messages', P.token).send({ to: R.user.id, text: 'hi again' })
-    await as('post', '/api/chat/messages', P.token).send({ channel: 'general', text: 'hello all' })
+    await as('post', '/api/chat/messages', P.token).send({ channel: room, text: 'hello all' })
     let list = await mine()
     assert.equal(list.length, 1); assert.equal(list[0].link, `/chat?with=${P.user.id}`)
     assert.equal((await as('get', '/api/notifications', P.token)).body.notifications.some((n) => /sent you a message/.test(n.text)), false)

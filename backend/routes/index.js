@@ -3,6 +3,7 @@ const multer = require('multer')
 const { protect, authorize } = require('../middleware/auth')
 const { validate, checkId } = require('../middleware/validate')
 const s = require('../utils/schemas')
+const { httpError } = require('../utils/http')
 const auth = require('../controllers/authController')
 const users = require('../controllers/userController')
 const projects = require('../controllers/projectController')
@@ -45,7 +46,10 @@ notifR.get('/', misc.notifications); notifR.patch('/read-all', misc.readAll)
 notifR.delete('/', misc.clearAll); notifR.patch('/:id/read', misc.readOne)
 
 const chatR = r(); chatR.use(protect)
+chatR.use((req, _res, next) => (req.user.role === 'admin' ? next(httpError(403, 'Chat is only for project team members')) : next())) // admins never see team chats
+chatR.get('/channels', misc.channels)
 chatR.get('/messages', misc.messages); chatR.post('/messages', validate(s.message), misc.sendMessage)
+chatR.delete('/messages/:id', misc.deleteMessage)
 
 const anaR = r(); anaR.use(protect)
 anaR.get('/me', misc.myProgress)

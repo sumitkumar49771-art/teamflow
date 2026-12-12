@@ -5,7 +5,7 @@ import { Folder, CircleCheck, Clock, Hourglass, Trophy, Plus, ArrowRight, Calend
 import { useMe } from '../store'
 import { Board } from './Tasks'
 import { MyProgress } from './Performance'
-import { ChatBox } from './Chat'
+import { DashChat } from './Chat'
 import { fmt, grad, progressOf, statusTone, today, weekly } from '../ui'
 
 const panel = 'bg-white rounded-2xl p-4 md:p-5 border border-slate-100 shadow-sm'
@@ -105,7 +105,7 @@ export default function Dashboard() {
 
           <section className={panel}>
             <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">Team Chat <i className="h-2 w-2 rounded-full bg-emerald-500" /></h2>
-            <ChatBox channel="general" height="h-52" />
+            <DashChat />
           </section>
 
           <section className={panel}>

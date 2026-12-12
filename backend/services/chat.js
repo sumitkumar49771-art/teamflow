@@ -1,13 +1,55 @@
 const Message = require('../models/Message')
 const Notification = require('../models/Notification')
+const Project = require('../models/Project')
+const Task = require('../models/Task')
+const User = require('../models/User')
 const { notify } = require('./notify')
 const { httpError } = require('../utils/http')
 const DM = /^[a-f\d]{24}_[a-f\d]{24}$/i
+const PROJECT = /^project:([a-f\d]{24})$/i
 exports.dmKey = (a, b) => [String(a), String(b)].sort().join('_')
-exports.resolveChannel = (user, { channel, to }) => {
-  if (to) return exports.dmKey(user.id, to)
-  if (channel === 'general') return 'general'
-  if (DM.test(channel || '') && channel.split('_').includes(String(user.id))) return channel
+
+// Chat lives inside project teams. A project's team = its owner + everyone who has a task in it.
+// Admins are never part of a team chat, so they can neither read nor write it.
+exports.projectMembers = async (projectId) => {
+  const p = await Project.findById(projectId).select('owner').lean()
+  if (!p) return []
+  const ids = new Set([String(p.owner)])
+  ;(await Task.distinct('assignee', { project: projectId })).forEach((x) => x && ids.add(String(x)))
+  return User.find({ _id: { $in: [...ids] }, role: { $ne: 'admin' } }).select('name email title').sort('name')
+}
+const myProjects = async (user) => {
+  const assigned = await Task.distinct('project', { assignee: user._id })
+  return Project.find({ $or: [{ owner: user._id }, { _id: { $in: assigned } }] }).select('name').sort('name')
+}
+// the project teams I am in, plus the people I share a project with (for private 1:1 chats)
+exports.channelsFor = async (user) => {
+  const projects = []; const people = new Map()
+  for (const p of await myProjects(user)) {
+    const members = await exports.projectMembers(p.id)
+    if (!members.some((m) => m.id === user.id)) continue
+    projects.push({ id: `project:${p.id}`, name: p.name, members: members.map((m) => ({ id: m.id, name: m.name })) })
+    members.filter((m) => m.id !== user.id).forEach((m) => people.set(m.id, { id: m.id, name: m.name, email: m.email, title: m.title }))
+  }
+  return { projects, people: [...people.values()] }
+}
+const assertTeammate = async (user, otherId) => {
+  const { people } = await exports.channelsFor(user)
+  if (!people.some((p) => p.id === String(otherId))) throw httpError(403, 'You can only message people you share a project with')
+}
+
+exports.resolveChannel = async (user, { channel, to }) => {
+  if (user.role === 'admin') throw httpError(403, 'Chat is only for project team members')
+  if (to) { await assertTeammate(user, to); return exports.dmKey(user.id, to) }
+  const pm = PROJECT.exec(channel || '')
+  if (pm) {
+    if ((await exports.projectMembers(pm[1])).some((m) => m.id === user.id)) return `project:${pm[1]}`
+    throw httpError(403, 'You are not in this project team')
+  }
+  if (DM.test(channel || '') && channel.split('_').includes(String(user.id))) {
+    await assertTeammate(user, channel.split('_').find((id) => id !== String(user.id)))
+    return channel
+  }
   throw httpError(403, 'No access to this channel')
 }
 // Tell the other person in a DM. One unread "sent you a message" per sender is enough (more would just be noise);
@@ -23,11 +65,29 @@ async function notifyDm(user, channel) {
 }
 exports.saveMessage = async (user, channel, text) => {
   const m = await Message.create({ channel, sender: user._id, text })
-  if (channel !== 'general') await notifyDm(user, channel)
+  if (!channel.startsWith('project:')) await notifyDm(user, channel)
   return { id: m.id, channel, text, createdAt: m.createdAt, sender: { id: user.id, name: user.name } }
 }
-exports.deliver = (io, msg) => {
+// who should hear about an event in this channel
+const audience = async (channel) => {
+  const pm = PROJECT.exec(channel)
+  return pm ? (await exports.projectMembers(pm[1])).map((m) => m.id) : channel.split('_')
+}
+exports.emitToChannel = async (io, channel, event, payload) => {
   if (!io) return
-  if (msg.channel === 'general') io.to('general').emit('message', msg)
-  else msg.channel.split('_').forEach((id) => io.to(`user:${id}`).emit('message', msg))
+  try { (await audience(channel)).forEach((id) => io.to(`user:${id}`).emit(event, payload)) } catch (e) { console.error('chat emit failed:', e.message) }
+}
+exports.deliver = (io, msg) => exports.emitToChannel(io, msg.channel, 'message', msg)
+
+// scope "me": hide it just for this person. scope "all": only the sender, and everyone sees "This message was deleted".
+exports.deleteMessage = async (user, id, scope, io) => {
+  const m = await Message.findById(id)
+  if (!m) throw httpError(404, 'Message not found')
+  await exports.resolveChannel(user, { channel: m.channel })
+  if (scope === 'all') {
+    if (String(m.sender) !== user.id) throw httpError(403, 'Only the sender can delete a message for everyone')
+    m.deletedForAll = true; m.text = ''; await m.save()
+    await exports.emitToChannel(io, m.channel, 'message:deleted', { id: m.id, channel: m.channel })
+  } else await Message.updateOne({ _id: m._id }, { $addToSet: { deletedFor: user._id } })
+  return { id: m.id, channel: m.channel, scope }
 }
