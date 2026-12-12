@@ -12,6 +12,9 @@ const misc = require('../controllers/miscController')
 const aiC = require('../controllers/aiController')
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: (_r, f, cb) => cb(null, /^(image\/|application\/pdf)/.test(f.mimetype)) })
+// chat accepts photos, PDFs and Office/text documents (no SVG or HTML: those can carry scripts)
+const CHAT_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf', 'text/plain', 'text/csv', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation']
+const chatUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: (_r, f, cb) => cb(null, CHAT_TYPES.includes(f.mimetype)) })
 const r = (...a) => { const x = express.Router(); x.param('id', checkId); return x }
 
 const authR = r()
@@ -51,6 +54,8 @@ chatR.use((req, _res, next) => (req.user.role === 'admin' ? next(httpError(403, 
 chatR.get('/channels', misc.channels)
 chatR.get('/messages', misc.messages); chatR.post('/messages', validate(s.message), misc.sendMessage)
 chatR.delete('/messages/:id', misc.deleteMessage)
+chatR.post('/messages/upload', chatUpload.single('file'), misc.sendFile)
+chatR.post('/seen', validate(s.seen), misc.seen)
 chatR.post('/messages/:id/reactions', validate(s.reaction), misc.reactMessage)
 
 const anaR = r(); anaR.use(protect)

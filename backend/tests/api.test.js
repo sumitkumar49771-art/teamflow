@@ -323,6 +323,44 @@ describe('chat (REST + Socket.io)', () => {
     await new Promise((r) => setTimeout(r, 150)); assert.equal(leaks.length, 0)
     sb.close(); sd.close()
   })
+  it('photos and files: team only, allowed types and size, the file is removed with "delete for everyone"', async () => {
+    const cloud = require('../services/cloudinary'); const real = { up: cloud.upload, rm: cloud.remove }; const removed = []
+    cloud.upload = async () => ({ secure_url: 'https://res.test/pic.png', public_id: 'teamflow/chat/pic', resource_type: 'image' })
+    cloud.remove = async (id, type) => { removed.push([id, type]) }
+    try {
+      const up = (tok, name, type, data = Buffer.from('x')) => as('post', '/api/chat/messages/upload', tok).field('channel', U.room).field('text', 'look').attach('file', data, { filename: name, contentType: type })
+      const ok = await up(U.B.token, 'pic.png', 'image/png')
+      assert.equal(ok.status, 201); assert.equal(ok.body.message.attachment.kind, 'image'); assert.equal(ok.body.message.attachment.publicId, undefined) // storage id never leaves the server
+      const pdf = await up(U.B.token, 'plan.pdf', 'application/pdf'); assert.equal(pdf.body.message.attachment.kind, 'file')
+      const row = (await as('get', `/api/chat/messages?channel=${U.room}`, U.C.token)).body.messages.find((m) => m.id === ok.body.message.id)
+      assert.equal(row.attachment.url, 'https://res.test/pic.png'); assert.equal(row.text, 'look')
+      assert.equal((await up(U.D.token, 'pic.png', 'image/png')).status, 403) // outsider
+      assert.equal((await up(U.A.token, 'pic.png', 'image/png')).status, 403) // admin
+      assert.equal((await up(U.B.token, 'evil.svg', 'image/svg+xml')).status, 400) // svg/html/exe are refused
+      assert.equal((await up(U.B.token, 'big.pdf', 'application/pdf', Buffer.alloc(6 * 1024 * 1024))).status, 400) // over 5 MB
+      assert.equal((await as('post', '/api/chat/messages/upload', U.B.token).field('channel', U.room)).status, 400) // no file
+      await as('delete', `/api/chat/messages/${ok.body.message.id}?scope=all`, U.B.token)
+      assert.deepEqual(removed, [['teamflow/chat/pic', 'image']])
+      const gone = (await as('get', `/api/chat/messages?channel=${U.room}`, U.C.token)).body.messages.find((m) => m.id === ok.body.message.id)
+      assert.equal(gone.deleted, true); assert.equal(gone.attachment, undefined)
+    } finally { cloud.upload = real.up; cloud.remove = real.rm }
+  })
+  it('ticks: online = delivered, opening the chat = seen, people who were offline catch up', async () => {
+    const E = await reg('Tick Sender', 'tk1@t.com'), F = await reg('Tick Reader', 'tk2@t.com'); const room = await mkTeam(E.token, F, 'Tick project')
+    const got = (s, ev) => new Promise((r) => s.once(ev, r)); const send = async (text) => (await as('post', '/api/chat/messages', E.token).send({ channel: room, text })).body.message
+    const se = await connect(E.token)
+    const m1 = await send('hi'); assert.deepEqual(m1.deliveredTo, []) // F is offline: just sent
+    const caughtUp = got(se, 'message:status'); const sf = await connect(F.token) // F opens the app
+    const u1 = (await caughtUp).updates.find((u) => u.id === m1.id); assert.deepEqual(u1.deliveredTo, [F.user.id]); assert.deepEqual(u1.seenBy, [])
+    const m2 = await send('again'); assert.deepEqual(m2.deliveredTo, [F.user.id]) // online → delivered at once
+    const seen = got(se, 'message:status')
+    assert.equal((await as('post', '/api/chat/seen', F.token).send({ channel: room })).body.marked, 2)
+    const ups = (await seen).updates; assert.equal(ups.length, 2); assert.ok(ups.every((u) => u.seenBy.includes(F.user.id)))
+    assert.deepEqual((await as('get', `/api/chat/messages?channel=${room}`, E.token)).body.messages[0].seenBy, [F.user.id])
+    assert.equal((await as('get', `/api/chat/messages?channel=${room}`, F.token)).body.messages[0].seenBy, undefined) // ticks are for the sender only
+    assert.equal((await as('post', '/api/chat/seen', U.D.token).send({ channel: room })).status, 403)
+    se.close(); sf.close()
+  })
   it('socket rejects missing/invalid token', async () => {
     await assert.rejects(connect('bad'), /Unauthorized/)
   })

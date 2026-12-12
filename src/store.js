@@ -56,6 +56,10 @@ export const loadMessages = T('chat/load', async (channel) => (await api.get('/c
 export const sendMessage = T('chat/send', async ({ channel, text }) => (await api.post('/chat/messages', { channel, text })).data.message)
 // scope 'me' hides it only for me; 'all' (sender only) turns it into "This message was deleted" for everyone
 export const reactMessage = T('chat/react', async ({ id, emoji }) => (await api.post(`/chat/messages/${id}/reactions`, { emoji })).data)
+export const sendFile = T('chat/sendFile', async ({ channel, file, text }) => {
+  const fd = new FormData(); fd.append('channel', channel); fd.append('text', text || ''); fd.append('file', file)
+  return (await api.post('/chat/messages/upload', fd)).data.message
+})
 export const deleteMessage = T('chat/delete', async ({ id, channel, scope }) => { await api.delete(`/chat/messages/${id}`, { params: { scope } }); return { id, channel, scope } })
 
 // optimistic drag & drop: move locally first, then confirm with the server
@@ -78,6 +82,7 @@ export const startSession = () => (dispatch) => {
     message: (m) => dispatch(chatSlice.actions.addMessage(m)),
     'message:deleted': (m) => dispatch(chatSlice.actions.markDeleted(m)),
     'message:reaction': (m) => dispatch(chatSlice.actions.setReactions(m)),
+    'message:status': (p) => dispatch(chatSlice.actions.setStatus(p)),
     'presence:init': (ids) => dispatch(onlineSlice.actions.setOnline(ids)),
     presence: (p) => dispatch(onlineSlice.actions.presence(p)),
     notification: (n) => dispatch(notifSlice.actions.addNotification(nNotif(n))),
@@ -140,17 +145,22 @@ const notifSlice = createSlice({
     .addCase(markAllRead.fulfilled, (s) => { s.items.forEach((n) => { n.read = true }) })
     .addCase(clearNotifications.fulfilled, (s) => { s.items = [] }),
 })
-const pushMsg = (s, m) => { const l = (s[m.channel] ||= []); if (!l.some((x) => x.id === m.id)) l.push(m) }
+const union = (a = [], b = []) => [...new Set([...a, ...b])]
+// ticks only ever grow, so a late or repeated update can never take a tick away
+const mergeStatus = (old, m) => { if (m.deliveredTo) { old.deliveredTo = union(old.deliveredTo, m.deliveredTo); old.seenBy = union(old.seenBy, m.seenBy) } }
+const pushMsg = (s, m) => { const l = (s[m.channel] ||= []); const old = l.find((x) => x.id === m.id); if (!old) l.push(m); else mergeStatus(old, m) }
 const chatSlice = createSlice({
   name: 'chat', initialState: {},
   reducers: {
     addMessage: (s, { payload }) => { pushMsg(s, payload) },
+    setStatus: (s, { payload }) => { payload.updates.forEach((u) => { const m = (s[u.channel] || []).find((x) => x.id === u.id); if (m) mergeStatus(m, u) }) },
     setReactions: (s, { payload }) => { const m = (s[payload.channel] || []).find((x) => x.id === payload.id); if (m) m.reactions = payload.reactions },
     markDeleted: (s, { payload }) => { const m = (s[payload.channel] || []).find((x) => x.id === payload.id); if (m) { m.deleted = true; m.text = '' } },
   },
   extraReducers: (b) => b
     .addCase(loadMessages.fulfilled, (s, { payload, meta }) => { s[meta.arg] = payload })
     .addCase(sendMessage.fulfilled, (s, { payload }) => { pushMsg(s, payload) })
+    .addCase(sendFile.fulfilled, (s, { payload }) => { pushMsg(s, payload) })
     .addCase(reactMessage.fulfilled, (s, { payload }) => { chatSlice.caseReducers.setReactions(s, { payload }) })
     .addCase(deleteMessage.fulfilled, (s, { payload: { id, channel, scope } }) => {
       if (scope === 'all') chatSlice.caseReducers.markDeleted(s, { payload: { id, channel } })

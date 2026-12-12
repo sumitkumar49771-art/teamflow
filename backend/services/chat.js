@@ -6,6 +6,8 @@ const User = require('../models/User')
 const { notify } = require('./notify')
 const { httpError } = require('../utils/http')
 const { REACTIONS } = require('../utils/schemas')
+const cloud = require('./cloudinary')
+exports.online = new Map() // userId -> number of open tabs (kept by the socket layer); online = message is "delivered" at once
 const DM = /^[a-f\d]{24}_[a-f\d]{24}$/i
 const PROJECT = /^project:([a-f\d]{24})$/i
 exports.dmKey = (a, b) => [String(a), String(b)].sort().join('_')
@@ -78,10 +80,14 @@ async function notifyProject(user, channel) {
   } catch (e) { console.error('Project chat notification failed:', e.message) }
 }
 exports.shapeReactions = (m) => (m.reactions || []).filter((r) => r.users.length).map((r) => ({ emoji: r.emoji, users: r.users.map(String) }))
-exports.saveMessage = async (user, channel, text) => {
-  const m = await Message.create({ channel, sender: user._id, text })
+// what the browser may see of an attachment (never the storage id)
+exports.publicAttachment = (m) => (m.deletedForAll || !m.attachment?.url ? undefined : { url: m.attachment.url, name: m.attachment.name, kind: m.attachment.kind, size: m.attachment.size })
+// ticks are for the sender only: who got it and who opened it
+exports.statusFor = (m, viewerId) => (String(m.sender?._id || m.sender) === String(viewerId) ? { deliveredTo: (m.deliveredTo || []).map(String), seenBy: (m.seenBy || []).map(String) } : {})
+exports.saveMessage = async (user, channel, text, attachment) => {
+  const m = await Message.create({ channel, sender: user._id, text, ...(attachment ? { attachment } : {}) })
   await (channel.startsWith('project:') ? notifyProject(user, channel) : notifyDm(user, channel))
-  return { id: m.id, channel, text, createdAt: m.createdAt, reactions: [], sender: { id: user.id, name: user.name } }
+  return { id: m.id, channel, text, attachment: exports.publicAttachment(m), createdAt: m.createdAt, reactions: [], sender: { id: user.id, name: user.name } }
 }
 // who should hear about an event in this channel
 const audience = async (channel) => {
@@ -92,7 +98,47 @@ exports.emitToChannel = async (io, channel, event, payload) => {
   if (!io) return
   try { (await audience(channel)).forEach((id) => io.to(`user:${id}`).emit(event, payload)) } catch (e) { console.error('chat emit failed:', e.message) }
 }
-exports.deliver = (io, msg) => exports.emitToChannel(io, msg.channel, 'message', msg)
+// Send it to the team. Anyone who is online right now has "got" it: that is the grey double tick for the sender.
+exports.deliver = async (io, msg) => {
+  const ids = await audience(msg.channel)
+  const online = ids.filter((id) => id !== msg.sender.id && exports.online.has(id))
+  msg.deliveredTo = online; msg.seenBy = []
+  if (online.length) await Message.updateOne({ _id: msg.id }, { $addToSet: { deliveredTo: { $each: online } } })
+  if (!io) return
+  const { deliveredTo, seenBy, ...pub } = msg
+  ids.forEach((id) => io.to(`user:${id}`).emit('message', id === msg.sender.id ? msg : pub))
+}
+// tell each sender how their messages are doing: { updates: [{ id, channel, deliveredTo, seenBy }] }
+const pushStatus = (io, rows, meId, seen) => {
+  if (!io) return
+  const bySender = new Map()
+  for (const r of rows) {
+    const d = new Set((r.deliveredTo || []).map(String)).add(String(meId)); const s = new Set((r.seenBy || []).map(String))
+    if (seen) s.add(String(meId))
+    const k = String(r.sender); if (!bySender.has(k)) bySender.set(k, [])
+    bySender.get(k).push({ id: r.id, channel: r.channel, deliveredTo: [...d], seenBy: [...s] })
+  }
+  bySender.forEach((updates, sender) => io.to(`user:${sender}`).emit('message:status', { updates }))
+}
+// the person opened the app: everything waiting for them counts as delivered
+exports.deliverPending = async (io, user) => {
+  const { projects, people } = await exports.channelsFor(user)
+  const channels = [...projects.map((p) => p.id), ...people.map((p) => exports.dmKey(user.id, p.id))]
+  const rows = await Message.find({ channel: { $in: channels }, sender: { $ne: user._id }, deliveredTo: { $ne: user._id }, deletedForAll: false }).sort('-createdAt').limit(300).select('channel sender deliveredTo seenBy')
+  if (!rows.length) return
+  await Message.updateMany({ _id: { $in: rows.map((r) => r._id) } }, { $addToSet: { deliveredTo: user._id } })
+  pushStatus(io, rows, user.id, false)
+}
+// the person is looking at this chat: the messages in it from others are seen
+exports.markSeen = async (user, channelRaw, io) => {
+  const channel = await exports.resolveChannel(user, { channel: channelRaw })
+  const rows = await Message.find({ channel, sender: { $ne: user._id }, seenBy: { $ne: user._id }, deletedForAll: false }).limit(300).select('channel sender deliveredTo seenBy')
+  if (rows.length) {
+    await Message.updateMany({ _id: { $in: rows.map((r) => r._id) } }, { $addToSet: { deliveredTo: user._id, seenBy: user._id } })
+    pushStatus(io, rows, user.id, true)
+  }
+  return { marked: rows.length }
+}
 
 // scope "me": hide it just for this person. scope "all": only the sender, and everyone sees "This message was deleted".
 exports.deleteMessage = async (user, id, scope, io) => {
@@ -101,7 +147,9 @@ exports.deleteMessage = async (user, id, scope, io) => {
   await exports.resolveChannel(user, { channel: m.channel })
   if (scope === 'all') {
     if (String(m.sender) !== user.id) throw httpError(403, 'Only the sender can delete a message for everyone')
-    m.deletedForAll = true; m.text = ''; m.reactions = []; await m.save()
+    const gone = m.attachment?.publicId ? { id: m.attachment.publicId, type: m.attachment.resourceType } : null
+    m.deletedForAll = true; m.text = ''; m.reactions = []; m.attachment = undefined; await m.save()
+    if (gone) await cloud.remove(gone.id, gone.type) // the file goes too, not just the bubble
     await exports.emitToChannel(io, m.channel, 'message:deleted', { id: m.id, channel: m.channel })
   } else await Message.updateOne({ _id: m._id }, { $addToSet: { deletedFor: user._id } })
   return { id: m.id, channel: m.channel, scope }

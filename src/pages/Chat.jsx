@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import { Ban, ChevronDown, Hash, Send, Smile, Sparkles, Trash2 } from 'lucide-react'
-import { useMe, loadMessages, sendMessage, deleteMessage, reactMessage, markRead } from '../store'
+import { Ban, Check, CheckCheck, ChevronDown, Download, FileText, Hash, Paperclip, Send, Smile, Sparkles, Trash2 } from 'lucide-react'
+import { useMe, loadMessages, sendMessage, sendFile, deleteMessage, reactMessage, markRead } from '../store'
 import { api } from '../api'
 import { Avatar, clock, inputCls, card } from '../ui'
 import { Rich } from './AiPanel'
@@ -14,12 +14,41 @@ const EMPTY = []
 const REACTIONS = ['\u{1F44D}', '\u2764\uFE0F', '\u{1F602}', '\u{1F62E}', '\u{1F622}', '\u{1F64F}']
 const EMOJIS = ['😀', '😂', '😊', '😍', '🥰', '😎', '🤔', '😮', '😢', '😡', '👍', '👎', '👏', '🙌', '🙏', '💪', '🔥', '🎉', '✅', '❌', '❤️', '💯', '🚀', '👀']
 
-export function ChatBox({ channel, height = 'h-96' }) {
+const kb = (n = 0) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
+const MAX_FILE = 5 * 1024 * 1024
+
+// one tick = sent, two grey = delivered to everyone, two blue = everyone has seen it (only on my own messages)
+function Ticks({ m, others }) {
+  if (m.deleted || !m.seenBy) return null
+  const seen = m.seenBy.length >= others; const got = m.deliveredTo.length >= others; const Icon = got ? CheckCheck : Check
+  const label = seen ? (others > 1 ? `Seen by all ${others}` : 'Seen') : got ? (others > 1 ? `Delivered to all ${others} (seen by ${m.seenBy.length})` : 'Delivered') : m.deliveredTo.length ? `Delivered to ${m.deliveredTo.length} of ${others}` : 'Sent'
+  return <Icon size={13} className={`inline ${seen ? 'text-sky-300' : 'text-indigo-200'}`} aria-label={label}><title>{label}</title></Icon>
+}
+
+// others = how many other people are in this chat (1 for a DM), so we know when "everyone" has seen it
+export function ChatBox({ channel, height = 'h-96', others = 1 }) {
   const dispatch = useDispatch(); const me = useMe()
   const msgs = useSelector((s) => s.chat[channel]) || EMPTY
-  const [text, setText] = useState(''); const [menu, setMenu] = useState(null); const [pick, setPick] = useState(false); const end = useRef(null)
+  const [text, setText] = useState(''); const [menu, setMenu] = useState(null); const [pick, setPick] = useState(false); const [busy, setBusy] = useState(false); const [note, setNote] = useState(''); const end = useRef(null); const fileRef = useRef(null)
   useEffect(() => { dispatch(loadMessages(channel)) }, [channel, dispatch])
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [msgs.length])
+  // opening a chat (or a new message arriving while it is open and visible) marks it seen
+  const last = msgs[msgs.length - 1]; const lastFromOther = !!last && last.sender.id !== me.id
+  useEffect(() => {
+    if (!lastFromOther) return undefined
+    const ping = () => { if (document.visibilityState === 'visible') api.post('/chat/seen', { channel }).catch(() => {}) }
+    ping(); document.addEventListener('visibilitychange', ping)
+    return () => document.removeEventListener('visibilitychange', ping)
+  }, [channel, msgs.length, lastFromOther])
+  const pickFile = async (e) => {
+    const file = e.target.files?.[0]; e.target.value = ''
+    if (!file) return
+    if (file.size > MAX_FILE) { setNote('That file is over 5 MB. Please choose a smaller one.'); return }
+    setNote(''); setBusy(true)
+    const r = await dispatch(sendFile({ channel, file, text: text.trim() }))
+    setBusy(false)
+    if (r.meta.requestStatus === 'fulfilled') setText('')
+  }
   const send = () => { const v = text.trim(); if (!v) return; dispatch(sendMessage({ channel, text: v })); setText(''); setPick(false) }
   const del = (m, scope) => {
     setMenu(null)
@@ -36,9 +65,13 @@ export function ChatBox({ channel, height = 'h-96' }) {
           return (
             <div key={m.id} className={`group relative max-w-[85%] text-sm rounded-lg px-3 py-1.5 ${m.deleted ? `border border-dashed border-slate-300 text-slate-400 ${mine ? 'self-end' : 'self-start'}` : mine ? 'self-end bg-indigo-600 text-white' : 'self-start bg-slate-100'}`}>
               {!mine && <p className="text-xs font-semibold">{m.sender.name}</p>}
+              {!m.deleted && m.attachment && (m.attachment.kind === 'image'
+                ? <a href={m.attachment.url} target="_blank" rel="noopener noreferrer"><img src={m.attachment.url} alt={m.attachment.name} loading="lazy" className="mb-1 max-h-56 max-w-full rounded-md object-cover" /></a>
+                : <a href={m.attachment.url} target="_blank" rel="noopener noreferrer" className={`mb-1 flex items-center gap-2 rounded-md border px-2 py-1.5 text-xs ${mine ? 'border-white/30 bg-white/10' : 'border-slate-200 bg-white text-slate-700'}`}>
+                  <FileText size={16} className="shrink-0" /><span className="min-w-0"><span className="block max-w-[14rem] truncate font-medium">{m.attachment.name}</span><span className="opacity-70">{kb(m.attachment.size)}</span></span><Download size={14} className="shrink-0 opacity-70" /></a>)}
               {m.deleted
                 ? <p className="flex items-center gap-1 text-xs italic"><Ban size={12} />This message was deleted</p>
-                : <p className="whitespace-pre-wrap break-words">{m.text}</p>}
+                : m.text ? <p className="whitespace-pre-wrap break-words">{m.text}</p> : null}
               {!m.deleted && m.reactions?.length > 0 && (
                 <div className="mt-1 flex flex-wrap gap-1">
                   {m.reactions.map((r) => {
@@ -47,7 +80,7 @@ export function ChatBox({ channel, height = 'h-96' }) {
                       className={`rounded-full border px-1.5 py-0.5 text-xs ${on ? 'border-indigo-300 bg-indigo-100 text-indigo-700' : mine ? 'border-white/30 bg-white/15 text-white' : 'border-slate-200 bg-white text-slate-600'}`}>{r.emoji} {r.users.length}</button>
                   })}
                 </div>)}
-              <p className={`text-[10px] text-right ${m.deleted ? 'text-slate-300' : mine ? 'text-indigo-200' : 'text-slate-400'}`}>{clock(m.createdAt)}</p>
+              <p className={`text-[10px] text-right ${m.deleted ? 'text-slate-300' : mine ? 'text-indigo-200' : 'text-slate-400'}`}>{clock(m.createdAt)}{mine && <> <Ticks m={m} others={others} /></>}</p>
               <button onClick={() => setMenu(menu === m.id ? null : m.id)} aria-label="Message options" title="React or delete"
                 className={`absolute -top-2 ${mine ? '-left-2' : '-right-2'} grid h-5 w-5 place-items-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 ${menu === m.id ? 'md:opacity-100' : ''}`}><ChevronDown size={12} /></button>
               {menu === m.id && (
@@ -66,7 +99,9 @@ export function ChatBox({ channel, height = 'h-96' }) {
         })}
         <div ref={end} />
       </div>
+      {note && <p className="mt-2 text-xs text-red-500">{note}</p>}
       <div className="relative flex gap-2 mt-2">
+        <input ref={fileRef} type="file" hidden onChange={pickFile} accept="image/jpeg,image/png,image/gif,image/webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" />
         {pick && (
           <>
             <button aria-label="Close emoji list" className="fixed inset-0 z-10 cursor-default" onClick={() => setPick(false)} />
@@ -74,6 +109,7 @@ export function ChatBox({ channel, height = 'h-96' }) {
               {EMOJIS.map((e) => <button key={e} onClick={() => setText((t) => t + e)} className="rounded p-1 text-lg hover:bg-slate-100">{e}</button>)}
             </div>
           </>)}
+        <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} aria-label="Send a photo or file" title="Photo or file (max 5 MB)" className="grid w-9 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-50">{busy ? <span className="text-[10px]">…</span> : <Paperclip size={16} />}</button>
         <button type="button" onClick={() => setPick((p) => !p)} aria-label="Add emoji" className="grid w-9 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50"><Smile size={16} /></button>
         <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} placeholder="Type a message..." className={inputCls} />
         <button onClick={send} className="bg-indigo-600 text-white rounded-lg px-3"><Send size={15} /></button>
@@ -102,7 +138,7 @@ export function DashChat() {
   return (
     <>
       <p className="mb-2 flex items-center gap-1.5 text-xs text-slate-500"><Hash size={12} />{p.name}{ch.projects.length > 1 && <Link to="/chat" className="ml-auto text-indigo-600">All chats</Link>}</p>
-      <ChatBox key={p.id} channel={p.id} height="h-52" />
+      <ChatBox key={p.id} channel={p.id} height="h-52" others={Math.max(1, p.members.length - 1)} />
     </>
   )
 }
@@ -226,7 +262,7 @@ export default function Chat() {
               <p className="text-xs text-slate-400 mb-3">{project
                 ? `Project team chat · ${project.members.filter((m) => m.id === me.id || online[m.id]).length} of ${project.members.length} online. Only the people in this project can read it (${project.members.map((m) => (m.id === me.id ? 'you' : m.name)).join(', ')}). Admins cannot see it.`
                 : `Private: only you and ${partner.name} can read this.`}</p>
-              <ChatBox key={channel} channel={channel} />
+              <ChatBox key={channel} channel={channel} others={project ? Math.max(1, project.members.length - 1) : 1} />
             </>
           ) : <p className="py-10 text-center text-sm text-slate-400">{ch ? 'This chat is not available to you.' : 'Loading…'}</p>}
         </div>

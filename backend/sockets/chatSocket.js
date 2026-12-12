@@ -3,9 +3,7 @@ const jwt = require('jsonwebtoken')
 const User = require('../models/User')
 const schemas = require('../utils/schemas')
 const { setIo } = require('../services/notify')
-const { resolveChannel, saveMessage, deliver, channelsFor } = require('../services/chat')
-
-const online = new Map() // userId -> number of open tabs; a person is online while this is > 0
+const { resolveChannel, saveMessage, deliver, channelsFor, deliverPending, online } = require('../services/chat') // online: userId -> open tabs
 
 exports.initSockets = (server) => {
   const io = new Server(server, { cors: { origin: (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean) } })
@@ -38,6 +36,7 @@ exports.initSockets = (server) => {
         socket.emit('presence:init', ids.filter((id) => online.has(id)))
         const n = (online.get(me.id) || 0) + 1; online.set(me.id, n); socket.counted = true
         if (n === 1) tell(ids, { id: me.id, online: true })
+        await deliverPending(io, me)
       } catch (e) { console.error('presence failed:', e.message) }
     })()
     socket.on('disconnect', async () => {
