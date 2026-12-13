@@ -14,7 +14,7 @@ exports.notifications = asyncHandler(async (req, res) => {
   res.json({ notifications: items, unread })
 })
 exports.readOne = asyncHandler(async (req, res) => {
-  const n = await Notification.findOneAndUpdate({ _id: req.params.id, user: req.user._id }, { read: true }, { new: true })
+  const n = await Notification.findOneAndUpdate({ _id: req.params.id, user: req.user._id }, { read: true }, { returnDocument: 'after' })
   if (!n) throw httpError(404, 'Notification not found'); res.json({ notification: n })
 })
 exports.readAll = asyncHandler(async (req, res) => { await Notification.updateMany({ user: req.user._id, read: false }, { read: true }); res.json({ message: 'All marked read' }) })

@@ -32,7 +32,7 @@ exports.changePassword = asyncHandler(async (req, res) => {
 })
 exports.setRole = asyncHandler(async (req, res) => {
   if (req.params.id === req.user.id) throw httpError(400, 'You cannot change your own role')
-  const u = await User.findByIdAndUpdate(req.params.id, { role: req.body.role }, { new: true })
+  const u = await User.findByIdAndUpdate(req.params.id, { role: req.body.role }, { returnDocument: 'after' })
   if (!u) throw httpError(404, 'User not found')
   live.roleChanged(u.id, u.role) // an open chat connection loses (or gains) the admin view at once
   res.json({ user: u })
