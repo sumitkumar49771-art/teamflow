@@ -196,3 +196,12 @@ button:disabled { cursor: not-allowed; opacity: .55 }
   .drawer { transition-duration: .01ms }
   .scrim { transition-duration: .15s }
 }
+
+/* Done stamp: the signature moment. A ring draws, a tick follows, then both leave. */
+.done-stamp { position: absolute; top: 50%; left: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; z-index: 5; pointer-events: none; fill: rgba(255,255,255,.92); stroke: #059669; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; animation: stamp 1.5s cubic-bezier(.2,.9,.3,1) forwards }
+.done-stamp * { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw .4s ease-out .05s forwards }
+.done-stamp path { fill: none; animation-delay: .35s }
+.done-flash { box-shadow: 0 0 0 2px #34d399 }
+@keyframes draw { to { stroke-dashoffset: 0 } }
+@keyframes stamp { 0% { opacity: 0; transform: scale(1.8) rotate(-14deg) } 18% { opacity: 1; transform: scale(1) rotate(-4deg) } 80% { opacity: 1; transform: scale(1) rotate(-4deg) } 100% { opacity: 0; transform: scale(.9) rotate(-4deg) } }
+@media (prefers-reduced-motion: reduce) { @keyframes stamp { 0%, 80% { opacity: 1 } 100% { opacity: 0 } } .done-stamp * { animation: none; stroke-dashoffset: 0 } }

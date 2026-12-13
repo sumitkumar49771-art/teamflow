@@ -63,8 +63,11 @@ export const sendFile = T('chat/sendFile', async ({ channel, file, text, duratio
 export const deleteMessage = T('chat/delete', async ({ id, channel, scope }) => { await api.delete(`/chat/messages/${id}`, { params: { scope } }); return { id, channel, scope } })
 
 // optimistic drag & drop: move locally first, then confirm with the server
+// cards that were just moved to Done get a one-time "stamp" (the card remounts in its new column and reads this)
+export const stamped = new Map() // task id -> time
 export const moveTask = ({ id, col }) => async (dispatch, getState) => {
   const before = getState().tasks.find((x) => x.id === id)
+  if (col === 'Done' && before?.col !== 'Done') stamped.set(id, Date.now())
   dispatch(tasksSlice.actions.localMove({ id, col }))
   try {
     dispatch(tasksSlice.actions.upsert(nTask((await api.patch(`/tasks/${id}/move`, { status: col })).data.task)))
