@@ -146,7 +146,7 @@ export default function AdminChat() {
                   <button onClick={() => setPanel(panel === 'files' ? 'members' : 'files')} className={panel === 'files' ? btn : btn2}><FileText size={14} />Files</button>
                   {cur.kind === 'group' && <button onClick={wipe} title="Delete this group's chat" className="grid h-8 w-8 place-items-center rounded-lg border border-red-200 text-red-500 hover:bg-red-50"><Trash2 size={15} /></button>}
                 </div>
-                <ChatBox key={cur.key} channel={cur.key} height="h-[26rem]" others={cur.kind === 'group' ? Math.max(1, cur.members.length) : 1} readOnly={readOnly} />
+                <ChatBox key={cur.key} channel={cur.key} height="h-[26rem]" others={cur.kind === 'group' ? Math.max(1, cur.members.length) : 1} readOnly={readOnly} members={cur.kind === 'group' ? cur.members : []} />
               </div>
 
               <div className={`${card} max-h-[36rem] overflow-y-auto`}>

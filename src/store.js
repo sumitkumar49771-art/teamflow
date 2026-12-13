@@ -15,7 +15,7 @@ const nTask = (t) => ({
   priority: t.priority, col: t.status, due: day(t.dueDate), doneAt: day(t.completedAt) || undefined,
 })
 const nNotif = (n) => ({ id: n._id, text: n.text, time: n.createdAt, read: n.read, link: n.link || '' })
-const toTask = (f) => ({ title: f.title, project: f.project || null, assignee: f.assignee || null, priority: f.priority, status: f.col, dueDate: f.due || null })
+const toTask = (f) => ({ description: f.desc || undefined, title: f.title, project: f.project || null, assignee: f.assignee || null, priority: f.priority, status: f.col, dueDate: f.due || null })
 const toProject = (f) => ({ name: f.name, description: f.desc || '', status: f.status, dueDate: f.due || null, members: (f.members || []).map((m) => m.id) })
 
 // ---- thunks ----------------------------------------------------------------
@@ -161,7 +161,10 @@ const chatSlice = createSlice({
   },
   extraReducers: (b) => b
     .addCase(loadMessages.fulfilled, (s, { payload, meta }) => { s[meta.arg] = payload })
-    .addCase(sendMessage.fulfilled, (s, { payload }) => { pushMsg(s, payload) })
+    // the message shows up the moment you press send (grey clock), and is swapped for the real one when the server answers
+    .addCase(sendMessage.pending, (s, { meta: { arg } }) => { if (arg.tmpId) pushMsg(s, { id: arg.tmpId, channel: arg.channel, text: arg.text, createdAt: new Date().toISOString(), sender: arg.me, reactions: [], pending: true }) })
+    .addCase(sendMessage.rejected, (s, { meta: { arg } }) => { if (arg.tmpId) s[arg.channel] = (s[arg.channel] || []).filter((m) => m.id !== arg.tmpId) })
+    .addCase(sendMessage.fulfilled, (s, { payload, meta: { arg } }) => { if (arg.tmpId) s[payload.channel] = (s[payload.channel] || []).filter((m) => m.id !== arg.tmpId); pushMsg(s, payload) })
     .addCase(sendFile.fulfilled, (s, { payload }) => { pushMsg(s, payload) })
     .addCase(reactMessage.fulfilled, (s, { payload }) => { chatSlice.caseReducers.setReactions(s, { payload }) })
     .addCase(deleteMessage.fulfilled, (s, { payload: { id, channel, scope } }) => {

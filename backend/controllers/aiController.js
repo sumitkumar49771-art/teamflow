@@ -6,7 +6,7 @@ const ai = require('../services/ai')
 const { asyncHandler, httpError } = require('../utils/http')
 const { buildPerformance, memberStats } = require('../utils/performance')
 const { rulePlan } = require('../utils/plan')
-const { helpSystem, cleanHistory, faqAnswer } = require('../services/helpbot')
+const { helpSystem, cleanHistory, faqAnswer, langRule } = require('../services/helpbot')
 
 const LANG = { en: 'English', hinglish: 'Hinglish (Hindi written in Roman letters, simple everyday words)' }
 const ANALYST = (lang) => `You are the analyst inside TeamFlow, a team task manager. You receive workspace statistics as JSON inside <data> tags.
@@ -78,7 +78,7 @@ exports.help = asyncHandler(async (req, res) => {
           today: new Date().toISOString().slice(0, 10), name: req.user.name, role: req.user.role,
           myOpenTasks: open.map((t) => ({ title: String(t.title).slice(0, 80), status: t.status, priority: t.priority, due: t.dueDate ? new Date(t.dueDate).toISOString().slice(0, 10) : null, project: t.project?.name || null })),
         }
-        out = { mode: 'ai', text: await ai.complete({ system: helpSystem(ctx), messages: cleanHistory(prior, question), maxTokens: 900 }) }
+        out = { mode: 'ai', text: await ai.complete({ system: helpSystem(ctx) + langRule(question), messages: cleanHistory(prior, question), maxTokens: 900 }) }
       } catch (e) { console.error('AI help failed:', e.message) }
     }
   }

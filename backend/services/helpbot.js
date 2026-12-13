@@ -51,8 +51,13 @@ function cleanHistory(history = [], question) {
 }
 
 // ---------------- built-in answers (no AI needed) ----------------
-const HINGLISH = /\b(kaise|kya|kyu|kyun|kahan|kaha|kidhar|mera|meri|mere|mujhe|nahi|nahin|hai|hain|karu|karun|karna|karo|kar|bhool|bhul|bana|banao|banau|dikhta|dikha|chal|aaya|ata|aata|jaati|jata|jaata|wala|ko|se|mein|me)\b/i
+const HINGLISH = /\b(kaise|kya|kyu|kyun|kahan|kaha|kidhar|mera|meri|mere|mujhe|nahi|nahin|hai|hain|karu|karun|karna|karo|kar|bhool|bhul|bana|banao|banau|dikhta|dikha|chal|aaya|ata|aata|jaati|jata|jaata|wala|ko|se|mein)\b/i
 const isHinglish = (q) => HINGLISH.test(q)
+// The language of THIS question. Said explicitly on every turn, because after a few Hinglish messages the model
+// tends to keep answering in Hinglish even when the next question is in English.
+const DEVANAGARI = /[\u0900-\u097F]/
+const langOf = (q) => (DEVANAGARI.test(q) ? 'Hindi (Devanagari script)' : isHinglish(q) ? 'Hinglish (Hindi in Roman letters)' : 'English')
+const langRule = (q) => `\n\nLANGUAGE FOR YOUR NEXT REPLY: ${langOf(String(q || ''))}. Use exactly this language, whatever language the earlier messages in this chat were in.`
 
 const FAQ = [
   { id: 'project-done', topic: /project/i, must: /(complet|finish|done|close|end|status|pura|poora|khatam|mark)/i,
@@ -125,4 +130,4 @@ function faqAnswer(question) {
     : `I can't answer that one right now. ${CAN.en} ${NEEDS_AI.en}`
 }
 
-module.exports = { KNOWLEDGE, helpSystem, cleanHistory, faqAnswer, isHinglish }
+module.exports = { KNOWLEDGE, helpSystem, cleanHistory, faqAnswer, isHinglish, langOf, langRule }

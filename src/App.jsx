@@ -1,20 +1,26 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { boot, startSession } from './store'
 import Layout from './pages/Layout'
 import AdminLayout from './pages/AdminLayout'
 import Auth from './pages/Auth'
-import Dashboard from './pages/Dashboard'
-import Projects from './pages/Projects'
-import Tasks from './pages/Tasks'
-import Team from './pages/Team'
-import Chat from './pages/Chat'
-import AdminChat from './pages/AdminChat'
-import AdminDashboard from './pages/Admin'
-import { AdminUsers, AdminProjects, AdminTasks } from './pages/AdminPages'
-import { Notifications, Analytics } from './pages/Insights'
-import Settings from './pages/Settings'
+// pages load when they are first opened, so the first screen downloads far less code
+const named = (load, key) => lazy(() => load().then((m) => ({ default: m[key] })))
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Projects = lazy(() => import('./pages/Projects'))
+const Tasks = lazy(() => import('./pages/Tasks'))
+const Team = lazy(() => import('./pages/Team'))
+const Chat = lazy(() => import('./pages/Chat'))
+const AdminChat = lazy(() => import('./pages/AdminChat'))
+const AdminDashboard = lazy(() => import('./pages/Admin'))
+const AdminUsers = named(() => import('./pages/AdminPages'), 'AdminUsers')
+const AdminProjects = named(() => import('./pages/AdminPages'), 'AdminProjects')
+const AdminTasks = named(() => import('./pages/AdminPages'), 'AdminTasks')
+const Notifications = named(() => import('./pages/Insights'), 'Notifications')
+const Analytics = named(() => import('./pages/Insights'), 'Analytics')
+const Settings = lazy(() => import('./pages/Settings'))
+const Splash = () => <div className="min-h-screen grid place-items-center text-slate-400 text-sm">Loading…</div>
 
 export default function App() {
   const dispatch = useDispatch(); const { pathname } = useLocation()
@@ -24,16 +30,16 @@ export default function App() {
   if (!ready) return <div className="min-h-screen grid place-items-center text-slate-500">Loading…</div>
 
   if (!me) return (
-    <Routes>
+    <Suspense fallback={<Splash />}><Routes>
       <Route path="/login" element={<Auth portal="user" mode="login" />} />
       <Route path="/register" element={<Auth portal="user" mode="register" />} />
       <Route path="/admin/login" element={<Auth portal="admin" mode="login" />} />
       <Route path="/admin/register" element={<Auth portal="admin" mode="register" />} />
       <Route path="*" element={<Navigate to={pathname.startsWith('/admin') ? '/admin/login' : '/login'} replace />} />
-    </Routes>
+    </Routes></Suspense>
   )
   if (me.access === 'admin') return (
-    <Routes>
+    <Suspense fallback={<Splash />}><Routes>
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<AdminDashboard />} />
         <Route path="users" element={<AdminUsers />} />
@@ -44,10 +50,10 @@ export default function App() {
         <Route path="settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/admin" replace />} />
-    </Routes>
+    </Routes></Suspense>
   )
   return (
-    <Routes>
+    <Suspense fallback={<Splash />}><Routes>
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
         <Route path="projects" element={<Projects />} />
@@ -59,6 +65,6 @@ export default function App() {
         <Route path="settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    </Routes></Suspense>
   )
 }

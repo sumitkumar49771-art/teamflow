@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { LayoutDashboard, FolderKanban, CheckSquare, Users, MessageSquare, Bell, BarChart3, Settings, Search, Plus, LogOut, Menu, X, CheckCircle2, AlertCircle } from 'lucide-react'
@@ -75,7 +75,7 @@ export default function Layout() {
         </header>
         <Toast />
         <CommandPalette />
-        <Outlet />
+        <Suspense fallback={<p className="py-20 text-center text-sm text-slate-400">Loading…</p>}><Outlet /></Suspense>
       </main>
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden">
         <div className="mx-auto grid max-w-md grid-cols-5">

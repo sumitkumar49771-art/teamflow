@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { Ban, Bell, BellOff, Check, CheckCheck, ChevronDown, Download, FileText, Hash, Mic, Paperclip, Send, Smile, Sparkles, Trash2 } from 'lucide-react'
-import { useMe, loadMessages, sendMessage, sendFile, deleteMessage, reactMessage, markRead } from '../store'
+import { useMe, loadMessages, sendMessage, sendFile, addTask, deleteMessage, reactMessage, markRead } from '../store'
 import { api } from '../api'
-import { Avatar, clock, inputCls, card } from '../ui'
+import { Avatar, Field, Modal, btn, clock, inputCls, card } from '../ui'
 import { Rich } from './AiPanel'
 import { useApi } from './Performance'
 
@@ -23,6 +23,7 @@ const mp3 = (url) => (url.includes('/video/upload/') ? url.replace(/\.[a-z0-9]+$
 
 // one tick = sent, two grey = delivered to everyone, two blue = everyone has seen it (only on my own messages)
 function Ticks({ m, others }) {
+  if (m.pending) return <span className="opacity-60" title="Sending…">…</span>
   if (m.deleted || !m.seenBy) return null
   const seen = m.seenBy.length >= others; const got = m.deliveredTo.length >= others; const Icon = got ? CheckCheck : Check
   const label = seen ? (others > 1 ? `Seen by all ${others}` : 'Seen') : got ? (others > 1 ? `Delivered to all ${others} (seen by ${m.seenBy.length})` : 'Delivered') : m.deliveredTo.length ? `Delivered to ${m.deliveredTo.length} of ${others}` : 'Sent'
@@ -30,10 +31,35 @@ function Ticks({ m, others }) {
 }
 
 // others = how many other people are in this chat (1 for a DM), so we know when "everyone" has seen it
-export function ChatBox({ channel, height = 'h-96', others = 1, readOnly = false }) {
+// chat -> work: turn a message into a task in this project (title from the message, you pick who and when)
+function TaskFromMessage({ m, project, members, me, onClose }) {
+  const dispatch = useDispatch()
+  const base = (m.text || m.attachment?.name || 'Follow up').replace(/\s+/g, ' ').trim()
+  const [f, setF] = useState({ title: base.slice(0, 100), assignee: members.some((x) => x.id === me.id) ? me.id : '', priority: 'Medium', due: new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10) })
+  const submit = async (e) => {
+    e.preventDefault(); if (!f.title.trim()) return
+    const r = await dispatch(addTask({ title: f.title.trim(), project, assignee: f.assignee || null, priority: f.priority, col: 'To Do', due: f.due, desc: `From chat, ${m.sender.name}: "${base.slice(0, 400)}"` }))
+    if (r.meta.requestStatus === 'fulfilled') onClose()
+  }
+  return (
+    <Modal title="Make a task from this message" onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <Field label="Task"><input autoFocus className={inputCls} value={f.title} maxLength={120} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
+        <Field label="Assign to"><select className={inputCls} value={f.assignee} onChange={(e) => setF({ ...f, assignee: e.target.value })}><option value="">Nobody yet</option>{members.map((x) => <option key={x.id} value={x.id}>{x.name}{x.id === me.id ? ' (you)' : ''}</option>)}</select></Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Priority"><select className={inputCls} value={f.priority} onChange={(e) => setF({ ...f, priority: e.target.value })}>{['High', 'Medium', 'Low'].map((p) => <option key={p}>{p}</option>)}</select></Field>
+          <Field label="Due"><input type="date" className={inputCls} value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} /></Field>
+        </div>
+        <button className={`${btn} w-full justify-center`}>Create task</button>
+      </form>
+    </Modal>
+  )
+}
+
+export function ChatBox({ channel, height = 'h-96', others = 1, readOnly = false, members = [] }) {
   const dispatch = useDispatch(); const me = useMe()
   const msgs = useSelector((s) => s.chat[channel]) || EMPTY
-  const [text, setText] = useState(''); const [menu, setMenu] = useState(null); const [pick, setPick] = useState(false); const [busy, setBusy] = useState(false); const [note, setNote] = useState(''); const end = useRef(null); const fileRef = useRef(null)
+  const [text, setText] = useState(''); const [menu, setMenu] = useState(null); const [pick, setPick] = useState(false); const [taskFor, setTaskFor] = useState(null); const [busy, setBusy] = useState(false); const [note, setNote] = useState(''); const end = useRef(null); const fileRef = useRef(null)
   const [rec, setRec] = useState(null); const recorder = useRef(null); const chunks = useRef([]); const timer = useRef(null); const startedAt = useRef(0); const cancelled = useRef(false)
   useEffect(() => { dispatch(loadMessages(channel)) }, [channel, dispatch])
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [msgs.length])
@@ -79,7 +105,7 @@ export function ChatBox({ channel, height = 'h-96', others = 1, readOnly = false
     setBusy(false)
     if (r.meta.requestStatus === 'fulfilled') setText('')
   }
-  const send = () => { const v = text.trim(); if (!v) return; dispatch(sendMessage({ channel, text: v })); setText(''); setPick(false) }
+  const send = () => { const v = text.trim(); if (!v) return; dispatch(sendMessage({ channel, text: v, tmpId: `tmp-${Date.now()}`, me: { id: me.id, name: me.name } })); setText(''); setPick(false) }
   const del = (m, scope) => {
     setMenu(null)
     if (scope === 'all' && !window.confirm('Delete this message for everyone in this chat?')) return
@@ -88,6 +114,7 @@ export function ChatBox({ channel, height = 'h-96', others = 1, readOnly = false
   const react = (m, emoji) => { setMenu(null); dispatch(reactMessage({ id: m.id, emoji })) }
   return (
     <div className="flex flex-col min-h-0">
+      {taskFor && <TaskFromMessage m={taskFor} project={channel.slice('project:'.length)} members={members} me={me} onClose={() => setTaskFor(null)} />}
       <div className={`${height} overflow-y-auto flex flex-col gap-2 pr-1`}>
         {msgs.length === 0 && <p className="text-xs text-slate-400 m-auto">No messages yet. Say hello!</p>}
         {msgs.map((m) => {
@@ -113,7 +140,7 @@ export function ChatBox({ channel, height = 'h-96', others = 1, readOnly = false
                   })}
                 </div>)}
               <p className={`text-[10px] text-right ${m.deleted ? 'text-slate-300' : mine ? 'text-indigo-200' : 'text-slate-400'}`}>{clock(m.createdAt)}{mine && <> <Ticks m={m} others={others} /></>}</p>
-              {!readOnly && <button onClick={() => setMenu(menu === m.id ? null : m.id)} aria-label="Message options" title="React or delete"
+              {!readOnly && !m.pending && <button onClick={() => setMenu(menu === m.id ? null : m.id)} aria-label="Message options" title="React or delete"
                 className={`absolute -top-2 ${mine ? '-left-2' : '-right-2'} grid h-5 w-5 place-items-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 ${menu === m.id ? 'md:opacity-100' : ''}`}><ChevronDown size={12} /></button>}
               {menu === m.id && (
                 <>
@@ -123,6 +150,7 @@ export function ChatBox({ channel, height = 'h-96', others = 1, readOnly = false
                       <div className="flex justify-between border-b border-slate-100 px-2 pb-1.5 pt-1">
                         {REACTIONS.map((e) => <button key={e} onClick={() => react(m, e)} aria-label={`React ${e}`} className="rounded px-1 text-base hover:bg-slate-100">{e}</button>)}
                       </div>)}
+                    {!m.deleted && channel.startsWith('project:') && members.length > 0 && <button onClick={() => { setMenu(null); setTaskFor(m) }} className="block w-full px-3 py-2 text-left hover:bg-slate-50">Make a task</button>}
                     <button onClick={() => del(m, 'me')} className="block w-full px-3 py-2 text-left hover:bg-slate-50">Delete for me</button>
                     {mine && !m.deleted && <button onClick={() => del(m, 'all')} className="block w-full px-3 py-2 text-left text-red-600 hover:bg-red-50">Delete for everyone</button>}
                   </div>
@@ -182,7 +210,7 @@ export function DashChat() {
   return (
     <>
       <p className="mb-2 flex items-center gap-1.5 text-xs text-slate-500"><Hash size={12} />{p.name}{ch.projects.length > 1 && <Link to="/chat" className="ml-auto text-indigo-600">All chats</Link>}</p>
-      <ChatBox key={p.id} channel={p.id} height="h-52" others={Math.max(1, p.members.length - 1)} />
+      <ChatBox key={p.id} channel={p.id} height="h-52" others={Math.max(1, p.members.length - 1)} members={p.members} />
     </>
   )
 }
@@ -310,7 +338,7 @@ export default function Chat() {
               <p className="text-xs text-slate-400 mb-3">{project
                 ? `Project team chat · ${project.members.filter((m) => m.id === me.id || online[m.id]).length} of ${project.members.length} online. Only the people in this project can read it (${project.members.map((m) => (m.id === me.id ? 'you' : m.name)).join(', ')}). Workspace admins can also view chats.`
                 : `Private chat with ${partner.name}. Workspace admins can also view chats.`}</p>
-              <ChatBox key={channel} channel={channel} others={project ? Math.max(1, project.members.length - 1) : 1} />
+              <ChatBox key={channel} channel={channel} others={project ? Math.max(1, project.members.length - 1) : 1} members={project?.members || []} />
             </>
           ) : <p className="py-10 text-center text-sm text-slate-400">{ch ? 'This chat is not available to you.' : 'Loading…'}</p>}
         </div>

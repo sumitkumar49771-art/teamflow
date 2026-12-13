@@ -3,13 +3,14 @@ const path = require('path')
 const fs = require('fs')
 const cors = require('cors')
 const helmet = require('helmet')
+const compression = require('compression')
 const { notFound, errorHandler } = require('./middleware/error')
 const { authR, userR, projR, taskR, notifR, chatR, anaR, aiR } = require('./routes')
 
 const app = express()
 // CLIENT_URL can hold several addresses separated by commas, e.g. "https://my.netlify.app,http://localhost:5173"
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean)
-app.use(helmet({ contentSecurityPolicy: false }), cors({ origin: allowedOrigins }), express.json({ limit: '1mb' }))
+app.use(compression(), helmet({ contentSecurityPolicy: false }), cors({ origin: allowedOrigins }), express.json({ limit: '1mb' }))
 app.get('/api/health', (_req, res) => res.json({ ok: true }))
 app.use('/api/auth', authR); app.use('/api/users', userR); app.use('/api/projects', projR); app.use('/api/tasks', taskR)
 app.use('/api/notifications', notifR); app.use('/api/chat', chatR); app.use('/api/analytics', anaR); app.use('/api/ai', aiR)
@@ -17,7 +18,8 @@ app.use('/api/notifications', notifR); app.use('/api/chat', chatR); app.use('/ap
 // so website + API + chat live at one address.
 const dist = path.join(__dirname, '..', 'dist')
 if (fs.existsSync(path.join(dist, 'index.html'))) {
-  app.use(express.static(dist))
+  // build files have a hash in their name, so browsers may keep them for a year; index.html must always be re-checked
+  app.use(express.static(dist, { setHeaders: (res, file) => res.setHeader('Cache-Control', /[\\/]assets[\\/]/.test(file) ? 'public, max-age=31536000, immutable' : 'no-cache') }))
   app.get(/^\/(?!api\/|socket\.io\/).*/, (_req, res) => res.sendFile(path.join(dist, 'index.html')))
 }
 app.use(notFound, errorHandler)

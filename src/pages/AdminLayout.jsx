@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { LayoutDashboard, Users, FolderKanban, CheckSquare, BarChart3, MessageSquare, Settings, Menu, ShieldCheck, Zap } from 'lucide-react'
@@ -44,7 +44,7 @@ export default function AdminLayout() {
             <ProfileMenu settingsTo="/admin/settings" admin />
           </div>
         </header>
-        <div className="p-4 md:p-6"><Toast /><Outlet /></div>
+        <div className="p-4 md:p-6"><Toast /><Suspense fallback={<p className="py-20 text-center text-sm text-slate-400">Loading…</p>}><Outlet /></Suspense></div>
       </main>
     </div>
   )
