@@ -62,6 +62,11 @@ const recent = async (userId, n) => (await HelpMessage.find({ user: userId }).so
 
 exports.helpHistory = asyncHandler(async (req, res) => res.json({ messages: (await recent(req.user._id, 50)).map(pub) }))
 exports.helpClear = asyncHandler(async (req, res) => { await HelpMessage.deleteMany({ user: req.user._id }); res.json({ message: 'Cleared' }) })
+exports.helpDeleteOne = asyncHandler(async (req, res) => {
+  const r = await HelpMessage.deleteOne({ _id: req.params.id, user: req.user._id }) // only ever your own message
+  if (!r.deletedCount) throw httpError(404, 'Message not found')
+  res.json({ message: 'Deleted' })
+})
 
 exports.help = asyncHandler(async (req, res) => {
   const { question } = req.body
@@ -82,11 +87,11 @@ exports.help = asyncHandler(async (req, res) => {
       } catch (e) { console.error('AI help failed:', e.message) }
     }
   }
-  await HelpMessage.create({ user: req.user._id, role: 'user', text: question })
-  await HelpMessage.create({ user: req.user._id, role: 'ai', text: out.text, mode: out.mode })
+  const asked = await HelpMessage.create({ user: req.user._id, role: 'user', text: question })
+  const answered = await HelpMessage.create({ user: req.user._id, role: 'ai', text: out.text, mode: out.mode })
   const extra = await HelpMessage.find({ user: req.user._id }).sort({ _id: -1 }).skip(MAX_SAVED).select('_id').lean()
   if (extra.length) await HelpMessage.deleteMany({ _id: { $in: extra.map((m) => m._id) } })
-  res.json(out)
+  res.json({ ...out, userId: String(asked._id), id: String(answered._id) })
 })
 
 exports.myPlan = asyncHandler(async (req, res) => {

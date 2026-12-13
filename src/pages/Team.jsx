@@ -10,12 +10,12 @@ export default function Team() {
   return (
     <>
       <div className="mb-4"><h1 className="text-2xl font-bold">Team</h1><p className="text-sm text-slate-500">{team.length} members. Teammates join by registering on the sign-up page.</p></div>
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-4">
+      <div className="stagger grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-4">
         <div className={`${card} overflow-x-auto`}>
           <table className="w-full text-sm">
             <thead><tr className="text-left text-slate-500"><th className="pb-2">Member</th><th>Role</th><th>Open tasks</th></tr></thead>
             <tbody>{team.map((m) => (
-              <tr key={m.id} className="border-t border-slate-100">
+              <tr key={m.id} className="border-t border-slate-100 transition-colors hover:bg-indigo-50/40">
                 <td className="py-2"><div className="flex items-center gap-2"><Avatar name={m.name} /><div><p className="font-medium">{m.name}{m.id === me.id && ' (you)'}</p><p className="text-xs text-slate-400">{m.email}</p></div></div></td>
                 <td className="capitalize">{m.access}</td><td>{open(m)}</td></tr>))}</tbody>
           </table>

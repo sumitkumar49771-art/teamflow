@@ -1,6 +1,6 @@
 const mongoose = require('mongoose')
 const { Schema } = mongoose
-module.exports = mongoose.model('Task', new Schema({
+const schema = new Schema({
   title: { type: String, required: true, trim: true },
   description: { type: String, default: '' },
   project: { type: Schema.Types.ObjectId, ref: 'Project', index: true },
@@ -11,4 +11,9 @@ module.exports = mongoose.model('Task', new Schema({
   dueDate: Date,
   completedAt: Date,
   attachments: [{ url: String, publicId: String, name: String }],
-}, { timestamps: true }))
+}, { timestamps: true })
+schema.index({ assignee: 1, status: 1 }) // "my open tasks"
+schema.index({ project: 1, status: 1 }) // project progress
+schema.index({ createdAt: -1 })           // task list, newest first
+module.exports = mongoose.model('Task', schema)
+

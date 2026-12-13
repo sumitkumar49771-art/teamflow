@@ -12,7 +12,7 @@ const axis = { tick: { fontSize: 11, fill: '#94a3b8' }, axisLine: false, tickLin
 const colTone = { 'To Do': '#94a3b8', 'In Progress': '#38bdf8', Review: '#a78bfa', Done: '#34d399' }
 
 const Kpi = ({ icon: Icon, label, value, tone, alert }) => (
-  <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+  <div className="lift flex items-center gap-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
     <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow-lg ${tone}`}><Icon size={19} /></div>
     <div><p className="text-xs text-slate-500">{label}</p><p className={`text-2xl font-bold leading-tight ${alert ? 'text-red-500' : ''}`}><Num value={value} /></p></div>
   </div>
@@ -32,7 +32,7 @@ export default function AdminDashboard() {
   const top = s.performance.find((m) => m.done > 0)
   const date = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })
   return (
-    <div className="flex flex-col gap-4">
+    <div className="stagger flex flex-col gap-4">
       <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-5 text-white shadow-lg md:p-6">
         <div className="pointer-events-none absolute -right-10 -top-24 h-64 w-64 rounded-full bg-amber-500/25 blur-3xl" />
         <div className="relative flex flex-wrap items-center justify-between gap-6">
@@ -50,7 +50,7 @@ export default function AdminDashboard() {
         </div>
       </section>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Kpi icon={Users} label="Users" value={team.length} tone="from-blue-500 to-blue-600 shadow-blue-500/30" />
         <Kpi icon={FolderKanban} label="Projects" value={s.projects} tone="from-violet-500 to-purple-600 shadow-violet-500/30" />
         <Kpi icon={ListChecks} label="Tasks" value={s.totalTasks} tone="from-amber-400 to-orange-500 shadow-amber-500/30" />

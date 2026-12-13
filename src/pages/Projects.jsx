@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import { Plus, Pencil, Trash2, Calendar, X } from 'lucide-react'
+import { Plus, Pencil, Trash2, Calendar, X, FolderPlus } from 'lucide-react'
 import { addProject, updateProject, removeProject, leaveProject, useMe } from '../store'
-import { Avatar, Modal, Field, inputCls, btn, fmt, statuses, statusTone, grad, progressOf, today } from '../ui'
+import { Avatar, Modal, Field, Bar, EmptyState, ask, inputCls, btn, fmt, statuses, statusTone, grad, progressOf, today } from '../ui'
 
 function ProjectModal({ project, onClose }) {
   const dispatch = useDispatch(); const me = useMe(); const team = useSelector((s) => s.team)
@@ -63,19 +63,23 @@ export default function Projects() {
           <button className={btn} onClick={() => setModal({})}><Plus size={15} /> New Project</button>
         </div>
       </div>
-      {list.length === 0 && <p className="text-slate-500 text-sm">No projects here yet. Click "New Project" to add one.</p>}
-      <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+      {list.length === 0 && (
+        <EmptyState icon={FolderPlus} title={status === 'All' ? 'No projects yet' : `No ${status} projects`} text={status === 'All' ? 'Create a project to start planning and assigning tasks.' : 'Try another status filter, or create a new project.'}>
+          <button className={btn} onClick={() => setModal({})}><Plus size={15} /> New Project</button>
+        </EmptyState>
+      )}
+      <div key={status} className="stagger grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {list.map((p) => {
           const pr = progressOf(tasks, p.id); const all = tasks.filter((t) => t.project === p.id)
           return (
-            <div key={p.id} className="bg-white rounded-xl border border-slate-100 overflow-hidden">
-              <div className={`h-20 bg-gradient-to-br ${grad(p.id)}`} />
+            <div key={p.id} className="lift group bg-white rounded-xl border border-slate-100 overflow-hidden">
+              <div className={`relative h-20 overflow-hidden bg-gradient-to-br ${grad(p.id)}`}><span className="absolute -bottom-3 right-3 text-6xl font-black text-white/20 transition-transform duration-500 group-hover:scale-125">{p.name[0]?.toUpperCase()}</span></div>
               <div className="p-4">
                 <div className="flex items-start justify-between gap-2">
                   <p className="font-semibold">{p.name}</p>
                   <span className="flex gap-2 text-slate-400">
-                    <button onClick={() => setModal(p)} className="hover:text-indigo-600"><Pencil size={14} /></button>
-                    <button onClick={() => window.confirm(`Delete "${p.name}" and its tasks?`) && dispatch(removeProject(p.id))} className="hover:text-red-500"><Trash2 size={14} /></button>
+                    <button onClick={() => setModal(p)} aria-label={`Edit ${p.name}`} title="Edit" className="grid h-7 w-7 place-items-center rounded-md hover:bg-indigo-50 hover:text-indigo-600"><Pencil size={14} /></button>
+                    <button onClick={async () => (await ask(`"${p.name}" and all of its tasks will be permanently deleted.`, { title: 'Delete project?', confirmLabel: 'Delete project' })) && dispatch(removeProject(p.id))} aria-label={`Delete ${p.name}`} title="Delete" className="grid h-7 w-7 place-items-center rounded-md hover:bg-red-50 hover:text-red-500"><Trash2 size={14} /></button>
                   </span>
                 </div>
                 <p className="text-sm text-slate-500 mb-2">{p.desc || 'No description'}</p>
@@ -85,9 +89,9 @@ export default function Projects() {
                     {[{ id: p.owner, name: p.ownerName || 'Owner' }, ...p.members].slice(0, 4).map((m) => <span key={m.id} title={m.name} className="rounded-full ring-2 ring-white"><Avatar name={m.name} size={22} /></span>)}
                   </span>
                   <span className="text-[11px] text-slate-400">{p.members.length + 1} in team</span>
-                  {p.members.some((m) => m.id === me.id) && <button onClick={() => window.confirm(`Leave the "${p.name}" team?`) && dispatch(leaveProject({ id: p.id, me: me.id }))} className="ml-auto text-[11px] text-slate-400 hover:text-red-500">Leave team</button>}
+                  {p.members.some((m) => m.id === me.id) && <button onClick={async () => (await ask(`You will lose access to "${p.name}" and its chat.`, { title: 'Leave this team?', confirmLabel: 'Leave team' })) && dispatch(leaveProject({ id: p.id, me: me.id }))} className="ml-auto text-[11px] text-slate-400 hover:text-red-500">Leave team</button>}
                 </div>
-                <div className="flex items-center gap-2"><div className="flex-1 h-1.5 rounded bg-slate-100"><div className="h-full rounded bg-indigo-500" style={{ width: `${pr}%` }} /></div><span className="text-xs">{pr}%</span></div>
+                <div className="flex items-center gap-2"><Bar value={pr} /><span className="text-xs font-medium">{pr}%</span></div>
                 <div className="flex justify-between text-xs text-slate-500 mt-2"><span>{all.filter((t) => t.col === 'Done').length}/{all.length} tasks done</span><span className="flex items-center gap-1"><Calendar size={11} />{fmt(p.due)}</span></div>
               </div>
             </div>

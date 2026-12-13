@@ -4,7 +4,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { DndContext, useDraggable, useDroppable, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { Plus, GripVertical, Pencil, Trash2, CircleCheck, Calendar } from 'lucide-react'
 import { COLS, useMe, addTask, updateTask, moveTask, removeTask } from '../store'
-import { Modal, Field, inputCls, btn, fmt, today, Avatar } from '../ui'
+import { Modal, Field, ask, inputCls, btn, fmt, today, Avatar } from '../ui'
 
 const prio = { High: 'bg-red-50 text-red-500', Medium: 'bg-amber-50 text-amber-600', Low: 'bg-emerald-50 text-emerald-600' }
 const tone = { 'To Do': 'bg-slate-100', 'In Progress': 'bg-sky-50', Review: 'bg-purple-50', Done: 'bg-emerald-50' }
@@ -45,15 +45,15 @@ function Card({ t, onEdit }) {
   const done = t.col === 'Done'; const late = !done && t.due && t.due < today()
   return (
     <div ref={setNodeRef} style={transform ? { transform: `translate(${transform.x}px,${transform.y}px)` } : undefined}
-      className={`bg-white rounded-lg p-2.5 text-sm shadow-sm ${isDragging ? 'opacity-80 relative z-50 shadow-lg' : ''}`}>
+      className={`anim-rise bg-white rounded-lg p-2.5 text-sm shadow-sm ring-1 ring-transparent hover:shadow-md hover:ring-indigo-100 ${isDragging ? 'relative z-50 rotate-2 scale-[1.03] opacity-90 shadow-xl ring-indigo-200' : 'transition-[box-shadow,transform] duration-200'}`}>
       <div className="flex items-start gap-1.5">
-        <button {...listeners} {...attributes} className="mt-0.5 cursor-grab touch-none text-slate-300"><GripVertical size={14} /></button>
+        <button {...listeners} {...attributes} aria-label="Drag task" className="mt-0.5 cursor-grab touch-none text-slate-300 hover:text-slate-500 active:cursor-grabbing"><GripVertical size={14} /></button>
         <div className="flex-1 min-w-0">
           <p className={`font-medium flex items-center gap-1.5 ${done ? 'text-slate-500 line-through' : ''}`}>{done && <CircleCheck size={14} className="text-emerald-500 shrink-0" />}{t.title}</p>
           {project && <p className="text-xs text-slate-400 truncate">{project.name}</p>}
         </div>
-        <button onClick={() => onEdit(t)} className="text-slate-400 hover:text-indigo-600"><Pencil size={13} /></button>
-        <button onClick={() => window.confirm('Delete this task?') && dispatch(removeTask(t.id))} className="text-slate-400 hover:text-red-500"><Trash2 size={13} /></button>
+        <button onClick={() => onEdit(t)} aria-label="Edit task" title="Edit" className="text-slate-400 hover:text-indigo-600"><Pencil size={13} /></button>
+        <button onClick={async () => (await ask(`"${t.title}" will be permanently deleted.`, { title: 'Delete task?', confirmLabel: 'Delete task' })) && dispatch(removeTask(t.id))} aria-label="Delete task" title="Delete" className="text-slate-400 hover:text-red-500"><Trash2 size={13} /></button>
       </div>
       <div className="flex items-center justify-between mt-2 text-xs">
         <span className={`flex items-center gap-1 ${late ? 'text-red-500' : 'text-slate-500'}`}><Calendar size={11} />{fmt(t.due)}</span>
@@ -66,10 +66,10 @@ function Card({ t, onEdit }) {
 function Column({ name, list, onAdd, onEdit }) {
   const { setNodeRef, isOver } = useDroppable({ id: name })
   return (
-    <div ref={setNodeRef} className={`min-h-44 w-[84%] shrink-0 snap-center rounded-xl p-2.5 sm:w-auto sm:shrink sm:min-h-40 sm:rounded-lg sm:p-2 ${tone[name]} ${isOver ? 'ring-2 ring-indigo-300' : ''}`}>
+    <div ref={setNodeRef} className={`min-h-44 w-[84%] shrink-0 snap-center rounded-xl p-2.5 transition-[background-color,box-shadow,transform] duration-200 sm:w-auto sm:shrink sm:min-h-40 sm:rounded-lg sm:p-2 ${tone[name]} ${isOver ? 'scale-[1.01] shadow-inner ring-2 ring-indigo-300' : ''}`}>
       <p className="text-xs font-semibold mb-2">{name} <span className="text-slate-400 ml-1">{list.length}</span></p>
-      <div className="flex flex-col gap-2">{list.map((t) => <Card key={t.id} t={t} onEdit={onEdit} />)}</div>
-      <button onClick={() => onAdd(name)} className="mt-2 text-xs text-indigo-600 flex items-center gap-1"><Plus size={12} /> Add Task</button>
+      <div className="flex flex-col gap-2">{list.length === 0 && <p className="rounded-lg border border-dashed border-slate-300/70 py-4 text-center text-[11px] text-slate-400">Drop a task here</p>}{list.map((t) => <Card key={t.id} t={t} onEdit={onEdit} />)}</div>
+      <button onClick={() => onAdd(name)} className="mt-2 flex w-full items-center gap-1 rounded-md px-1.5 py-1 text-xs text-indigo-600 hover:bg-white/70"><Plus size={12} /> Add Task</button>
     </div>
   )
 }
@@ -99,7 +99,7 @@ export default function Tasks() {
         <div><h1 className="text-xl font-bold sm:text-2xl">My Tasks</h1><p className="text-sm text-slate-500">Drag cards between columns to update status.{q && ` Search: "${q}"`}</p></div>
         <div className="grid w-full grid-cols-2 gap-1 bg-white border border-slate-200 rounded-lg p-1 text-sm sm:flex sm:w-auto">
           {[[true, 'Assigned to me'], [false, 'All tasks']].map(([v, l]) => (
-            <button key={l} onClick={() => setMine(v)} className={`px-3 py-1.5 rounded-md ${mine === v ? 'bg-indigo-600 text-white' : ''}`}>{l}</button>))}
+            <button key={l} onClick={() => setMine(v)} className={`px-3 py-1.5 rounded-md ${mine === v ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'}`}>{l}</button>))}
         </div>
       </div>
       <div className="rounded-2xl border border-slate-100 bg-white/90 p-3 shadow-sm backdrop-blur sm:p-4">

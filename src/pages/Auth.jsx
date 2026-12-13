@@ -230,7 +230,7 @@ export default function Auth({ portal, mode }) {
       <style>{css}</style>
       <div className="relative flex flex-col overflow-hidden lg:grid lg:place-items-center lg:p-6" style={{ background: `radial-gradient(60% 45% at 0% 0%, ${admin ? 'rgba(245,158,11,.12)' : 'rgba(99,102,241,.12)'}, transparent), radial-gradient(50% 40% at 100% 100%, ${admin ? 'rgba(234,88,12,.08)' : 'rgba(168,85,247,.09)'}, transparent), #f6f7fb` }}>
         <MobileHero admin={admin} th={th} />
-        <form onSubmit={submit} className="af-up relative z-10 -mt-8 w-full max-w-md flex-1 self-center rounded-t-[28px] bg-white px-6 pb-10 pt-7 shadow-[0_-14px_40px_-14px_rgba(15,23,42,.35)] lg:mt-0 lg:max-w-sm lg:flex-none lg:rounded-none lg:bg-transparent lg:p-0 lg:shadow-none">
+        <form key={`${portal}-${mode}`} onSubmit={submit} className="af-up relative z-10 -mt-8 w-full max-w-md flex-1 self-center rounded-t-[28px] bg-white px-6 pb-10 pt-7 shadow-[0_-14px_40px_-14px_rgba(15,23,42,.35)] lg:mt-0 lg:max-w-sm lg:flex-none lg:rounded-none lg:bg-transparent lg:p-0 lg:shadow-none">
           <div className="mb-6 hidden items-center gap-2.5 lg:flex">
             <span className={`grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br text-white shadow-lg ${th.logo}`}><Zap size={18} /></span>
             <p className={`text-xl font-bold tracking-tight ${th.brand}`}>TeamFlow{admin && ' Admin'}</p>

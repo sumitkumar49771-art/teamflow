@@ -4,7 +4,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { Ban, Bell, BellOff, Check, CheckCheck, ChevronDown, Download, FileText, Hash, Mic, Paperclip, Send, Smile, Sparkles, Trash2 } from 'lucide-react'
 import { useMe, loadMessages, sendMessage, sendFile, addTask, deleteMessage, reactMessage, markRead } from '../store'
 import { api } from '../api'
-import { Avatar, Field, Modal, btn, clock, inputCls, card } from '../ui'
+import { Avatar, Field, Modal, ask as confirmAsk, btn, clock, inputCls, card } from '../ui'
 import { Rich } from './AiPanel'
 import { useApi } from './Performance'
 
@@ -106,9 +106,9 @@ export function ChatBox({ channel, height = 'h-96', others = 1, readOnly = false
     if (r.meta.requestStatus === 'fulfilled') setText('')
   }
   const send = () => { const v = text.trim(); if (!v) return; dispatch(sendMessage({ channel, text: v, tmpId: `tmp-${Date.now()}`, me: { id: me.id, name: me.name } })); setText(''); setPick(false) }
-  const del = (m, scope) => {
+  const del = async (m, scope) => {
     setMenu(null)
-    if (scope === 'all' && !window.confirm('Delete this message for everyone in this chat?')) return
+    if (scope === 'all' && !(await confirmAsk('This message will be removed for everyone in this chat.', { title: 'Delete message?', confirmLabel: 'Delete for everyone' }))) return
     dispatch(deleteMessage({ id: m.id, channel, scope }))
   }
   const react = (m, emoji) => { setMenu(null); dispatch(reactMessage({ id: m.id, emoji })) }
@@ -218,6 +218,9 @@ export function DashChat() {
 // ---- AI Help: any member can ask how to use TeamFlow (or anything else). Saved on the server, private to the person ----
 const CHIPS = ['How do I add a task?', 'Task kaise move karu?', 'Chat kahan jaati hai?', 'Password kaise badlu?']
 
+// small trash icon beside a message: always visible on touch screens, on hover on desktop
+const DelBtn = ({ onClick }) => <button onClick={onClick} title="Delete message" aria-label="Delete message" className="shrink-0 self-center text-slate-300 transition hover:text-red-500 focus:opacity-100 md:opacity-0 md:group-hover:opacity-100"><Trash2 size={13} /></button>
+
 export function HelpChat({ height = 'h-96' }) {
   const me = useMe(); const status = useApi('/ai/status')
   const [msgs, setMsgs] = useState([]); const [loaded, setLoaded] = useState(false); const [busy, setBusy] = useState(false); const [q, setQ] = useState('')
@@ -231,16 +234,22 @@ export function HelpChat({ height = 'h-96' }) {
 
   const ask = async (text) => {
     const v = text.trim(); if (!v || busy || !loaded) return
-    setMsgs((m) => [...m, { id: `u${++n.current}`, role: 'user', text: v }]); setQ(''); setBusy(true)
+    const uid = `u${++n.current}`
+    setMsgs((m) => [...m, { id: uid, role: 'user', text: v }]); setQ(''); setBusy(true)
     try {
       const { data } = await api.post('/ai/help', { question: v })
-      setMsgs((m) => [...m, { id: `a${++n.current}`, role: 'ai', text: data.text, mode: data.mode }])
+      // swap in the saved ids so these new messages can be deleted from the server too
+      setMsgs((m) => [...m.map((x) => (x.id === uid && data.userId ? { ...x, id: data.userId } : x)), { id: data.id || `a${++n.current}`, role: 'ai', text: data.text, mode: data.mode }])
     } catch (e) {
       setMsgs((m) => [...m, { id: `e${++n.current}`, role: 'ai', error: true, text: e.response?.data?.message || 'Could not reach the assistant. Please try again.' }])
     } finally { setBusy(false) }
   }
+  const del = async (m) => {
+    if (/^[a-f\d]{24}$/i.test(String(m.id))) { try { await api.delete(`/ai/help/${m.id}`) } catch { return } } // saved on the server: delete there first
+    setMsgs((x) => x.filter((y) => y.id !== m.id))
+  }
   const clear = async () => {
-    if (!window.confirm('Delete this whole conversation?')) return
+    if (!(await confirmAsk('Your whole conversation with the assistant will be deleted.', { title: 'Delete conversation?', confirmLabel: 'Delete' }))) return
     try { await api.delete('/ai/help'); setMsgs([]) } catch { /* keep it visible if the server could not delete it */ }
   }
 
@@ -258,14 +267,18 @@ export function HelpChat({ height = 'h-96' }) {
             </div>
           </div>)}
         {msgs.map((m) => m.role === 'user' ? (
-          <div key={m.id} className="anim-rise self-end max-w-[85%] rounded-2xl rounded-br-md bg-indigo-600 px-3.5 py-2 text-sm text-white whitespace-pre-wrap">{m.text}</div>
+          <div key={m.id} className="anim-rise group flex max-w-[85%] items-center gap-1.5 self-end">
+            <DelBtn onClick={() => del(m)} />
+            <div className="rounded-2xl rounded-br-md bg-indigo-600 px-3.5 py-2 text-sm text-white whitespace-pre-wrap">{m.text}</div>
+          </div>
         ) : (
-          <div key={m.id} className="anim-rise flex max-w-[92%] gap-2 self-start">
+          <div key={m.id} className="anim-rise group flex max-w-[92%] gap-2 self-start">
             <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-amber-100 text-amber-600"><Sparkles size={12} /></span>
             <div className={`min-w-0 rounded-2xl rounded-tl-md px-3.5 py-2.5 text-sm leading-snug ${m.error ? 'bg-red-50 text-red-700' : 'bg-slate-50 text-slate-700'}`}>
               {m.error ? <p>{m.text}</p> : <Rich text={m.text} />}
               {!m.error && <p className="mt-1.5 text-[10px] text-slate-300">{m.mode === 'ai' ? 'Written by AI' : 'Built-in help'}</p>}
             </div>
+            <DelBtn onClick={() => del(m)} />
           </div>))}
         {busy && <div className="self-start rounded-2xl rounded-tl-md bg-slate-50 px-3 py-1.5"><div className="typing flex items-center gap-1 py-1.5" role="status" aria-label="Assistant is typing"><i /><i /><i /></div></div>}
         <div ref={end} />

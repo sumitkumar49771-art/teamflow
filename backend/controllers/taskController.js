@@ -17,7 +17,7 @@ exports.list = asyncHandler(async (req, res) => {
   if (priority) f.priority = priority
   if (assignee) f.assignee = assignee === 'me' ? req.user._id : assignee
   if (q) f.title = new RegExp(escapeRegex(String(q)), 'i')
-  res.json({ tasks: await Task.find(f).populate('assignee', 'name email avatar').populate('project', 'name').sort('-createdAt') })
+  res.json({ tasks: await Task.find(f).select('-description -attachments').populate('assignee', 'name email avatar').populate('project', 'name').sort('-createdAt').lean() })
 })
 exports.create = asyncHandler(async (req, res) => {
   await ensureProject(req.body.project)

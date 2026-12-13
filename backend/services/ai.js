@@ -48,6 +48,8 @@ function limit(userId, max = LIMIT, bucket = 'ai') {
   list.push(now); hits.set(key, list)
 }
 
+setInterval(() => { const now = Date.now(); for (const [k, v] of hits) if (!v.some((t) => now - t < WINDOW)) hits.delete(k) }, WINDOW).unref() // forget people who stopped asking
+
 // Pulls the first JSON object out of a model reply (handles ```json fences / stray prose).
 function parseJson(text) {
   const a = text.indexOf('{'), b = text.lastIndexOf('}')

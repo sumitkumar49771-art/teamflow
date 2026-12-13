@@ -1,0 +1,29 @@
+# Runs on every push to main and on pull requests. If the build or any test fails, the push shows a red X on GitHub.
+# In Render: Settings > Build & Deploy > Auto-Deploy > "After CI Checks Pass", so a broken push never goes live.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test-and-build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+      - name: Frontend - install and build
+        run: |
+          npm ci
+          npm run build
+      - name: Backend - install and run the tests
+        working-directory: backend
+        run: |
+          npm ci
+          npm test

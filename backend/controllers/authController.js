@@ -1,25 +1,41 @@
 const crypto = require('crypto')
 const User = require('../models/User')
+const LoginLog = require('../models/LoginLog')
 const { asyncHandler, httpError, signToken } = require('../utils/http')
 
 // brute-force protection for the admin portal: 10 failed attempts / 15 min / IP
 const fails = new Map(), WINDOW = 15 * 60 * 1000, MAX = 10
+setInterval(() => { const now = Date.now(); for (const [ip, f] of fails) if (now - f.t >= WINDOW) fails.delete(ip) }, WINDOW).unref() // old attempts do not pile up in memory
 const locked = (ip) => { const f = fails.get(ip); return !!f && Date.now() - f.t < WINDOW && f.n >= MAX }
 const fail = (ip) => { const f = fails.get(ip); const fresh = !f || Date.now() - f.t >= WINDOW; fails.set(ip, { n: fresh ? 1 : f.n + 1, t: fresh ? Date.now() : f.t }) }
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y) }
+// "Chrome on Windows" style label from the browser's user-agent text
+const deviceOf = (ua = '') => {
+  const b = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Browser'
+  const o = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad|iOS/.test(ua) ? 'iOS' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : ''
+  return o ? `${b} on ${o}` : b
+}
+// a failed log write must never block someone from signing in
+const record = async (req, user, kind = 'login') => {
+  try {
+    const ip = req.ip // the real client address (trust proxy is set in app.js)
+    await LoginLog.create({ user: user._id, name: user.name, email: user.email, role: user.role, kind, ip, device: deviceOf(req.headers['user-agent']) })
+  } catch (e) { console.error('login log failed:', e.message) }
+}
 const send = (res, user, status = 200) => res.status(status).json({ token: signToken(user.id), user })
 
 // ---- user portal (members only) ----
 exports.register = asyncHandler(async (req, res) => {
   const { name, email, password } = req.body
   if (await User.exists({ email })) throw httpError(409, 'Email already registered')
-  send(res, await User.create({ name, email, password, role: 'member' }), 201)
+  const user = await User.create({ name, email, password, role: 'member' })
+  await record(req, user, 'signup'); send(res, user, 201)
 })
 exports.login = asyncHandler(async (req, res) => {
   const user = await User.findOne({ email: req.body.email }).select('+password')
   if (!user || !(await user.matches(req.body.password))) throw httpError(401, 'Wrong email or password')
   if (user.role === 'admin') throw httpError(403, 'This is an admin account. Please use the Admin login.')
-  send(res, user)
+  await record(req, user); send(res, user)
 })
 
 // ---- admin portal (separate signup guarded by ADMIN_CODE) ----
@@ -29,13 +45,14 @@ exports.adminRegister = asyncHandler(async (req, res) => {
   const { name, email, password, adminCode } = req.body
   if (!same(adminCode, process.env.ADMIN_CODE)) { fail(req.ip); throw httpError(403, 'Wrong admin code') }
   if (await User.exists({ email })) throw httpError(409, 'Email already registered')
-  send(res, await User.create({ name, email, password, role: 'admin', title: 'Admin' }), 201)
+  const user = await User.create({ name, email, password, role: 'admin', title: 'Admin' })
+  await record(req, user, 'signup'); send(res, user, 201)
 })
 exports.adminLogin = asyncHandler(async (req, res) => {
   if (locked(req.ip)) throw httpError(429, 'Too many failed attempts. Try again in 15 minutes.')
   const user = await User.findOne({ email: req.body.email }).select('+password')
   if (!user || !(await user.matches(req.body.password))) { fail(req.ip); throw httpError(401, 'Wrong email or password') }
   if (user.role !== 'admin') throw httpError(403, 'This is not an admin account. Please use the User login.')
-  fails.delete(req.ip); send(res, user)
+  fails.delete(req.ip); await record(req, user); send(res, user)
 })
 exports.me = (req, res) => res.json({ user: req.user })

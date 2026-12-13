@@ -1,9 +1,13 @@
 const mongoose = require('mongoose')
-module.exports = mongoose.model('Project', new mongoose.Schema({
+const schema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   description: { type: String, default: '' },
   status: { type: String, enum: ['Planning', 'In Progress', 'On Track', 'Review', 'Completed'], default: 'Planning' },
   dueDate: Date,
   owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   members: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }], // the project team (besides the owner); they can chat in it
-}, { timestamps: true }))
+}, { timestamps: true })
+schema.index({ owner: 1 }); schema.index({ members: 1 }) // "my projects" and chat teams
+schema.index({ createdAt: -1 })
+module.exports = mongoose.model('Project', schema)
+

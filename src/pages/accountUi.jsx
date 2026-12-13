@@ -55,14 +55,14 @@ export function ProfileMenu({ settingsTo, admin }) {
         <ChevronDown size={14} className={`text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-2xl bg-white shadow-2xl shadow-slate-900/15 ring-1 ring-slate-200">
+        <div className="menu-pop absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-2xl bg-white shadow-2xl shadow-slate-900/15 ring-1 ring-slate-200">
           <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-3.5">
             <Avatar name={me.name} size={38} />
             <div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800">{me.name}</p><p className="truncate text-xs text-slate-400">{me.email}</p>
               <span className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-px text-[10px] font-semibold ${admin ? 'bg-amber-100 text-amber-700' : 'bg-indigo-100 text-indigo-600'}`}>{admin && <ShieldCheck size={10} />}{admin ? 'Admin' : me.role}</span></div>
           </div>
           <div className="p-1.5">
-            <Link to={settingsTo} onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-50"><Settings size={15} /> Settings</Link>
+            <Link to={settingsTo} onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900"><Settings size={15} /> Settings</Link>
             <button type="button" onClick={() => { setOpen(false); setAsk(true) }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50"><LogOut size={15} /> Log out</button>
           </div>
         </div>

@@ -1,10 +1,10 @@
 import { Suspense, useEffect, useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { LayoutDashboard, FolderKanban, CheckSquare, Users, MessageSquare, Bell, BarChart3, Settings, Search, Plus, LogOut, Menu, X, CheckCircle2, AlertCircle } from 'lucide-react'
 import { useMe, logout, clearToast, clearNotice } from '../store'
-import { Avatar } from '../ui'
-import CommandPalette, { openPalette, isMac } from './CommandPalette'
+import { PageLoader } from '../ui'
+import CommandPalette from './CommandPalette'
 import { NotificationBell } from './notifUi'
 import { ProfileMenu, SidebarAccount } from './accountUi'
 
@@ -30,8 +30,10 @@ export function Toast() {
 }
 
 export default function Layout() {
-  const me = useMe(); const dispatch = useDispatch(); const nav = useNavigate()
+  const me = useMe(); const nav = useNavigate(); const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
+  useEffect(() => { setOpen(false) }, [pathname]) // drawer closes itself after navigating
+  useEffect(() => { if (!open) return; const k = (e) => e.key === 'Escape' && setOpen(false); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [open])
   const mine = useSelector((s) => s.tasks.filter((t) => t.assignee === me.id && t.col !== 'Done').length)
   const unread = useSelector((s) => s.notifications.items.filter((n) => !n.read).length)
   const chatNew = useSelector((s) => s.notifications.items.filter((n) => !n.read && (n.link || '').startsWith('/chat')).length)
@@ -43,28 +45,27 @@ export default function Layout() {
   const tabs = [links[0], links[1], links[2], links[4]]
   return (
     <div className="flex min-h-screen">
-      <aside className={`${open ? 'flex fixed inset-y-0 left-0 z-40' : 'hidden'} md:flex md:sticky md:top-0 md:h-screen w-64 md:w-56 shrink-0 flex-col overflow-y-auto bg-[#1b1f3b] text-slate-300 p-4 pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl md:shadow-none`}>
-        <div className="text-white text-xl font-bold mb-8 px-2">TeamFlow</div>
+      <aside className={`${open ? 'drawer-open flex fixed inset-y-0 left-0 z-40' : 'hidden'} md:flex md:sticky md:top-0 md:h-screen w-64 md:w-56 shrink-0 flex-col overflow-y-auto bg-[#1b1f3b] text-slate-300 p-4 pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl md:shadow-none`}>
+        <div className="mb-8 flex items-center gap-2.5 px-2"><span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-indigo-400 to-violet-500 text-xs font-bold text-white shadow-lg shadow-indigo-500/30">TF</span><span className="text-xl font-bold text-white">TeamFlow</span></div>
         <nav className="flex flex-col gap-1">
           {links.map(([to, label, Icon, badge]) => (
             <NavLink key={to} to={to} end={to === '/'} onClick={() => setOpen(false)}
-              className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2 text-sm ${isActive ? 'bg-indigo-500 text-white' : 'hover:bg-white/10'}`}>
+              className={({ isActive }) => `nav-link flex items-center gap-3 rounded-lg px-3 py-2 text-sm ${isActive ? 'is-active bg-indigo-500 text-white shadow-md shadow-indigo-900/30' : 'hover:bg-white/10 hover:text-white'}`}>
               <Icon size={16} /><span className="flex-1">{label}</span>
-              {badge > 0 && <span className="bg-red-500 text-white text-[10px] rounded-full px-1.5">{badge}</span>}
+              {badge > 0 && <span className="badge-pulse rounded-full bg-red-500 px-1.5 text-[10px] text-white">{badge}</span>}
             </NavLink>
           ))}
         </nav>
         <SidebarAccount roleLabel={me.role} />
       </aside>
-      {open && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setOpen(false)} />}
+      {open && <div className="overlay fixed inset-0 z-[35] bg-slate-900/45 backdrop-blur-[2px] md:hidden" onClick={() => setOpen(false)} />}
       <main className="flex-1 min-w-0 p-3 pb-28 sm:p-4 sm:pb-28 md:p-5 md:pb-5">
         <header className="sticky top-0 z-20 -mx-3 mb-4 flex items-center gap-2 border-b border-slate-200/70 bg-white/55 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur sm:-mx-4 sm:gap-3 sm:px-4 md:static md:mx-0 md:mb-5 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white shadow-md shadow-indigo-500/30 md:hidden">TF</span>
           <div className="flex min-w-0 flex-1 max-w-md items-center gap-2 bg-white rounded-lg px-3 py-2 text-sm border border-slate-200">
             <Search size={15} className="shrink-0 text-slate-400" />
-            <input className="min-w-0 flex-1 outline-none bg-transparent" placeholder="Search tasks…" enterKeyHint="search"
+            <input className="min-w-0 flex-1 outline-none bg-transparent" placeholder="Search tasksâ€¦" enterKeyHint="search"
               onKeyDown={(e) => { if (e.key === 'Enter') { nav(`/tasks?q=${encodeURIComponent(e.target.value)}`) } }} />
-            <button type="button" onClick={openPalette} title="Command palette" className="hidden sm:inline-flex text-[10px] text-slate-400 border border-slate-200 rounded px-1.5 py-0.5 hover:text-indigo-600 hover:border-indigo-300">{isMac ? '⌘' : 'Ctrl'} K</button>
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-4">
             <span className="hidden sm:flex items-center gap-1.5 text-sm"><i className="h-2 w-2 rounded-full bg-emerald-500" /> Online</span>
@@ -75,7 +76,8 @@ export default function Layout() {
         </header>
         <Toast />
         <CommandPalette />
-        <Suspense fallback={<p className="py-20 text-center text-sm text-slate-400">Loading…</p>}><Outlet /></Suspense>
+        {/* keyed on the route: every page change replays the entrance animation */}
+        <div key={pathname} className="page"><Suspense fallback={<PageLoader />}><Outlet /></Suspense></div>
       </main>
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden">
         <div className="mx-auto grid max-w-md grid-cols-5">
@@ -89,7 +91,7 @@ export default function Layout() {
               </>)}
             </NavLink>
           ))}
-          <button onClick={() => setOpen(true)} className="flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-slate-500">
+          <button onClick={() => setOpen(true)} aria-label="Open menu" className="flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-slate-500">
             <span className="grid h-7 w-12 place-items-center rounded-full"><Menu size={19} /></span>More
           </button>
         </div>

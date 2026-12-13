@@ -541,3 +541,29 @@ describe('AI Help history', () => {
     assert.equal((await as('get', '/api/ai/help', A.token)).body.messages.length, 0)
   })
 })
+
+describe('AI Help: delete one message', () => {
+  it('deletes only your own single message', async () => {
+    const A = await reg('Del One', 'del1@t.com'), B = await reg('Del Two', 'del2@t.com')
+    const asked = await as('post', '/api/ai/help', A.token).send({ question: 'how do I add a task?' })
+    assert.ok(asked.body.userId && asked.body.id)
+    assert.equal((await as('delete', `/api/ai/help/${asked.body.id}`, B.token)).status, 404) // not B's message
+    assert.equal((await as('delete', `/api/ai/help/${asked.body.id}`, A.token)).status, 200)
+    assert.deepEqual((await as('get', '/api/ai/help', A.token)).body.messages.map((m) => m.role), ['user'])
+    assert.equal((await as('delete', `/api/ai/help/${asked.body.id}`, A.token)).status, 404) // already gone
+  })
+})
+
+describe('login history (admin only)', () => {
+  it('records sign-ups and logins with time and device, and can be filtered by user', async () => {
+    const M = await reg('Log Member', 'logm@t.com'), Adm = await regAdmin('Log Admin', 'loga@t.com')
+    await api.post('/api/auth/login').set('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0 Safari/537.36').send({ email: 'logm@t.com', password: 'secret123' })
+    assert.equal((await api.get('/api/users/logins')).status, 401)
+    assert.equal((await as('get', '/api/users/logins', M.token)).status, 403)
+    const all = (await as('get', '/api/users/logins', Adm.token)).body.logins
+    assert.ok(all.some((l) => l.email === 'loga@t.com' && l.role === 'admin' && l.kind === 'signup'))
+    const mine = (await as('get', `/api/users/logins?user=${M.user.id}`, Adm.token)).body.logins
+    assert.deepEqual(mine.map((l) => l.kind), ['login', 'signup']) // newest first
+    assert.equal(mine[0].device, 'Chrome on Windows'); assert.ok(mine[0].at)
+  })
+})

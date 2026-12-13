@@ -10,8 +10,8 @@ const cloud = require('../services/cloudinary')
 const { STATUS } = require('../utils/schemas')
 
 exports.notifications = asyncHandler(async (req, res) => {
-  const items = await Notification.find({ user: req.user._id }).sort('-createdAt').limit(100)
-  res.json({ notifications: items, unread: items.filter((n) => !n.read).length })
+  const [items, unread] = await Promise.all([Notification.find({ user: req.user._id }).sort('-createdAt').limit(100), Notification.countDocuments({ user: req.user._id, read: false })]) // the true unread number, not just those in the latest 100
+  res.json({ notifications: items, unread })
 })
 exports.readOne = asyncHandler(async (req, res) => {
   const n = await Notification.findOneAndUpdate({ _id: req.params.id, user: req.user._id }, { read: true }, { new: true })
@@ -58,7 +58,7 @@ exports.deleteMessage = asyncHandler(async (req, res) => {
 })
 
 const { buildPerformance, personalInsights } = require('../utils/performance')
-const snapshot = () => Promise.all([Task.find().lean(), Project.find().select('name').lean(), User.find().select('name email role title').lean()])
+const snapshot = () => Promise.all([Task.find().select('-description -attachments').lean(), Project.find().select('name').lean(), User.find().select('name email role title').lean()])
 
 exports.summary = asyncHandler(async (_req, res) => {
   const [tasks, projectDocs, users] = await snapshot()

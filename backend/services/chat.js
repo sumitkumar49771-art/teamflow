@@ -16,16 +16,25 @@ exports.dmKey = (a, b) => [String(a), String(b)].sort().join('_')
 
 // Chat lives inside project teams. A project's team = its owner + the members added to it + anyone who has a task in it.
 // Admins are not team members, but they can read every chat and write in project groups and in their own 1:1 chats.
+// the teams of MANY projects with 2 queries in total (it used to be 3 queries per project, on every message and every page of the admin chat)
+const byName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+const teamsOf = async (projects) => {
+  const rows = await Task.aggregate([{ $match: { project: { $in: projects.map((p) => p._id) }, assignee: { $ne: null } } }, { $group: { _id: { p: '$project', a: '$assignee' } } }])
+  const ids = new Map(); const all = new Set()
+  const add = (k, id) => { if (!ids.has(k)) ids.set(k, new Set()); ids.get(k).add(String(id)); all.add(String(id)) }
+  projects.forEach((p) => { add(String(p._id), p.owner); (p.members || []).forEach((m) => add(String(p._id), m)) })
+  rows.forEach((r) => add(String(r._id.p), r._id.a))
+  const users = await User.find({ _id: { $in: [...all] }, role: { $ne: 'admin' } }).select('name email title').lean()
+  const byId = new Map(users.map((u) => [String(u._id), { id: String(u._id), name: u.name, email: u.email, title: u.title }]))
+  return new Map(projects.map((p) => [String(p._id), [...(ids.get(String(p._id)) || [])].map((i) => byId.get(i)).filter(Boolean).sort(byName)]))
+}
 exports.projectMembers = async (projectId) => {
   const p = await Project.findById(projectId).select('owner members').lean()
-  if (!p) return []
-  const ids = new Set([String(p.owner), ...(p.members || []).map(String)])
-  ;(await Task.distinct('assignee', { project: projectId })).forEach((x) => x && ids.add(String(x)))
-  return User.find({ _id: { $in: [...ids] }, role: { $ne: 'admin' } }).select('name email title').sort('name')
+  return p ? teamsOf([p]).then((m) => m.get(String(p._id))) : []
 }
 const myProjects = async (user) => {
   const assigned = await Task.distinct('project', { assignee: user._id })
-  return Project.find({ $or: [{ owner: user._id }, { members: user._id }, { _id: { $in: assigned } }] }).select('name').sort('name')
+  return Project.find({ $or: [{ owner: user._id }, { members: user._id }, { _id: { $in: assigned } }] }).select('name owner members').sort('name').lean()
 }
 // people I already have a 1:1 chat with. This is how an admin and a member find each other: the admin starts it, the member can answer.
 const dmPartners = async (user) => {
@@ -37,10 +46,11 @@ exports.channelsFor = async (user) => {
   const muted = new Set((await ChatRead.find({ user: user._id, muted: true }).select('channel').lean()).map((r) => r.channel))
   const projects = []; const people = new Map()
   if (!isAdmin(user)) {
-    for (const p of await myProjects(user)) {
-      const members = await exports.projectMembers(p.id)
+    const mine = await myProjects(user); const teams = await teamsOf(mine)
+    for (const p of mine) {
+      const members = teams.get(String(p._id))
       if (!members.some((m) => m.id === user.id)) continue
-      projects.push({ id: `project:${p.id}`, name: p.name, muted: muted.has(`project:${p.id}`), members: members.map((m) => ({ id: m.id, name: m.name })) })
+      projects.push({ id: `project:${p._id}`, name: p.name, muted: muted.has(`project:${p._id}`), members: members.map((m) => ({ id: m.id, name: m.name })) })
       members.filter((m) => m.id !== user.id).forEach((m) => people.set(m.id, { id: m.id, name: m.name, email: m.email, title: m.title }))
     }
   }
@@ -222,16 +232,25 @@ const preview = (m) => (m.deletedForAll ? 'Message deleted' : m.attachment?.url 
 exports.adminConversations = async (admin) => {
   const [projects, last, reads, users] = await Promise.all([
     Project.find().select('name owner members').lean(),
-    Message.aggregate([{ $match: { deletedForAll: false } }, { $sort: { createdAt: -1 } }, { $group: { _id: '$channel', last: { $first: '$$ROOT' } } }]),
+    Message.aggregate([{ $match: { deletedForAll: false } }, { $sort: { channel: 1, createdAt: -1 } }, { $group: { _id: '$channel', last: { $first: '$$ROOT' } } }]),
     ChatRead.find({ user: admin._id }).lean(),
     User.find().select('name email title role').lean(),
   ])
   const lastOf = new Map(last.map((x) => [x._id, x.last])); const readOf = new Map(reads.map((r) => [r.channel, r]))
   const name = new Map(users.map((u) => [String(u._id), u.name]))
-  const unread = (channel) => Message.countDocuments({ channel, sender: { $ne: admin._id }, deletedForAll: false, createdAt: { $gt: readOf.get(channel)?.at || new Date(0) } })
+  const teams = await teamsOf(projects)
+  // unread per chat for ALL chats in one query (it used to be one query per chat, on every refresh of the admin sidebar)
+  const epoch = new Date(0); const seenAt = reads.filter((r) => r.at)
+  const since = seenAt.length ? { $switch: { branches: seenAt.map((r) => ({ case: { $eq: ['$channel', r.channel] }, then: r.at })), default: epoch } } : epoch
+  const counts = new Map((await Message.aggregate([
+    { $match: { sender: { $ne: admin._id }, deletedForAll: false } },
+    { $match: { $expr: { $gt: ['$createdAt', since] } } },
+    { $group: { _id: '$channel', n: { $sum: 1 } } },
+  ])).map((x) => [x._id, x.n]))
+  const unread = (channel) => counts.get(channel) || 0
   const shape = (channel, m) => ({ channel, muted: !!readOf.get(channel)?.muted, last: m ? { text: preview(m), at: m.createdAt, sender: name.get(String(m.sender)) || 'Deleted user' } : null })
   const groups = await Promise.all(projects.map(async (p) => {
-    const channel = `project:${p._id}`; const members = await exports.projectMembers(p._id)
+    const channel = `project:${p._id}`; const members = teams.get(String(p._id)) || []
     return { id: String(p._id), name: p.name, owner: String(p.owner), explicit: (p.members || []).map(String), members: members.map((u) => ({ id: u.id, name: u.name })), ...shape(channel, lastOf.get(channel)), unread: await unread(channel) }
   }))
   const direct = await Promise.all(last.filter((x) => DM.test(x._id)).map(async (x) => {

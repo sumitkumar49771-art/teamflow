@@ -4,7 +4,7 @@ import { useSelector } from 'react-redux'
 import { Bell, BellOff, Download, FileText, Mic, Plus, Search, Trash2, X } from 'lucide-react'
 import { api } from '../api'
 import { useMe } from '../store'
-import { Avatar, btn, btn2, card, clock, fmt, inputCls } from '../ui'
+import { Avatar, ask, btn, btn2, card, clock, fmt, inputCls } from '../ui'
 import { ChatBox } from './Chat'
 
 const dmKey = (a, b) => [a, b].sort().join('_')
@@ -66,7 +66,7 @@ export default function AdminChat() {
   const fail = (e) => setErr(e?.response?.data?.message || 'Something went wrong')
   const setMembers = (g, ids) => api.patch(`/projects/${g.id}`, { members: ids }).then(load).catch(fail)
   const mute = () => api.post('/chat/mute', { channel: cur.key, muted: !cur.muted }).then(load).catch(fail)
-  const wipe = () => window.confirm(`Delete all messages and files in "${cur.title}"? The project itself stays. This cannot be undone.`) && api.delete(`/chat/admin/groups/${cur.id}`).then(() => { setSel(null); load() }).catch(fail)
+  const wipe = async () => (await ask(`All messages and files in "${cur.title}" will be deleted. The project itself stays. This cannot be undone.`, { title: 'Clear this chat?', confirmLabel: 'Delete everything' })) && api.delete(`/chat/admin/groups/${cur.id}`).then(() => { setSel(null); load() }).catch(fail)
 
   const FileRow = ({ f, chat }) => (
     <a href={f.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-lg border border-slate-100 p-2 text-xs hover:bg-slate-50">
@@ -166,7 +166,7 @@ export default function AdminChat() {
                             <span className="relative"><Avatar name={m.name} size={26} /><span className="absolute -bottom-0.5 -right-0.5"><Dot on={!!online[m.id]} /></span></span>
                             <span className="min-w-0 flex-1 truncate">{m.name}<span className="block text-[10px] text-slate-400">{m.id === cur.owner ? 'Owner' : removable ? 'Member' : 'Has a task here'}</span></span>
                             <button onClick={() => openUser({ id: m.id, name: m.name })} className="text-[11px] text-indigo-600 hover:underline">Message</button>
-                            {removable && <button onClick={() => window.confirm(`Remove ${m.name} from "${cur.title}"?`) && setMembers(cur, cur.explicit.filter((x) => x !== m.id))} aria-label={`Remove ${m.name}`} className="text-slate-400 hover:text-red-500"><X size={14} /></button>}
+                            {removable && <button onClick={async () => (await ask(`${m.name} will no longer see this chat.`, { title: `Remove ${m.name}?`, confirmLabel: 'Remove' })) && setMembers(cur, cur.explicit.filter((x) => x !== m.id))} aria-label={`Remove ${m.name}`} className="text-slate-400 hover:text-red-500"><X size={14} /></button>}
                           </div>)
                       })}
                     </div>

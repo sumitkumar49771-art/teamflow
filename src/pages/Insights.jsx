@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { CheckCheck, Trash2, BellRing, ListChecks, CircleCheck, Percent, Hourglass, FolderOpen } from 'lucide-react'
 import { BarChart, Bar, AreaChart, Area, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { markAllRead, clearNotifications, COLS, useMe } from '../store'
-import { card, btn2, weekly, progressOf, today } from '../ui'
+import { card, btn2, ask, weekly, progressOf, today } from '../ui'
 import { NotifRow, dayLabel } from './notifUi'
 import { TeamPerformancePanel } from './Performance'
 
@@ -24,7 +24,7 @@ export function Notifications() {
         </div>
         <div className="flex gap-2">
           <button className={`${btn2} ${off}`} disabled={unread === 0} onClick={() => dispatch(markAllRead())}><CheckCheck size={15} /> Mark all read</button>
-          <button className={`${btn2} ${off} hover:text-red-600`} disabled={items.length === 0} onClick={() => window.confirm('Clear all notifications?') && dispatch(clearNotifications())}><Trash2 size={15} /> Clear all</button>
+          <button className={`${btn2} ${off} hover:text-red-600`} disabled={items.length === 0} onClick={async () => (await ask('All of your notifications will be removed.', { title: 'Clear notifications?', confirmLabel: 'Clear all' })) && dispatch(clearNotifications())}><Trash2 size={15} /> Clear all</button>
         </div>
       </div>
       <div className="mb-4 inline-flex gap-1 rounded-xl bg-slate-200/60 p-1 text-sm">
@@ -121,7 +121,7 @@ export function Analytics() {
           <div className="flex max-h-60 flex-col gap-4 overflow-y-auto pr-1">
             {projects.map((p) => { const v = progressOf(tasks, p.id); const n = tasks.filter((t) => t.project === p.id); return (
               <div key={p.id}><div className="mb-1.5 flex items-baseline justify-between text-sm"><span className="truncate font-medium">{p.name}</span><span className="shrink-0 text-xs text-slate-400">{n.filter((t) => t.col === 'Done').length}/{n.length} tasks · <b className="text-slate-700">{v}%</b></span></div>
-                <div className="h-2 rounded-full bg-slate-100"><div className="h-full rounded-full transition-all duration-700" style={{ width: `${v}%`, background: `linear-gradient(90deg, ${accent}, ${admin ? '#ea580c' : '#8b5cf6'})` }} /></div></div>) })}
+                <div className="h-2 rounded-full bg-slate-100"><div className="bar h-full rounded-full" style={{ width: `${v}%`, background: `linear-gradient(90deg, ${accent}, ${admin ? '#ea580c' : '#8b5cf6'})` }} /></div></div>) })}
           </div></div>
       </div>
       {admin && <TeamPerformancePanel />}

@@ -8,6 +8,8 @@ const { notFound, errorHandler } = require('./middleware/error')
 const { authR, userR, projR, taskR, notifR, chatR, anaR, aiR } = require('./routes')
 
 const app = express()
+// behind Render's proxy every request would look like it came from ONE ip: the admin brute-force lock (10 tries / ip) would then lock out everybody at once
+app.set('trust proxy', Number(process.env.TRUST_PROXY ?? 1))
 // CLIENT_URL can hold several addresses separated by commas, e.g. "https://my.netlify.app,http://localhost:5173"
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean)
 app.use(compression(), helmet({ contentSecurityPolicy: false }), cors({ origin: allowedOrigins }), express.json({ limit: '1mb' }))

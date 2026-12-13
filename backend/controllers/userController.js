@@ -3,12 +3,17 @@ const Task = require('../models/Task')
 const Project = require('../models/Project')
 const Notification = require('../models/Notification')
 const HelpMessage = require('../models/HelpMessage')
+const LoginLog = require('../models/LoginLog')
+const ChatRead = require('../models/ChatRead')
 const { asyncHandler, httpError } = require('../utils/http')
 const { upload } = require('../services/cloudinary')
 
-const cleanup = async (id) => {
+// heir: who takes over the projects this person owned (otherwise those projects would be left with a deleted owner)
+const cleanup = async (id, heir) => {
   await Task.updateMany({ assignee: id }, { $unset: { assignee: 1 } })
   await Project.updateMany({ members: id }, { $pull: { members: id } })
+  if (heir) await Project.updateMany({ owner: id }, { $set: { owner: heir } })
+  await ChatRead.deleteMany({ user: id })
   await Notification.deleteMany({ user: id }); await HelpMessage.deleteMany({ user: id }); await User.findByIdAndDelete(id)
 }
 exports.list = asyncHandler(async (_req, res) => res.json({ users: await User.find().sort('name') }))
@@ -33,14 +38,23 @@ exports.setRole = asyncHandler(async (req, res) => {
 exports.remove = asyncHandler(async (req, res) => {
   if (String(req.params.id) === req.user.id) throw httpError(400, 'Use DELETE /api/users/me to delete your own account')
   if (!(await User.exists({ _id: req.params.id }))) throw httpError(404, 'User not found')
-  await cleanup(req.params.id); res.json({ message: 'User removed' })
+  await cleanup(req.params.id, req.user._id); res.json({ message: 'User removed' })
 })
 exports.removeMe = asyncHandler(async (req, res) => {
   if (req.user.role === 'admin' && (await User.countDocuments({ role: 'admin' })) === 1) throw httpError(400, 'You are the only admin. Make another admin first.')
-  await cleanup(req.user.id); res.json({ message: 'Account deleted' })
+  const heir = (await User.findOne({ role: 'admin', _id: { $ne: req.user._id } }).select('_id').lean())?._id
+  await cleanup(req.user.id, heir); res.json({ message: 'Account deleted' })
 })
 exports.avatar = asyncHandler(async (req, res) => {
   if (!req.file) throw httpError(400, 'Attach an image in the "file" field')
   const r = await upload(req.file.buffer, 'avatars')
   req.user.avatar = r.secure_url; await req.user.save(); res.json({ user: req.user })
+})
+
+// admin only: who signed in, when, and from what browser. Newest first; optional ?user=<id> and ?limit=
+exports.logins = asyncHandler(async (req, res) => {
+  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 200, 1), 500)
+  const filter = /^[a-f\d]{24}$/i.test(String(req.query.user || '')) ? { user: req.query.user } : {}
+  const rows = await LoginLog.find(filter).sort({ _id: -1 }).limit(limit).lean()
+  res.json({ logins: rows.map((l) => ({ id: String(l._id), user: String(l.user), name: l.name, email: l.email, role: l.role, kind: l.kind, device: l.device, ip: l.ip, at: l.createdAt })) })
 })

@@ -26,6 +26,7 @@ authR.get('/me', protect, auth.me)
 
 const userR = r(); userR.use(protect)
 userR.get('/', users.list)
+userR.get('/logins', authorize('admin'), users.logins)
 userR.patch('/me', validate(s.profile), users.updateMe)
 userR.patch('/me/password', validate(s.password), users.changePassword)
 userR.post('/me/avatar', upload.single('file'), users.avatar)
@@ -73,5 +74,6 @@ aiR.post('/team-report', authorize('admin'), validate(s.teamReport), aiC.teamRep
 aiR.post('/ask', authorize('admin'), validate(s.ask), aiC.ask)
 aiR.post('/my-plan', aiC.myPlan)
 aiR.route('/help').get(aiC.helpHistory).delete(aiC.helpClear).post(validate(s.help), aiC.help) // any signed-in user: their own help chat
+aiR.delete('/help/:id', aiC.helpDeleteOne) // delete one message of your own help chat
 
 module.exports = { authR, userR, projR, taskR, notifR, chatR, anaR, aiR }

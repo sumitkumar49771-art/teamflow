@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
@@ -6,15 +7,15 @@ import { useMe } from '../store'
 import { Board } from './Tasks'
 import { MyProgress } from './Performance'
 import { DashChat } from './Chat'
-import { fmt, grad, progressOf, statusTone, today, weekly } from '../ui'
+import { fmt, grad, progressOf, statusTone, today, weekly, Num, Bar, EmptyState } from '../ui'
 
 const panel = 'bg-white rounded-2xl p-4 md:p-5 border border-slate-100 shadow-sm'
 const prioDot = { High: 'bg-red-500', Medium: 'bg-amber-400', Low: 'bg-emerald-500' }
 
 const Stat = ({ to, icon: Icon, label, value, hint, tone, hintTone = 'text-slate-400' }) => (
-  <Link to={to} className="group flex flex-col items-start gap-2.5 rounded-2xl border border-slate-100 bg-white/95 p-3.5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:flex-row sm:items-center sm:gap-3.5 sm:p-4">
-    <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow-lg sm:h-12 sm:w-12 ${tone}`}><Icon size={21} /></div>
-    <div className="min-w-0 max-w-full"><p className="truncate text-xs text-slate-500">{label}</p><p className="text-2xl font-bold leading-tight">{value}</p><p className={`truncate text-[11px] ${hintTone}`}>{hint}</p></div>
+  <Link to={to} className="lift group flex flex-col items-start gap-2.5 rounded-2xl border border-slate-100 bg-white/95 p-3.5 shadow-sm sm:flex-row sm:items-center sm:gap-3.5 sm:p-4">
+    <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow-lg transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3 sm:h-12 sm:w-12 ${tone}`}><Icon size={21} /></div>
+    <div className="min-w-0 max-w-full"><p className="truncate text-xs text-slate-500">{label}</p><p className="text-2xl font-bold leading-tight"><Num value={value} /></p><p className={`truncate text-[11px] ${hintTone}`}>{hint}</p></div>
   </Link>
 )
 
@@ -37,9 +38,12 @@ export default function Dashboard() {
   const h = new Date().getHours(); const hello = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
   const date = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })
   const first = me.name.split(' ')[0]
+  // the progress ring fills up after the page has appeared
+  const [ring, setRing] = useState(0)
+  useEffect(() => { const t = setTimeout(() => setRing(pct), 250); return () => clearTimeout(t) }, [pct])
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="stagger flex flex-col gap-4">
       <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 p-5 text-white shadow-lg shadow-indigo-500/20 md:p-6">
         <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/15 blur-3xl" />
         <div className="pointer-events-none absolute -right-10 -top-12 h-44 w-44 rounded-full border-2 border-white/25" />
@@ -59,15 +63,15 @@ export default function Dashboard() {
             </div>
           </div>
           <div className="flex w-full items-center gap-4 rounded-2xl bg-white/15 px-5 py-4 ring-1 ring-white/25 backdrop-blur sm:w-auto">
-            <svg width="68" height="68" viewBox="0 0 64 64" className="-rotate-90"><circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,.25)" strokeWidth="7" /><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeDasharray="163.4" strokeDashoffset={163.4 * (1 - pct / 100)} style={{ transition: 'stroke-dashoffset .8s ease' }} /></svg>
-            <div><p className="text-2xl font-bold leading-none">{pct}%</p><p className="mt-1 text-xs text-white/75">tasks completed</p></div>
+            <svg width="68" height="68" viewBox="0 0 64 64" className="-rotate-90"><circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,.25)" strokeWidth="7" /><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeDasharray="163.4" strokeDashoffset={163.4 * (1 - ring / 100)} style={{ transition: 'stroke-dashoffset 1s cubic-bezier(.22,.8,.24,1)' }} /></svg>
+            <div><p className="text-2xl font-bold leading-none"><Num value={pct} />%</p><p className="mt-1 text-xs text-white/75">tasks completed</p></div>
           </div>
         </div>
       </section>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="flex min-w-0 flex-col gap-4">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="stagger flex min-w-0 flex-col gap-4">
+          <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-2 min-[1700px]:grid-cols-4">
             <Stat to="/projects" icon={Folder} label="Total Projects" value={projects.length} hint="Your workspaces" tone="from-blue-500 to-blue-600 shadow-blue-500/30" />
             <Stat to="/tasks?all=1" icon={CircleCheck} label="Completed Tasks" value={done} hint={`${pct}% of all tasks`} tone="from-emerald-500 to-teal-500 shadow-emerald-500/30" />
             <Stat to="/tasks?all=1" icon={Clock} label="Pending Tasks" value={tasks.length - done} hint="Still in the pipeline" tone="from-orange-400 to-orange-500 shadow-orange-500/30" />
@@ -77,19 +81,16 @@ export default function Dashboard() {
           <section className={panel}>
             <Head title="My Projects" to="/projects" />
             {projects.length === 0 && (
-              <div className="rounded-xl border-2 border-dashed border-slate-200 px-4 py-8 text-center">
-                <div className="mx-auto mb-2 grid h-11 w-11 place-items-center rounded-xl bg-indigo-50 text-indigo-500"><FolderPlus size={22} /></div>
-                <p className="text-sm font-medium text-slate-700">No projects yet</p>
-                <p className="mb-3 text-xs text-slate-400">Create your first project to start planning tasks.</p>
+              <EmptyState icon={FolderPlus} title="No projects yet" text="Create your first project to start planning tasks.">
                 <Link to="/projects?new=1" className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-sm text-white hover:bg-indigo-700"><Plus size={15} /> Create project</Link>
-              </div>
+              </EmptyState>
             )}
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
               {projects.slice(0, 4).map((p) => { const v = progressOf(tasks, p.id); return (
-                <Link to="/projects" key={p.id} className="group overflow-hidden rounded-xl border border-slate-100 bg-white transition hover:-translate-y-0.5 hover:shadow-md">
-                  <div className={`relative h-16 bg-gradient-to-br ${grad(p.id)}`}><span className="absolute bottom-1 right-3 text-4xl font-black text-white/25">{p.name[0]?.toUpperCase()}</span></div>
+                <Link to="/projects" key={p.id} className="lift group overflow-hidden rounded-xl border border-slate-100 bg-white">
+                  <div className={`relative h-16 bg-gradient-to-br ${grad(p.id)}`}><span className="absolute bottom-1 right-3 text-4xl font-black text-white/25 transition-transform duration-500 group-hover:scale-125">{p.name[0]?.toUpperCase()}</span></div>
                   <div className="p-3"><p className="truncate text-sm font-semibold">{p.name}</p><p className={`mb-2 text-xs ${statusTone[p.status]}`}>● {p.status}</p>
-                    <div className="flex items-center gap-2"><div className="h-1.5 flex-1 rounded bg-slate-100"><div className="h-full rounded bg-gradient-to-r from-indigo-500 to-violet-500 transition-all" style={{ width: `${v}%` }} /></div><span className="text-xs font-medium">{v}%</span></div></div>
+                    <div className="flex items-center gap-2"><Bar value={v} /><span className="text-xs font-medium">{v}%</span></div></div>
                 </Link>) })}
             </div>
           </section>
@@ -100,7 +101,7 @@ export default function Dashboard() {
           </section>
         </div>
 
-        <div className="flex flex-col gap-4">
+        <div className="stagger flex flex-col gap-4">
           <MyProgress me={me} />
 
           <section className={panel}>
@@ -113,7 +114,7 @@ export default function Dashboard() {
             {soon.length === 0 && <p className="py-3 text-center text-xs text-slate-400">Nothing due. Enjoy the calm 🎉</p>}
             <ul className="flex flex-col gap-1">
               {soon.map((t) => { const late = t.due < today(); return (
-                <li key={t.id}><Link to={`/tasks?q=${encodeURIComponent(t.title)}`} className="flex items-center gap-2.5 rounded-lg px-2 py-2 text-sm transition hover:bg-slate-50">
+                <li key={t.id}><Link to={`/tasks?q=${encodeURIComponent(t.title)}`} className="flex items-center gap-2.5 rounded-lg px-2 py-2 text-sm transition hover:bg-slate-50 hover:pl-3">
                   <i className={`h-2 w-2 shrink-0 rounded-full ${prioDot[t.priority]}`} /><span className="flex-1 truncate">{t.title}</span>
                   <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium ${late ? 'bg-red-50 text-red-500' : t.due === today() ? 'bg-amber-50 text-amber-600' : 'bg-slate-100 text-slate-500'}`}>{late ? 'Overdue' : t.due === today() ? 'Today' : fmt(t.due)}</span>
                 </Link></li>) })}

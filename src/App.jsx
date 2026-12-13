@@ -5,6 +5,7 @@ import { boot, startSession } from './store'
 import Layout from './pages/Layout'
 import AdminLayout from './pages/AdminLayout'
 import Auth from './pages/Auth'
+import { Splash, ConfirmHost } from './ui'
 // pages load when they are first opened, so the first screen downloads far less code
 const named = (load, key) => lazy(() => load().then((m) => ({ default: m[key] })))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
@@ -17,18 +18,25 @@ const AdminDashboard = lazy(() => import('./pages/Admin'))
 const AdminUsers = named(() => import('./pages/AdminPages'), 'AdminUsers')
 const AdminProjects = named(() => import('./pages/AdminPages'), 'AdminProjects')
 const AdminTasks = named(() => import('./pages/AdminPages'), 'AdminTasks')
+const AdminLogins = named(() => import('./pages/AdminPages'), 'AdminLogins')
 const Notifications = named(() => import('./pages/Insights'), 'Notifications')
 const Analytics = named(() => import('./pages/Insights'), 'Analytics')
 const Settings = lazy(() => import('./pages/Settings'))
-const Splash = () => <div className="min-h-screen grid place-items-center text-slate-400 text-sm">Loading…</div>
 
 export default function App() {
   const dispatch = useDispatch(); const { pathname } = useLocation()
   const { user: me, ready } = useSelector((s) => s.auth)
   useEffect(() => { dispatch(boot()) }, [dispatch])
   useEffect(() => { if (me?.id) dispatch(startSession()) }, [me?.id, dispatch])
-  if (!ready) return <div className="min-h-screen grid place-items-center text-slate-500">Loading…</div>
+  if (!ready) return <Splash />
 
+  return (<>
+    <Routing me={me} pathname={pathname} />
+    <ConfirmHost />
+  </>)
+}
+
+function Routing({ me, pathname }) {
   if (!me) return (
     <Suspense fallback={<Splash />}><Routes>
       <Route path="/login" element={<Auth portal="user" mode="login" />} />
@@ -43,6 +51,7 @@ export default function App() {
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<AdminDashboard />} />
         <Route path="users" element={<AdminUsers />} />
+        <Route path="logins" element={<AdminLogins />} />
         <Route path="projects" element={<AdminProjects />} />
         <Route path="tasks" element={<AdminTasks />} />
         <Route path="analytics" element={<Analytics />} />

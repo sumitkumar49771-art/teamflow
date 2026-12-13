@@ -5,11 +5,17 @@ const { asyncHandler, httpError, escapeRegex } = require('../utils/http')
 const User = require('../models/User')
 const { notify } = require('../services/notify')
 
+// task counts come from ONE grouped query (no task documents are downloaded, no loop over every task per project)
 const withProgress = async (docs) => {
-  const tasks = await Task.find({ project: { $in: docs.map((d) => d._id) } }).select('project status').lean()
+  const rows = await Task.aggregate([
+    { $match: { project: { $in: docs.map((d) => d._id) } } },
+    { $group: { _id: { p: '$project', done: { $eq: ['$status', 'Done'] } }, n: { $sum: 1 } } },
+  ])
+  const total = new Map(), done = new Map()
+  for (const r of rows) { const k = String(r._id.p); total.set(k, (total.get(k) || 0) + r.n); if (r._id.done) done.set(k, r.n) }
   return docs.map((d) => {
-    const t = tasks.filter((x) => String(x.project) === String(d._id)); const done = t.filter((x) => x.status === 'Done').length
-    return { ...d.toObject(), taskCount: t.length, doneCount: done, progress: t.length ? Math.round((100 * done) / t.length) : 0 }
+    const k = String(d._id); const t = total.get(k) || 0; const dn = done.get(k) || 0
+    return { ...(d.toObject ? d.toObject() : d), taskCount: t, doneCount: dn, progress: t ? Math.round((100 * dn) / t) : 0 }
   })
 }
 const find = async (id) => {
@@ -17,7 +23,8 @@ const find = async (id) => {
   if (!p) throw httpError(404, 'Project not found')
   return p
 }
-const canEdit = (p, u) => String(p.owner._id) === u.id || u.role === 'admin'
+// the owner's account may have been deleted (populate gives null): then only admins can edit, and nothing crashes
+const canEdit = (p, u) => String(p.owner?._id) === u.id || u.role === 'admin'
 // only real, non-admin accounts can join a team (admins never take part in chats); the owner is always in it already
 const cleanMembers = async (ids, ownerId) => {
   const want = [...new Set((ids || []).map(String))].filter((x) => x !== String(ownerId))
@@ -28,13 +35,13 @@ exports.list = asyncHandler(async (req, res) => {
   const f = {}
   if (req.query.status) f.status = req.query.status
   if (req.query.q) f.name = new RegExp(escapeRegex(String(req.query.q)), 'i')
-  const docs = await Project.find(f).populate('owner', 'name email').populate('members', 'name email').sort('-createdAt')
+  const docs = await Project.find(f).populate('owner', 'name email').populate('members', 'name email').sort('-createdAt').lean()
   res.json({ projects: await withProgress(docs) })
 })
 exports.create = asyncHandler(async (req, res) => {
   const p = await Project.create({ ...req.body, members: await cleanMembers(req.body.members, req.user._id), owner: req.user._id })
   await notify(p.members.map(String), `You were added to the "${p.name}" team`, '/chat', req.user.id)
-  await notify((await require('../models/User').find({ role: 'admin' })).map((u) => u.id), `New project "${p.name}" created`, `/projects`, req.user.id)
+  await notify((await User.distinct('_id', { role: 'admin' })).map(String), `New project "${p.name}" created`, `/projects`, req.user.id)
   res.status(201).json({ project: (await withProgress([await find(p.id)]))[0] })
 })
 exports.get = asyncHandler(async (req, res) => res.json({ project: (await withProgress([await find(req.params.id)]))[0] }))
@@ -44,7 +51,7 @@ exports.update = asyncHandler(async (req, res) => {
   const before = (p.members || []).map((m) => String(m._id))
   const { members, ...rest } = req.body
   Object.assign(p, rest)
-  if (members) p.members = await cleanMembers(members, p.owner._id)
+  if (members) p.members = await cleanMembers(members, p.owner?._id)
   await p.save(); await p.populate('members', 'name email')
   await notify(p.members.map((m) => String(m._id)).filter((x) => !before.includes(x)), `You were added to the "${p.name}" team`, '/chat', req.user.id)
   res.json({ project: (await withProgress([p]))[0] })
@@ -58,7 +65,7 @@ exports.remove = asyncHandler(async (req, res) => {
 })
 exports.leave = asyncHandler(async (req, res) => {
   const p = await find(req.params.id)
-  if (String(p.owner._id) === req.user.id) throw httpError(400, 'The owner cannot leave their own project')
+  if (String(p.owner?._id) === req.user.id) throw httpError(400, 'The owner cannot leave their own project')
   p.members = p.members.filter((m) => String(m._id) !== req.user.id); await p.save()
   res.json({ message: 'You left the project' })
 })

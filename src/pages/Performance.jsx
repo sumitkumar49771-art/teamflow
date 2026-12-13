@@ -12,7 +12,7 @@ export function useApi(path, deps = [], poll = 0) {
     let live = true
     const load = () => api.get(path).then((r) => live && setData(r.data)).catch(() => {})
     load()
-    const t = poll ? setInterval(load, poll) : null
+    const t = poll ? setInterval(() => { if (!document.hidden) load() }, poll) : null // no refreshing while the tab is in the background
     return () => { live = false; if (t) clearInterval(t) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, poll, ...deps])
