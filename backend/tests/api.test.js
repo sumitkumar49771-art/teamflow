@@ -1,7 +1,9 @@
 process.env.JWT_SECRET = 'test-secret'
 process.env.NODE_ENV = 'test'
 process.env.ADMIN_CODE = 'test-admin-code'
-delete process.env.ANTHROPIC_API_KEY // AI tests below cover the no-key fallbacks
+// AI + file uploads are switched OFF for the tests, even when a real backend/.env exists. They are set to '' (not deleted):
+// dotenv never overwrites a variable that is already set, so a deleted one would be refilled from .env with the real key.
+for (const k of ['GEMINI_API_KEY', 'CLOUDINARY_URL', 'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET']) process.env[k] = ''
 const { describe, it, before, after } = require('node:test')
 const assert = require('node:assert/strict')
 const mongoose = require('mongoose')
@@ -191,7 +193,7 @@ describe('analytics + notifications', () => {
   it('summary includes per-member completion analysis + auto insights', async () => {
     const s = (await as('get', '/api/analytics/summary', U.A.token)).body
     assert.equal(s.completionRate, 50)
-    assert.equal(s.performance.length, 3)
+    assert.equal(s.performance.length, await mongoose.model('User').countDocuments()) // one row per account (the admin portal tests add "Sneaky" on top of A, B and C)
     s.performance.forEach((m) => assert.ok(m.completionRate >= 0 && m.completionRate <= 100))
     assert.equal(s.performance.reduce((a, m) => a + m.done, 0) <= s.completed, true)
     assert.ok(s.insights.length > 0 && s.insights.every((i) => i.text && i.tone))
@@ -460,43 +462,34 @@ describe('cascade + cleanup', () => {
   })
 })
 
-describe('admin brute-force protection (runs last)', () => {
-  it('locks out repeated wrong admin codes with 429', async () => {
-    let got429 = false
-    for (let i = 0; i < 12 && !got429; i++) {
-      const r = await api.post('/api/auth/admin/register').send({ name: 'Bot', email: `bot${i}@t.com`, password: 'secret123', adminCode: 'x' })
-      got429 = r.status === 429
-    }
-    assert.equal(got429, true)
-  })
-})
-
 describe('ai assistant (no key configured: graceful fallbacks)', () => {
+  let M // a fresh member: the cleanup tests above deleted B and C
+  before(async () => { M = await reg('Ai Member', 'aim@t.com') })
   it('needs login and reports that AI is off', async () => {
     assert.equal((await api.get('/api/ai/status')).status, 401)
-    assert.equal((await as('get', '/api/ai/status', U.B.token)).body.enabled, false)
+    assert.equal((await as('get', '/api/ai/status', M.token)).body.enabled, false)
   })
   it('team report is admin-only and falls back to the automatic analysis', async () => {
-    assert.equal((await as('post', '/api/ai/team-report', U.B.token).send({})).status, 403)
+    assert.equal((await as('post', '/api/ai/team-report', M.token).send({})).status, 403)
     const r = await as('post', '/api/ai/team-report', U.A.token).send({ lang: 'hinglish' })
     assert.equal(r.status, 200); assert.equal(r.body.mode, 'auto'); assert.match(r.body.text, /completed/)
     assert.equal((await as('post', '/api/ai/team-report', U.A.token).send({ lang: 'fr' })).status, 400)
   })
   it('ask validates input and explains that AI must be configured', async () => {
-    assert.equal((await as('post', '/api/ai/ask', U.B.token).send({ question: 'who is late?' })).status, 403)
+    assert.equal((await as('post', '/api/ai/ask', M.token).send({ question: 'who is late?' })).status, 403)
     assert.equal((await as('post', '/api/ai/ask', U.A.token).send({ question: 'x' })).status, 400)
     const r = await as('post', '/api/ai/ask', U.A.token).send({ question: 'Who needs help this week?' })
-    assert.equal(r.status, 503); assert.match(r.body.message, /ANTHROPIC_API_KEY/)
+    assert.equal(r.status, 503); assert.match(r.body.message, /GEMINI_API_KEY/)
   })
   it("my-plan ranks the caller's own open tasks without AI", async () => {
-    const r = await as('post', '/api/ai/my-plan', U.B.token).send({})
+    const r = await as('post', '/api/ai/my-plan', M.token).send({})
     assert.equal(r.status, 200); assert.equal(r.body.mode, 'auto'); assert.ok(Array.isArray(r.body.plan))
     r.body.plan.forEach((p) => { assert.ok(p.id && p.title && p.why) })
   })
   it('help chat works for any signed-in member without an AI key', async () => {
     assert.equal((await api.post('/api/ai/help').send({ question: 'hi' })).status, 401)
-    assert.equal((await as('post', '/api/ai/help', U.B.token).send({ question: '  ' })).status, 400)
-    const r = await as('post', '/api/ai/help', U.B.token).send({ question: 'task kaise banau' })
+    assert.equal((await as('post', '/api/ai/help', M.token).send({ question: '  ' })).status, 400)
+    const r = await as('post', '/api/ai/help', M.token).send({ question: 'task kaise banau' })
     assert.equal(r.status, 200); assert.equal(r.body.mode, 'auto'); assert.match(r.body.text, /Add Task/)
     assert.equal((await as('post', '/api/ai/help', U.A.token).send({ question: 'How do I change my password?' })).status, 200)
   })
@@ -565,5 +558,87 @@ describe('login history (admin only)', () => {
     const mine = (await as('get', `/api/users/logins?user=${M.user.id}`, Adm.token)).body.logins
     assert.deepEqual(mine.map((l) => l.kind), ['login', 'signup']) // newest first
     assert.equal(mine[0].device, 'Chrome on Windows'); assert.ok(mine[0].at)
+  })
+})
+
+describe('access rules: who may change tasks, who may join a team chat, live sockets', () => {
+  const S = {}
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+  before(async () => {
+    S.owner = await reg('Acc Owner', 'acc.owner@t.com'); S.mate = await reg('Acc Mate', 'acc.mate@t.com')
+    S.eve = await reg('Acc Eve', 'acc.eve@t.com'); S.adm = await regAdmin('Acc Admin', 'acc.admin@t.com')
+    const pr = await as('post', '/api/projects', S.owner.token).send({ name: 'Private plans', members: [S.mate.user.id] })
+    S.pid = pr.body.project._id || pr.body.project.id; S.room = `project:${S.pid}`
+    S.task = (await as('post', '/api/tasks', S.owner.token).send({ title: 'Owner task', project: S.pid, assignee: S.owner.user.id })).body.task
+  })
+  it('a stranger cannot put a task in someone else\'s project, so cannot get into its chat', async () => {
+    assert.equal((await as('post', '/api/tasks', S.eve.token).send({ title: 'let me in', project: S.pid, assignee: S.eve.user.id })).status, 403)
+    assert.equal((await as('post', '/api/tasks', S.eve.token).send({ title: 'no assignee either', project: S.pid })).status, 403)
+    assert.equal((await as('get', `/api/chat/messages?channel=${S.room}`, S.eve.token)).status, 403)
+    assert.deepEqual((await as('get', '/api/chat/channels', S.eve.token)).body, { projects: [], people: [] })
+  })
+  it('only the creator, the assignee, the project owner or an admin can change a task', async () => {
+    const id = S.task._id
+    for (const who of [S.eve, S.mate]) { // a stranger, and a teammate who is neither creator nor assignee
+      assert.equal((await as('patch', `/api/tasks/${id}`, who.token).send({ title: 'hijacked' })).status, 403)
+      assert.equal((await as('patch', `/api/tasks/${id}/move`, who.token).send({ status: 'Done' })).status, 403)
+      assert.equal((await as('post', `/api/tasks/${id}/attachments`, who.token).attach('file', Buffer.from('%PDF'), { filename: 'a.pdf', contentType: 'application/pdf' })).status, 403)
+    }
+    assert.equal((await as('get', `/api/tasks/${id}`, S.eve.token)).body.task.title, 'Owner task') // looking is unchanged: everyone still sees tasks
+    assert.ok((await as('get', '/api/tasks', S.eve.token)).body.tasks.some((t) => t._id === id))
+    assert.equal((await as('patch', `/api/tasks/${id}`, S.owner.token).send({ priority: 'Low' })).status, 200) // creator + owner
+    assert.equal((await as('patch', `/api/tasks/${id}/move`, S.adm.token).send({ status: 'In Progress' })).status, 200) // admin
+    const mine = (await as('post', '/api/tasks', S.owner.token).send({ title: 'For the mate', project: S.pid, assignee: S.mate.user.id })).body.task
+    assert.equal((await as('patch', `/api/tasks/${mine._id}/move`, S.mate.token).send({ status: 'Done' })).status, 200) // the assignee
+  })
+  it('a plain member cannot bring a new person into the team; the owner and admins can', async () => {
+    const N = await reg('Acc Newbie', 'acc.newbie@t.com')
+    assert.equal((await as('post', '/api/tasks', S.mate.token).send({ title: 'invite', project: S.pid, assignee: N.user.id })).status, 403)
+    assert.equal((await as('post', '/api/tasks', S.mate.token).send({ title: 'to the owner', project: S.pid, assignee: S.owner.user.id })).status, 201) // inside the team: fine
+    const t = (await as('post', '/api/tasks', S.mate.token).send({ title: 'mine', project: S.pid, assignee: S.mate.user.id })).body.task
+    assert.equal((await as('patch', `/api/tasks/${t._id}`, S.mate.token).send({ assignee: N.user.id })).status, 403) // reassigning is the same door
+    assert.equal((await as('get', `/api/chat/messages?channel=${S.room}`, N.token)).status, 403)
+    assert.equal((await as('post', '/api/tasks', S.owner.token).send({ title: 'welcome', project: S.pid, assignee: N.user.id })).status, 201) // the owner decides
+    assert.equal((await as('get', `/api/chat/messages?channel=${S.room}`, N.token)).status, 200)
+  })
+  it('a task cannot be moved into a project whose team you are not on', async () => {
+    const mineP = (await as('post', '/api/projects', S.eve.token).send({ name: 'Eve project' })).body.project
+    const t = (await as('post', '/api/tasks', S.eve.token).send({ title: 'Eve task', project: mineP._id || mineP.id })).body.task
+    assert.equal((await as('patch', `/api/tasks/${t._id}`, S.eve.token).send({ project: S.pid })).status, 403)
+  })
+  it('a demoted admin stops hearing every chat on the connection that is already open', async () => {
+    const X = await regAdmin('Acc Ex-Admin', 'acc.exadmin@t.com'); const heard = []
+    const sx = await connect(X.token); sx.on('message', (m) => heard.push(m.text))
+    await new Promise((r) => as('get', '/api/auth/me', X.token).end(r)); await wait(100)
+    assert.equal((await new Promise((r) => { const so = connect(S.owner.token); so.then((c) => c.emit('message', { channel: S.room, text: 'before' }, (a) => { c.close(); r(a) })) })).ok, true)
+    await wait(150); assert.ok(heard.includes('before')) // admins hear everything
+    assert.equal((await as('patch', `/api/users/${X.user.id}/role`, S.adm.token).send({ role: 'member' })).status, 200)
+    await wait(100)
+    const so = await connect(S.owner.token)
+    await new Promise((r) => so.emit('message', { channel: S.room, text: 'after' }, r)); so.close()
+    await wait(250); sx.close()
+    assert.ok(!heard.includes('after'), 'a member must not receive other teams\' chat')
+  })
+  it('a deleted user\'s open connection is closed and cannot send', async () => {
+    const G = await reg('Acc Gone', 'acc.gone@t.com')
+    await as('patch', `/api/projects/${S.pid}`, S.owner.token).send({ members: [S.mate.user.id, G.user.id] })
+    const sg = await connect(G.token)
+    assert.equal((await new Promise((r) => sg.emit('message', { channel: S.room, text: 'still here' }, r))).ok, true)
+    const closed = new Promise((r) => sg.once('disconnect', r))
+    assert.equal((await as('delete', `/api/users/${G.user.id}`, S.adm.token)).status, 200)
+    await Promise.race([closed, wait(2000)])
+    assert.equal(sg.connected, false)
+    sg.close()
+  })
+})
+
+describe('admin brute-force protection (runs last)', () => {
+  it('locks out repeated wrong admin codes with 429', async () => {
+    let got429 = false
+    for (let i = 0; i < 12 && !got429; i++) {
+      const r = await api.post('/api/auth/admin/register').send({ name: 'Bot', email: `bot${i}@t.com`, password: 'secret123', adminCode: 'x' })
+      got429 = r.status === 429
+    }
+    assert.equal(got429, true)
   })
 })

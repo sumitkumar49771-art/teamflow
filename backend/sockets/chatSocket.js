@@ -22,10 +22,19 @@ exports.initSockets = (server) => {
   io.on('connection', (socket) => {
     socket.join(`user:${socket.user.id}`)
     if (socket.user.role === 'admin') socket.join('admins') // admins hear every chat and every presence change
+    // the socket remembers the account from sign-in; re-read it so a deleted or demoted person is not trusted any longer
+    const current = async () => {
+      const u = await User.findById(socket.user.id)
+      if (!u) { socket.disconnect(true); throw new Error('This account no longer exists') }
+      socket.user = u
+      if (u.role === 'admin') socket.join('admins'); else socket.leave('admins')
+      return u
+    }
     socket.on('message', async (payload, ack) => {
       try {
         const data = schemas.message.parse(payload)
-        const msg = await saveMessage(socket.user, await resolveChannel(socket.user, data), data.text)
+        const user = await current()
+        const msg = await saveMessage(user, await resolveChannel(user, data), data.text)
         await deliver(io, msg); ack?.({ ok: true, message: msg })
       } catch (e) { ack?.({ ok: false, error: e.message }) }
     })

@@ -7,6 +7,7 @@ const LoginLog = require('../models/LoginLog')
 const ChatRead = require('../models/ChatRead')
 const { asyncHandler, httpError } = require('../utils/http')
 const { upload } = require('../services/cloudinary')
+const live = require('../services/liveAccess')
 
 // heir: who takes over the projects this person owned (otherwise those projects would be left with a deleted owner)
 const cleanup = async (id, heir) => {
@@ -33,17 +34,18 @@ exports.setRole = asyncHandler(async (req, res) => {
   if (req.params.id === req.user.id) throw httpError(400, 'You cannot change your own role')
   const u = await User.findByIdAndUpdate(req.params.id, { role: req.body.role }, { new: true })
   if (!u) throw httpError(404, 'User not found')
+  live.roleChanged(u.id, u.role) // an open chat connection loses (or gains) the admin view at once
   res.json({ user: u })
 })
 exports.remove = asyncHandler(async (req, res) => {
   if (String(req.params.id) === req.user.id) throw httpError(400, 'Use DELETE /api/users/me to delete your own account')
   if (!(await User.exists({ _id: req.params.id }))) throw httpError(404, 'User not found')
-  await cleanup(req.params.id, req.user._id); res.json({ message: 'User removed' })
+  await cleanup(req.params.id, req.user._id); live.accountRemoved(req.params.id); res.json({ message: 'User removed' })
 })
 exports.removeMe = asyncHandler(async (req, res) => {
   if (req.user.role === 'admin' && (await User.countDocuments({ role: 'admin' })) === 1) throw httpError(400, 'You are the only admin. Make another admin first.')
   const heir = (await User.findOne({ role: 'admin', _id: { $ne: req.user._id } }).select('_id').lean())?._id
-  await cleanup(req.user.id, heir); res.json({ message: 'Account deleted' })
+  await cleanup(req.user.id, heir); live.accountRemoved(req.user.id); res.json({ message: 'Account deleted' })
 })
 exports.avatar = asyncHandler(async (req, res) => {
   if (!req.file) throw httpError(400, 'Attach an image in the "file" field')

@@ -69,7 +69,7 @@ export const moveTask = ({ id, col }) => async (dispatch, getState) => {
   try {
     dispatch(tasksSlice.actions.upsert(nTask((await api.patch(`/tasks/${id}/move`, { status: col })).data.task)))
     if (col === 'Done' && before?.col !== 'Done') dispatch(uiSlice.actions.notify(`Nice work! "${(before?.title || 'Task').slice(0, 40)}" is done 🎉`))
-  } catch { dispatch(fetchTasks()) }
+  } catch (e) { dispatch(uiSlice.actions.showToast(e.response?.data?.message || 'Could not move the task')); dispatch(fetchTasks()) } // the card snaps back, and you are told why
 }
 // optimistic: mark one notification read locally, then tell the server
 export const markRead = (id) => async (dispatch) => {
@@ -189,6 +189,7 @@ const uiSlice = createSlice({
   name: 'ui', initialState: { toast: null, notice: null },
   reducers: {
     clearToast: (s) => { s.toast = null },
+    showToast: (s, { payload }) => { s.toast = payload },
     notify: (s, { payload }) => { s.notice = { text: payload, id: Date.now() } },
     clearNotice: (s) => { s.notice = null },
   },
