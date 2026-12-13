@@ -30,8 +30,10 @@ export default function App() {
   useEffect(() => { if (me?.id) dispatch(startSession()) }, [me?.id, dispatch])
   if (!ready) return <Splash />
 
+  // keyed on who is signed in: login -> dashboard (and logout -> login) fades the whole screen in
+  const shell = !me ? 'guest' : me.access === 'admin' ? 'admin' : 'user'
   return (<>
-    <Routing me={me} pathname={pathname} />
+    <div key={shell} className="shell-in"><Routing me={me} pathname={pathname} /></div>
     <ConfirmHost />
   </>)
 }

@@ -24,7 +24,7 @@ export default function AdminLayout() {
   }, [msgCount])
   return (
     <div className="flex min-h-screen">
-      <aside className={`${open ? 'drawer-open flex fixed inset-y-0 left-0 z-40' : 'hidden'} md:flex md:sticky md:top-0 md:h-screen w-56 shrink-0 flex-col bg-slate-900 text-slate-300 p-4`}>
+      <aside className={`drawer aside-in ${open ? 'is-open' : ''} flex md:sticky md:top-0 md:h-screen w-56 shrink-0 flex-col overflow-y-auto bg-slate-900 text-slate-300 p-4 shadow-2xl md:shadow-none`}>
         <div className="mb-8 flex items-center gap-2.5 px-2">
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 text-white shadow-lg shadow-amber-500/20"><Zap size={18} /></span>
           <div><p className="text-xl font-bold leading-none text-white">TeamFlow</p><p className="mt-1 text-[10px] font-semibold tracking-widest text-amber-400">ADMIN PANEL</p></div>
@@ -37,7 +37,7 @@ export default function AdminLayout() {
         </nav>
         <SidebarAccount roleLabel="Admin" accent="text-amber-400" />
       </aside>
-      {open && <div className="overlay fixed inset-0 z-[35] bg-slate-900/45 backdrop-blur-[2px] md:hidden" onClick={() => setOpen(false)} />}
+      <div className={`scrim ${open ? 'is-open' : ''}`} onClick={() => setOpen(false)} aria-hidden="true" />
       <main className="min-w-0 flex-1">
         <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200/70 bg-[#f6f7fb]/85 px-4 py-3 backdrop-blur md:px-6">
           <button className="md:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={22} /></button>
@@ -47,7 +47,7 @@ export default function AdminLayout() {
             <ProfileMenu settingsTo="/admin/settings" admin />
           </div>
         </header>
-        <div className="p-4 md:p-6"><Toast /><div key={pathname} className="page"><Suspense fallback={<PageLoader />}><Outlet /></Suspense></div></div>
+        <div className="p-4 md:p-6"><Toast /><div key={pathname} className="page"><Suspense fallback={<PageLoader />}><div className="page-ready"><Outlet /></div></Suspense></div></div>
       </main>
     </div>
   )

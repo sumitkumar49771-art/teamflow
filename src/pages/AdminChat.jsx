@@ -136,7 +136,7 @@ export default function AdminChat() {
 
           {!cur ? <div className={`${card} grid min-h-[20rem] place-items-center text-sm text-slate-400`}>Pick a chat on the left, or start a new message.</div> : (
             <div className="grid gap-4 xl:grid-cols-[1fr_280px]">
-              <div className={`${card} min-w-0`}>
+              <div key={cur.key} className={`${card} min-w-0 pane-in`}>
                 <div className="mb-3 flex items-center gap-2">
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-2 truncate font-semibold">{cur.kind === 'group' ? `# ${cur.title}` : cur.title}{cur.kind === 'direct' && cur.with && <span className={`text-xs font-normal ${online[cur.with] ? 'text-emerald-600' : 'text-slate-400'}`}>{online[cur.with] ? 'Online' : 'Offline'}</span>}</p>

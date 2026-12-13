@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { Bell, Check, CheckCheck, ChevronRight, UserCheck, CheckCircle2, MessageSquare, FolderPlus } from 'lucide-react'
 import { markRead, markAllRead } from '../store'
-import { fmt } from '../ui'
+import { fmt, useLeaving } from '../ui'
 
 // The backend only sends text + link, so the kind of notification is read from the text.
 const KINDS = [
@@ -44,7 +44,7 @@ export function NotifRow({ n, onDone }) {
   const dispatch = useDispatch(); const nav = useNavigate(); const k = kind(n)
   const open = () => { if (!n.read) dispatch(markRead(n.id)); onDone?.(); nav(target(n)) }
   return (
-    <div className={`group relative flex items-start gap-3 px-4 py-3.5 transition-colors ${n.read ? 'hover:bg-slate-50' : 'bg-indigo-50/60 hover:bg-indigo-50'}`}>
+    <div className={`row-in group relative flex items-start gap-3 px-4 py-3.5 transition-colors ${n.read ? 'hover:bg-slate-50' : 'bg-indigo-50/60 hover:bg-indigo-50'}`}>
       {!n.read && <i className="absolute inset-y-3 left-0 w-[3px] rounded-r bg-indigo-500" />}
       <button type="button" onClick={open} className="flex min-w-0 flex-1 items-start gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">
         <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${k.tone}`}><k.icon size={16} /></span>
@@ -70,6 +70,7 @@ export function NotificationBell() {
   const dispatch = useDispatch(); const nav = useNavigate(); const { pathname } = useLocation()
   const items = useSelector((s) => s.notifications.items); const unread = items.filter((n) => !n.read).length
   const [open, setOpen] = useState(false); const box = useRef(null)
+  const [shown, leaving] = useLeaving(open ? true : null, 140) // keeps the panel mounted while it fades out
   useEffect(() => { setOpen(false) }, [pathname])
   useEffect(() => {
     if (!open) return
@@ -80,14 +81,13 @@ export function NotificationBell() {
   }, [open])
   return (
     <div ref={box} className="relative">
-      <style>{`@keyframes nf-pop{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}.nf-pop{animation:nf-pop .15s ease-out}@media (prefers-reduced-motion:reduce){.nf-pop{animation:none}}`}</style>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-label="Notifications" aria-expanded={open}
         className={`relative grid h-9 w-9 place-items-center rounded-lg transition ${open ? 'bg-indigo-50 text-indigo-600' : 'text-slate-600 hover:bg-slate-100'}`}>
         <Bell size={18} />
         {unread > 0 && <b className="absolute -right-0.5 -top-0.5 grid min-w-[18px] place-items-center rounded-full bg-red-500 px-1 text-[10px] leading-[18px] text-white ring-2 ring-[#f6f7fb]">{unread > 99 ? '99+' : unread}</b>}
       </button>
-      {open && (
-        <div className="nf-pop fixed inset-x-3 top-16 z-50 overflow-hidden rounded-2xl bg-white shadow-2xl shadow-slate-900/15 ring-1 ring-slate-200 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[390px]">
+      {shown && (
+        <div className={`menu-pop ${leaving ? 'is-leaving pointer-events-none' : ''} fixed inset-x-3 top-16 z-50 overflow-hidden rounded-2xl bg-white shadow-2xl shadow-slate-900/15 ring-1 ring-slate-200 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[390px]`}>
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
             <p className="text-sm font-semibold">Notifications {unread > 0 && <span className="ml-1 rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] text-indigo-600">{unread} new</span>}</p>
             {unread > 0 && <button type="button" onClick={() => dispatch(markAllRead())} className="flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700"><CheckCheck size={14} /> Mark all read</button>}

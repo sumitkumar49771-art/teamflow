@@ -3,14 +3,14 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { LayoutDashboard, FolderKanban, CheckSquare, Users, MessageSquare, Bell, BarChart3, Settings, Plus, LogOut, Menu, X, CheckCircle2, AlertCircle } from 'lucide-react'
 import { useMe, logout, clearToast, clearNotice } from '../store'
-import { PageLoader } from '../ui'
+import { PageLoader, useLeaving } from '../ui'
 import CommandPalette from './CommandPalette'
 import HeaderSearch from './HeaderSearch'
 import { NotificationBell } from './notifUi'
 import { ProfileMenu, SidebarAccount } from './accountUi'
 
-const Item = ({ tone, icon: Icon, text, ms, onClose, role }) => (
-  <div role={role} className={`anim-toast relative flex w-full max-w-md items-start gap-2.5 overflow-hidden rounded-xl px-4 py-3 text-sm text-white shadow-xl ${tone}`}>
+const Item = ({ tone, icon: Icon, text, ms, onClose, role, leaving }) => (
+  <div role={role} className={`anim-toast ${leaving ? 'is-leaving' : ''} relative flex w-full max-w-md items-start gap-2.5 overflow-hidden rounded-xl px-4 py-3 text-sm text-white shadow-xl ${tone}`}>
     <Icon size={18} className="mt-0.5 shrink-0" /><span className="flex-1 leading-snug">{text}</span>
     <button onClick={onClose} aria-label="Dismiss" className="-mr-1 shrink-0 rounded p-0.5 text-white/70 hover:text-white"><X size={15} /></button>
     <span className="drain absolute inset-x-0 bottom-0 h-0.5 bg-white/40" style={{ animationDuration: `${ms}ms` }} />
@@ -21,11 +21,12 @@ export function Toast() {
   const dispatch = useDispatch(); const err = useSelector((s) => s.ui.toast); const ok = useSelector((s) => s.ui.notice)
   useEffect(() => { if (!err) return; const t = setTimeout(() => dispatch(clearToast()), 5000); return () => clearTimeout(t) }, [err, dispatch])
   useEffect(() => { if (!ok) return; const t = setTimeout(() => dispatch(clearNotice()), 3200); return () => clearTimeout(t) }, [ok, dispatch])
-  if (!err && !ok) return null
+  const [okV, okLeaving] = useLeaving(ok); const [errV, errLeaving] = useLeaving(err) // hold each toast a moment so it can slide out
+  if (!errV && !okV) return null
   return (
     <div className="fixed inset-x-3 bottom-24 z-[60] flex flex-col items-center gap-2 md:inset-x-auto md:bottom-4 md:right-4 md:items-end">
-      {ok && <Item key={ok.id} role="status" tone="bg-emerald-600" icon={CheckCircle2} text={ok.text} ms={3200} onClose={() => dispatch(clearNotice())} />}
-      {err && <Item key={err} role="alert" tone="bg-red-600" icon={AlertCircle} text={err} ms={5000} onClose={() => dispatch(clearToast())} />}
+      {okV && <Item key={okV.id} role="status" tone="bg-emerald-600" icon={CheckCircle2} text={okV.text} ms={3200} leaving={okLeaving} onClose={() => dispatch(clearNotice())} />}
+      {errV && <Item key={errV} role="alert" tone="bg-red-600" icon={AlertCircle} text={errV} ms={5000} leaving={errLeaving} onClose={() => dispatch(clearToast())} />}
     </div>
   )
 }
@@ -46,7 +47,7 @@ export default function Layout() {
   const tabs = [links[0], links[1], links[2], links[4]]
   return (
     <div className="flex min-h-screen">
-      <aside className={`${open ? 'drawer-open flex fixed inset-y-0 left-0 z-40' : 'hidden'} md:flex md:sticky md:top-0 md:h-screen w-64 md:w-56 shrink-0 flex-col overflow-y-auto bg-[#1b1f3b] text-slate-300 p-4 pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl md:shadow-none`}>
+      <aside className={`drawer aside-in ${open ? 'is-open' : ''} flex md:sticky md:top-0 md:h-screen w-64 md:w-56 shrink-0 flex-col overflow-y-auto bg-[#1b1f3b] text-slate-300 p-4 pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl md:shadow-none`}>
         <div className="mb-8 flex items-center gap-2.5 px-2"><span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-indigo-400 to-violet-500 text-xs font-bold text-white shadow-lg shadow-indigo-500/30">TF</span><span className="text-xl font-bold text-white">TeamFlow</span></div>
         <nav className="flex flex-col gap-1">
           {links.map(([to, label, Icon, badge]) => (
@@ -59,7 +60,7 @@ export default function Layout() {
         </nav>
         <SidebarAccount roleLabel={me.role} />
       </aside>
-      {open && <div className="overlay fixed inset-0 z-[35] bg-slate-900/45 backdrop-blur-[2px] md:hidden" onClick={() => setOpen(false)} />}
+      <div className={`scrim ${open ? 'is-open' : ''}`} onClick={() => setOpen(false)} aria-hidden="true" />
       <main className="flex-1 min-w-0 p-3 pb-28 sm:p-4 sm:pb-28 md:p-5 md:pb-5">
         <header className="sticky top-0 z-20 -mx-3 mb-4 flex items-center gap-2 border-b border-slate-200/70 bg-white/55 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur sm:-mx-4 sm:gap-3 sm:px-4 md:static md:mx-0 md:mb-5 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white shadow-md shadow-indigo-500/30 md:hidden">TF</span>
@@ -74,7 +75,7 @@ export default function Layout() {
         <Toast />
         <CommandPalette />
         {/* keyed on the route: every page change replays the entrance animation */}
-        <div key={pathname} className="page"><Suspense fallback={<PageLoader />}><Outlet /></Suspense></div>
+        <div key={pathname} className="page"><Suspense fallback={<PageLoader />}><div className="page-ready"><Outlet /></div></Suspense></div>
       </main>
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden">
         <div className="mx-auto grid max-w-md grid-cols-5">

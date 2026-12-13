@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useDispatch } from 'react-redux'
 import { LogOut, ChevronDown, Settings, ShieldCheck } from 'lucide-react'
 import { useMe, logout } from '../store'
-import { Avatar, Modal, btn2 } from '../ui'
+import { Avatar, Modal, btn2, useLeaving } from '../ui'
 
 export function LogoutModal({ onClose }) {
   const dispatch = useDispatch()
@@ -38,6 +38,7 @@ export function SidebarAccount({ roleLabel, accent = 'text-slate-400' }) {
 // avatar button in the top bar with Settings + Log out
 export function ProfileMenu({ settingsTo, admin }) {
   const me = useMe(); const [open, setOpen] = useState(false); const [ask, setAsk] = useState(false); const box = useRef(null)
+  const [shown, leaving] = useLeaving(open ? true : null, 140)
   useEffect(() => {
     if (!open) return
     const down = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false) }
@@ -54,8 +55,8 @@ export function ProfileMenu({ settingsTo, admin }) {
         <span className="hidden max-w-[110px] truncate text-sm font-medium text-slate-700 sm:block">{me.name}</span>
         <ChevronDown size={14} className={`text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open && (
-        <div className="menu-pop absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-2xl bg-white shadow-2xl shadow-slate-900/15 ring-1 ring-slate-200">
+      {shown && (
+        <div className={`menu-pop ${leaving ? 'is-leaving pointer-events-none' : ''} absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-2xl bg-white shadow-2xl shadow-slate-900/15 ring-1 ring-slate-200`}>
           <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-3.5">
             <Avatar name={me.name} size={38} />
             <div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800">{me.name}</p><p className="truncate text-xs text-slate-400">{me.email}</p>

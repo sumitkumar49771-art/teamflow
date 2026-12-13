@@ -138,3 +138,61 @@ button:disabled { cursor: not-allowed; opacity: .55 }
 /* sidebar link: active pill slides its highlight in */
 .nav-link { position: relative; transition: background-color var(--t-base) var(--ease), color var(--t-base) var(--ease), transform var(--t-base) var(--ease), padding var(--t-base) var(--ease) }
 @media (hover: hover) { .nav-link:not(.is-active):hover { transform: translateX(3px) } }
+
+/* ================= Motion pack v2 =================
+   login -> app fade, sidebar drawer (slides in AND out), toasts with an exit, chat bubbles and panes.
+   Only transform/opacity are animated, so it stays smooth on phones. */
+@keyframes aside-in { from { opacity: 0; transform: translateX(-16px) } to { opacity: 1; transform: none } }
+@keyframes toast-in-x { from { opacity: 0; transform: translateX(28px) } to { opacity: 1; transform: none } }
+@keyframes toast-out { from { opacity: 1; transform: none } to { opacity: 0; transform: translateY(10px) scale(.98) } }
+@keyframes toast-out-x { from { opacity: 1; transform: none } to { opacity: 0; transform: translateX(28px) } }
+@keyframes menu-out { from { opacity: 1; transform: none } to { opacity: 0; transform: translateY(-6px) scale(.97) } }
+@keyframes msg-in-r { from { opacity: 0; transform: translate(14px, 8px) scale(.96) } to { opacity: 1; transform: none } }
+@keyframes msg-in-l { from { opacity: 0; transform: translate(-14px, 8px) scale(.96) } to { opacity: 1; transform: none } }
+@keyframes pane-in { from { opacity: 0; transform: translateX(18px) } to { opacity: 1; transform: none } }
+
+/* login -> dashboard (and logout -> login): the whole screen fades in. Opacity only, so fixed children keep working. */
+.shell-in { animation: fade-in .45s ease-out backwards }
+/* lazy page chunks: the loading skeleton hands over to the real page with a soft fade */
+.page-ready { animation: fade-in .3s ease-out backwards }
+@media (min-width: 768px) { .aside-in { animation: aside-in .5s var(--ease) backwards } }
+
+/* sidebar drawer on phones: slides in and out; the dim layer fades with it */
+@media (max-width: 767px) {
+  .drawer { position: fixed; inset: 0 auto 0 0; z-index: 40; transform: translateX(-100%); visibility: hidden; transition: transform var(--t-slow) var(--ease), visibility var(--t-slow) linear }
+  .drawer.is-open { transform: none; visibility: visible }
+}
+.scrim { position: fixed; inset: 0; z-index: 35; background: rgba(15, 23, 42, .45); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); opacity: 0; visibility: hidden; transition: opacity var(--t-slow) var(--ease), visibility var(--t-slow) linear }
+.scrim.is-open { opacity: 1; visibility: visible }
+@media (min-width: 768px) { .scrim { display: none } }
+
+/* toasts: slide in from the right on desktop, up from the bottom on phones, and leave the same way */
+.anim-toast { animation: toast-in .3s var(--ease) both }
+.anim-toast.is-leaving { animation: toast-out .2s ease-in both }
+@media (min-width: 768px) {
+  .anim-toast { animation-name: toast-in-x }
+  .anim-toast.is-leaving { animation-name: toast-out-x }
+}
+
+/* dropdowns fade out when they close */
+.menu-pop.is-leaving { animation: menu-out .12s ease-in both }
+.menu-pop-l { transform-origin: top left }
+
+/* chat: bubbles slide in from their own side, the conversation pane slides in when you switch chats */
+.msg-in-r { transform-origin: bottom right; animation: msg-in-r .28s var(--ease) both }
+.msg-in-l { transform-origin: bottom left; animation: msg-in-l .28s var(--ease) both }
+.pane-in { animation: pane-in .3s var(--ease) both }
+
+/* reduced motion: keep the soft fades, drop sliding and scaling (last in the file so it wins over the keyframes above) */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes aside-in { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes toast-in-x { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes toast-out { from { opacity: 1 } to { opacity: 0 } }
+  @keyframes toast-out-x { from { opacity: 1 } to { opacity: 0 } }
+  @keyframes menu-out { from { opacity: 1 } to { opacity: 0 } }
+  @keyframes msg-in-r { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes msg-in-l { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes pane-in { from { opacity: 0 } to { opacity: 1 } }
+  .drawer { transition-duration: .01ms }
+  .scrim { transition-duration: .15s }
+}

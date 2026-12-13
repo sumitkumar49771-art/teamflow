@@ -3,9 +3,9 @@ import { createPortal } from 'react-dom'
 import { X, AlertTriangle, Loader2 } from 'lucide-react'
 
 export const inputCls = 'w-full border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none bg-white placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/15'
-export const btn = 'bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg px-3 py-2 inline-flex items-center gap-1.5 shadow-sm shadow-indigo-500/25 hover:shadow-md hover:shadow-indigo-500/30'
-export const btn2 = 'border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-sm rounded-lg px-3 py-2 inline-flex items-center gap-1.5'
-export const btnDanger = 'bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg px-3 py-2 inline-flex items-center gap-1.5 shadow-sm shadow-red-500/25'
+export const btn = 'bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg px-3 py-2 inline-flex items-center gap-1.5 shadow-sm shadow-indigo-500/25 hover:shadow-md hover:shadow-indigo-500/30 hover:-translate-y-px active:translate-y-0'
+export const btn2 = 'border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-sm rounded-lg px-3 py-2 inline-flex items-center gap-1.5 hover:-translate-y-px active:translate-y-0'
+export const btnDanger = 'bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg px-3 py-2 inline-flex items-center gap-1.5 shadow-sm shadow-red-500/25 hover:-translate-y-px active:translate-y-0'
 export const card = 'bg-white rounded-xl p-4 border border-slate-100 shadow-sm'
 export const today = () => new Date().toISOString().slice(0, 10)
 export const fmt = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '')
@@ -131,6 +131,18 @@ export const PageLoader = () => (
 )
 
 export const Skeleton = ({ className = '' }) => <div className={`skeleton rounded-lg ${className}`} aria-hidden="true" />
+
+// keeps something on screen for `ms` after it goes away, so it can play its exit animation
+// usage: const [shown, leaving] = useLeaving(open ? true : null)  ->  {shown && <div className={leaving ? 'is-leaving' : ''} />}
+export function useLeaving(value, ms = 200) {
+  const [held, setHeld] = useState(value || null)
+  useEffect(() => {
+    if (value) { setHeld(value); return undefined }
+    const t = setTimeout(() => setHeld(null), ms)
+    return () => clearTimeout(t)
+  }, [value, ms])
+  return [value || held, !value && !!held]
+}
 
 // numbers glide to their new value instead of jumping (instant when the OS asks for reduced motion)
 export function useCountUp(target, ms = 700) {

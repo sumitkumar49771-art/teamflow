@@ -56,6 +56,10 @@ function TaskFromMessage({ m, project, members, me, onClose }) {
   )
 }
 
+// a bubble that is being sent, or just arrived from someone else, slides in from its own side;
+// history, and the server's confirmation of my own message, do not replay it
+const arrival = (m, mine) => (m.pending ? 'msg-in-r' : !mine && Date.now() - new Date(m.createdAt) < 10000 ? 'msg-in-l' : '')
+
 export function ChatBox({ channel, height = 'h-96', others = 1, readOnly = false, members = [] }) {
   const dispatch = useDispatch(); const me = useMe()
   const msgs = useSelector((s) => s.chat[channel]) || EMPTY
@@ -120,7 +124,7 @@ export function ChatBox({ channel, height = 'h-96', others = 1, readOnly = false
         {msgs.map((m) => {
           const mine = m.sender.id === me.id
           return (
-            <div key={m.id} className={`group relative max-w-[85%] text-sm rounded-lg px-3 py-1.5 ${m.deleted ? `border border-dashed border-slate-300 text-slate-400 ${mine ? 'self-end' : 'self-start'}` : mine ? 'self-end bg-indigo-600 text-white' : 'self-start bg-slate-100'}`}>
+            <div key={m.id} className={`${arrival(m, mine)} group relative max-w-[85%] text-sm rounded-lg px-3 py-1.5 ${m.deleted ? `border border-dashed border-slate-300 text-slate-400 ${mine ? 'self-end' : 'self-start'}` : mine ? 'self-end bg-indigo-600 text-white' : 'self-start bg-slate-100'}`}>
               {!mine && <p className="text-xs font-semibold">{m.sender.name}</p>}
               {!m.deleted && m.attachment && (m.attachment.kind === 'audio'
                 ? <div className="mb-1 flex items-center gap-2"><audio controls preload="none" className="h-9 max-w-[230px]"><source src={m.attachment.url} />{mp3(m.attachment.url) && <source src={mp3(m.attachment.url)} type="audio/mpeg" />}</audio><span className="text-[10px] opacity-70">{dur(m.attachment.duration)}</span></div>
@@ -145,7 +149,7 @@ export function ChatBox({ channel, height = 'h-96', others = 1, readOnly = false
               {menu === m.id && (
                 <>
                   <button aria-label="Close menu" className="fixed inset-0 z-10 cursor-default" onClick={() => setMenu(null)} />
-                  <div className={`absolute top-full z-20 mt-1 w-52 rounded-lg border border-slate-200 bg-white py-1 text-xs text-slate-700 shadow-lg ${mine ? 'right-0' : 'left-0'}`}>
+                  <div className={`menu-pop ${mine ? '' : 'menu-pop-l'} absolute top-full z-20 mt-1 w-52 rounded-lg border border-slate-200 bg-white py-1 text-xs text-slate-700 shadow-lg ${mine ? 'right-0' : 'left-0'}`}>
                     {!m.deleted && (
                       <div className="flex justify-between border-b border-slate-100 px-2 pb-1.5 pt-1">
                         {REACTIONS.map((e) => <button key={e} onClick={() => react(m, e)} aria-label={`React ${e}`} className="rounded px-1 text-base hover:bg-slate-100">{e}</button>)}
@@ -175,7 +179,7 @@ export function ChatBox({ channel, height = 'h-96', others = 1, readOnly = false
         {pick && (
           <>
             <button aria-label="Close emoji list" className="fixed inset-0 z-10 cursor-default" onClick={() => setPick(false)} />
-            <div className="absolute bottom-full left-0 z-20 mb-2 grid grid-cols-8 gap-0.5 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+            <div className="menu-pop menu-pop-l absolute bottom-full left-0 z-20 mb-2 grid grid-cols-8 gap-0.5 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
               {EMOJIS.map((e) => <button key={e} onClick={() => setText((t) => t + e)} className="rounded p-1 text-lg hover:bg-slate-100">{e}</button>)}
             </div>
           </>)}
@@ -337,7 +341,7 @@ export default function Chat() {
           })}
           {ch && ch.projects.length === 0 && <p className="text-xs text-slate-400 px-3 py-2">No project teams yet. Create a project or get a task in one to chat with its team.</p>}
         </div>
-        <div className={card}>
+        <div key={cur} className={`${card} pane-in`}>
           {cur === 'ai' ? (
             <>
               <p className="font-semibold">AI Help</p>
