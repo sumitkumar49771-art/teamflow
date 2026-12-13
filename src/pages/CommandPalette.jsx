@@ -76,7 +76,7 @@ export default function CommandPalette() {
     if (text) {
       actions.push({
         id: 'create-task', label: `Create task “${text}”`, sub: 'Added to To Do, assigned to you, due today', icon: Sparkles, accent: true,
-        run: () => { dispatch(addTask({ title: text, project: projects[0]?.id || '', assignee: me.id, priority: 'Medium', due: today(), col: 'To Do' })); go(`/tasks?q=${encodeURIComponent(text)}`) },
+        run: () => { dispatch(addTask({ title: text, project: projects.find((p) => p.owner === me.id || p.members.some((m) => m.id === me.id))?.id || '', assignee: me.id, priority: 'Medium', due: today(), col: 'To Do' })); go(`/tasks?q=${encodeURIComponent(text)}`) },
       })
     }
     const newProject = { id: 'new-project', label: 'New project', sub: 'Start a fresh project', icon: Plus, run: () => go('/projects?new=1') }

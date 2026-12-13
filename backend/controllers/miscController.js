@@ -57,7 +57,7 @@ exports.deleteMessage = asyncHandler(async (req, res) => {
   res.json(await deleteMessage(req.user, req.params.id, scope, getIo()))
 })
 
-const { buildPerformance, personalInsights } = require('../utils/performance')
+const { buildPerformance, personalInsights, isOverdue } = require('../utils/performance')
 const snapshot = () => Promise.all([Task.find().select('-description -attachments').lean(), Project.find().select('name').lean(), User.find().select('name email role title').lean()])
 
 exports.summary = asyncHandler(async (_req, res) => {
@@ -67,7 +67,7 @@ exports.summary = asyncHandler(async (_req, res) => {
   const perf = buildPerformance(users, tasks, projectDocs, now)
   res.json({
     projects, totalTasks: tasks.length, completed: done.length, pending: tasks.length - done.length,
-    overdue: tasks.filter((t) => t.status !== 'Done' && t.dueDate && t.dueDate < now).length,
+    overdue: tasks.filter((t) => isOverdue(t, now)).length,
     completionRate: perf.completionRate,
     byStatus: Object.fromEntries(STATUS.map((s) => [s, tasks.filter((t) => t.status === s).length])),
     byPriority: Object.fromEntries(['High', 'Medium', 'Low'].map((p) => [p, tasks.filter((t) => t.priority === p).length])),

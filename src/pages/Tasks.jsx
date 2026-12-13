@@ -13,7 +13,7 @@ function TaskModal({ task, onClose }) {
   const dispatch = useDispatch(); const me = useMe()
   const team = useSelector((s) => s.team)
   // only projects you may put work into: your own, ones you were added to (admins: all). Others would be refused by the server.
-  const projects = useSelector((s) => s.projects).filter((p) => me.role === 'admin' || p.owner === me.id || p.members.some((m) => m.id === me.id) || p.id === task?.project)
+  const projects = useSelector((s) => s.projects).filter((p) => me.access === 'admin' || p.owner === me.id || p.members.some((m) => m.id === me.id) || p.id === task?.project)
   const [f, setF] = useState({ title: '', project: projects[0]?.id || '', assignee: me.id, priority: 'Medium', due: today(), col: 'To Do', ...task })
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const submit = (e) => {

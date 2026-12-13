@@ -4,7 +4,7 @@ const Project = require('../models/Project')
 const User = require('../models/User')
 const ai = require('../services/ai')
 const { asyncHandler, httpError } = require('../utils/http')
-const { buildPerformance, memberStats } = require('../utils/performance')
+const { buildPerformance, memberStats, isOverdue } = require('../utils/performance')
 const { rulePlan } = require('../utils/plan')
 const { helpSystem, cleanHistory, faqAnswer, langRule } = require('../services/helpbot')
 
@@ -23,7 +23,7 @@ async function workspace() {
   const [tasks, projects, users] = await Promise.all([Task.find().lean(), Project.find().select('name').lean(), User.find().select('name email role title').lean()])
   const perf = buildPerformance(users, tasks, projects)
   const names = new Map(users.map((u) => [String(u._id), label(perf.members.find((m) => m.id === String(u._id)))]))
-  const late = tasks.filter((t) => t.status !== 'Done' && t.dueDate && new Date(t.dueDate) < Date.now()).slice(0, 15)
+  const late = tasks.filter((t) => isOverdue(t)).slice(0, 15)
     .map((t) => ({ title: String(t.title).slice(0, 80), assignee: names.get(String(t.assignee)) || 'unassigned', due: new Date(t.dueDate).toISOString().slice(0, 10) }))
   const data = { today: new Date().toISOString().slice(0, 10), overallCompletion: `${perf.completionRate}%`, totalTasks: tasks.length, members: perf.members.map(round), overdueTasks: late }
   return { perf, data }

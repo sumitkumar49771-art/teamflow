@@ -3,7 +3,8 @@ const User = require('../models/User')
 const LoginLog = require('../models/LoginLog')
 const { asyncHandler, httpError, signToken } = require('../utils/http')
 
-// brute-force protection for the admin portal: 10 failed attempts / 15 min / IP
+// brute-force protection: 10 failed attempts / 15 min. Admin portal: per IP. Member login: per IP + email,
+// so one person's wrong password does not lock out everyone else in the same office
 const fails = new Map(), WINDOW = 15 * 60 * 1000, MAX = 10
 setInterval(() => { const now = Date.now(); for (const [ip, f] of fails) if (now - f.t >= WINDOW) fails.delete(ip) }, WINDOW).unref() // old attempts do not pile up in memory
 const locked = (ip) => { const f = fails.get(ip); return !!f && Date.now() - f.t < WINDOW && f.n >= MAX }
@@ -32,8 +33,11 @@ exports.register = asyncHandler(async (req, res) => {
   await record(req, user, 'signup'); send(res, user, 201)
 })
 exports.login = asyncHandler(async (req, res) => {
+  const key = `${req.ip}|${String(req.body.email).toLowerCase()}`
+  if (locked(key)) throw httpError(429, 'Too many failed attempts. Try again in 15 minutes.')
   const user = await User.findOne({ email: req.body.email }).select('+password')
-  if (!user || !(await user.matches(req.body.password))) throw httpError(401, 'Wrong email or password')
+  if (!user || !(await user.matches(req.body.password))) { fail(key); throw httpError(401, 'Wrong email or password') }
+  fails.delete(key)
   if (user.role === 'admin') throw httpError(403, 'This is an admin account. Please use the Admin login.')
   await record(req, user); send(res, user)
 })

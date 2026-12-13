@@ -642,3 +642,20 @@ describe('admin brute-force protection (runs last)', () => {
     assert.equal(got429, true)
   })
 })
+
+describe('member login lockout and overdue rule', () => {
+  it('locks one email after repeated wrong passwords, without blocking others', async () => {
+    await reg('Lock Me', 'lockme@t.com'); await reg('Not Me', 'notme@t.com')
+    const login = (email, password) => api.post('/api/auth/login').send({ email, password })
+    for (let i = 0; i < 10; i++) assert.equal((await login('lockme@t.com', 'wrong-pass')).status, 401)
+    assert.equal((await login('lockme@t.com', 'secret123')).status, 429)
+    assert.equal((await login('notme@t.com', 'secret123')).status, 200)
+  })
+  it('counts a task as overdue only after its due day is over', () => {
+    const { isOverdue } = require('../utils/performance')
+    const t = { status: 'To Do', dueDate: new Date('2026-05-10T00:00:00Z') }
+    assert.equal(isOverdue(t, Date.parse('2026-05-10T18:00:00Z')), false)
+    assert.equal(isOverdue(t, Date.parse('2026-05-11T00:00:00Z')), true)
+    assert.equal(isOverdue({ ...t, status: 'Done' }, Date.parse('2026-06-01T00:00:00Z')), false)
+  })
+})

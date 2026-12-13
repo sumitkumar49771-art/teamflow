@@ -1,6 +1,8 @@
 // Work-completion analytics. Work is credited to the task's ASSIGNEE: a task counts as
 // "completed by X" when X is the assignee and its status is Done.
 const DAY = 864e5
+// a due date is stored as midnight UTC of that day: the task is late only once the whole day is over (same rule as the screens)
+const isOverdue = (t, now = Date.now()) => t.status !== 'Done' && !!t.dueDate && new Date(t.dueDate).getTime() + DAY <= now
 const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0)
 const id = (v) => String(v?._id || v || '')
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
@@ -19,7 +21,7 @@ function memberStats(user, tasks, projectNames, now = Date.now()) {
   const mine = tasks.filter((t) => id(t.assignee) === uid)
   const done = mine.filter((t) => t.status === 'Done')
   const open = mine.length - done.length
-  const overdue = mine.filter((t) => t.status !== 'Done' && t.dueDate && new Date(t.dueDate) < now).length
+  const overdue = mine.filter((t) => isOverdue(t, now)).length
   const dueDone = done.filter((t) => t.dueDate && t.completedAt)
   const onTime = dueDone.filter((t) => new Date(t.completedAt) < new Date(t.dueDate).getTime() + DAY).length
   const timed = done.filter((t) => t.completedAt && t.createdAt)
@@ -97,4 +99,4 @@ function personalInsights(m, teamRate) {
   return out.slice(0, 4)
 }
 
-module.exports = { buildPerformance, memberStats, personalInsights, verdict }
+module.exports = { buildPerformance, memberStats, personalInsights, verdict, isOverdue }
