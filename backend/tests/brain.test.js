@@ -37,6 +37,8 @@ test('company brain: approval, access, live data, history', async () => {
   assert.equal((await call(other, 'POST', '/brain/summary', { id: made.id })).code, 404)
   const live = await call(aman, 'POST', '/brain/ask', { question: 'overdue work', project: pid })
   assert.match(live.answer, /Fix login.*OVERDUE/)
+  await call(aman, 'POST', '/tasks', { title: 'Loose job' })
+  assert.match((await call(aman, 'POST', '/brain/ask', { question: 'my tasks' })).answer, /Loose job/)
   const d = new FormData(); d.append('title', 'DB'); d.append('text', 'MongoDB')
   const dec = await call(boss, 'POST', '/brain', d)
   assert.equal((await call(boss, 'PATCH', `/brain/${dec.id}`, { text: 'Postgres' })).code, 200)

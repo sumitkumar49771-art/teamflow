@@ -44,7 +44,7 @@ export default function Brain() {
         <h2 className={head}><Search size={16} className="text-indigo-600" />Ask</h2>
         <div className="flex gap-2"><input className={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Why did we choose this?" />
           <button className={btn} disabled={busy || !q.trim()} onClick={() => run(async () => setReply((await api.post('/brain/ask', { question: q, project })).data))}>Ask</button></div>
-        {reply && <><p className="whitespace-pre-wrap text-sm">{reply.answer}</p>
+        {reply && <><p className="whitespace-pre-wrap text-sm">{reply.answer.replace(/\*\*/g, '').replace(/^\s*\* /gm, '• ')}</p>
           {reply.sources.map((s) => <details key={s.n} className="text-xs text-slate-500"><summary>[{s.n}] {s.title} ({s.kind}{s.page ? `, page ${s.page}` : ''})</summary><p className="whitespace-pre-wrap">{s.snippet}</p></details>)}</>}
       </div>
       <div className={`${card} space-y-2`}>
