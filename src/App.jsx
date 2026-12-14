@@ -22,6 +22,7 @@ const AdminLogins = named(() => import('./pages/AdminPages'), 'AdminLogins')
 const Notifications = named(() => import('./pages/Insights'), 'Notifications')
 const Analytics = named(() => import('./pages/Insights'), 'Analytics')
 const Brain = lazy(() => import('./pages/Brain'))
+const Predictor = lazy(() => import('./pages/Predictor'))
 const Settings = lazy(() => import('./pages/Settings'))
 
 export default function App() {
@@ -60,6 +61,7 @@ function Routing({ me, pathname }) {
         <Route path="analytics" element={<Analytics />} />
         <Route path="chat" element={<AdminChat />} />
         <Route path="brain" element={<Brain />} />
+        <Route path="predictor" element={<Predictor />} />
         <Route path="settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/admin" replace />} />
@@ -76,6 +78,7 @@ function Routing({ me, pathname }) {
         <Route path="notifications" element={<Notifications />} />
         <Route path="analytics" element={<Analytics />} />
         <Route path="brain" element={<Brain />} />
+        <Route path="predictor" element={<Predictor />} />
         <Route path="settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

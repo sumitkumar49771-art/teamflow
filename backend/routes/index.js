@@ -37,6 +37,9 @@ userR.delete('/:id', authorize('admin'), users.remove)
 
 const projR = r(); projR.use(protect)
 projR.route('/').get(projects.list).post(validate(s.project), projects.create)
+const risk = require('../controllers/riskController')
+projR.get('/:id/risk', risk.get)
+projR.post('/:id/risk/advice', risk.advice)
 projR.post('/:id/leave', projects.leave)
 projR.route('/:id').get(projects.get).patch(validate(s.projectUpdate), projects.update).delete(projects.remove)
 

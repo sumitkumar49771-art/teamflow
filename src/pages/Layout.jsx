@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import { LayoutDashboard, FolderKanban, CheckSquare, Users, MessageSquare, Bell, BarChart3, Settings, Plus, LogOut, Menu, X, CheckCircle2, AlertCircle, Brain } from 'lucide-react'
+import { LayoutDashboard, FolderKanban, CheckSquare, Users, MessageSquare, Bell, BarChart3, Settings, Plus, LogOut, Menu, X, CheckCircle2, AlertCircle, Brain, Activity } from 'lucide-react'
 import { useMe, logout, clearToast, clearNotice } from '../store'
 import { PageLoader, useLeaving } from '../ui'
 import CommandPalette from './CommandPalette'
@@ -40,11 +40,11 @@ export default function Layout() {
   const unread = useSelector((s) => s.notifications.items.filter((n) => !n.read).length)
   const chatNew = useSelector((s) => s.notifications.items.filter((n) => !n.read && (n.link || '').startsWith('/chat')).length)
   const links = [
-    ['/', 'Dashboard', LayoutDashboard], ['/projects', 'Projects', FolderKanban], ['/brain', 'Company Brain', Brain], ['/tasks', 'My Tasks', CheckSquare, mine],
+    ['/', 'Dashboard', LayoutDashboard], ['/projects', 'Projects', FolderKanban], ['/brain', 'Company Brain', Brain], ['/predictor', 'Project Predictor', Activity], ['/tasks', 'My Tasks', CheckSquare, mine],
     ['/team', 'Team', Users], ['/chat', 'Chat', MessageSquare, chatNew], ['/notifications', 'Notifications', Bell, unread],
     ['/analytics', 'Analytics', BarChart3], ['/settings', 'Settings', Settings],
   ]
-  const tabs = [links[0], links[1], links[3], links[5]]
+  const tabs = [links[0], links[1], links[4], links[6]]
   return (
     <div className="flex min-h-screen">
       <aside className={`drawer aside-in ${open ? 'is-open' : ''} flex md:sticky md:top-0 md:h-screen w-64 md:w-56 shrink-0 flex-col overflow-y-auto bg-[#1b1f3b] text-slate-300 p-4 pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl md:shadow-none`}>
