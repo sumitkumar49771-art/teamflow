@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
+import { Brain as BrainIcon, FileText, Gavel, FolderKanban, Clock, Upload, Search, Lightbulb } from 'lucide-react'
 import { api } from '../api'
 import { useMe } from '../store'
 import { card } from '../ui'
 
-const input = 'w-full rounded-lg border border-slate-200 px-3 py-2 text-sm'
+const input = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm'
+const head = 'flex items-center gap-2 text-sm font-semibold'
 const btn = 'rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50'
 
 export default function Brain() {
@@ -27,33 +29,43 @@ export default function Brain() {
 
   return (
     <div className="space-y-4">
-      <div><h1 className="text-2xl font-bold">Company Brain</h1><p className="text-sm text-slate-500">Documents, decisions and answers with sources.</p></div>
+      <div className="rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-5 text-white shadow-lg">
+        <div className="flex items-center gap-3"><span className="rounded-xl bg-indigo-500/30 p-3"><BrainIcon size={28} /></span>
+          <div><h1 className="text-2xl font-bold text-white">Company Brain</h1><p className="text-sm text-indigo-200">Your team’s shared memory, with sources.</p></div></div>
+        <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">{stats.map(([k, v], i) => { const Icon = [FileText, Gavel, FolderKanban, Clock][i]; return (
+          <div key={k} className="rounded-xl border border-white/10 bg-white/5 p-3"><p className="flex items-center gap-2 text-xs text-indigo-200"><Icon size={14} />{k}</p><p className="mt-1 text-2xl font-bold">{v}</p></div>) })}</div>
+      </div>
       {msg && <p role="status" className="text-sm text-indigo-600">{msg}</p>}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{stats.map(([k, v]) => <div key={k} className={card}><p className="text-xs text-slate-500">{k}</p><p className="text-2xl font-bold">{v}</p></div>)}</div>
       <select aria-label="Project" className={input} value={project} onChange={(e) => setProject(e.target.value)}>
         <option value="">Whole company</option>{data.projects.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}
       </select>
       <div className={`${card} space-y-2`}>
-        <h2 className="text-sm font-semibold">Ask</h2>
+        <h2 className={head}><Search size={16} className="text-indigo-600" />Ask</h2>
         <div className="flex gap-2"><input className={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Why did we choose this?" />
           <button className={btn} disabled={busy || !q.trim()} onClick={() => run(async () => setReply((await api.post('/brain/ask', { question: q, project })).data))}>Ask</button></div>
         {reply && <><p className="whitespace-pre-wrap text-sm">{reply.answer}</p>
           {reply.sources.map((s) => <details key={s.n} className="text-xs text-slate-500"><summary>[{s.n}] {s.title} ({s.kind})</summary><p className="whitespace-pre-wrap">{s.snippet}</p></details>)}</>}
       </div>
       <div className={`${card} space-y-2`}>
-        <h2 className="text-sm font-semibold">Upload a document or record a decision</h2>
+        <h2 className={head}><Upload size={16} className="text-indigo-600" />Upload a document or record a decision</h2>
         <input className={input} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" />
         <textarea className={input} rows={3} value={text} disabled={!!file} onChange={(e) => setText(e.target.value)} placeholder="Decision: what was decided and why" />
-        <input type="file" key={file ? 'f' : 'empty'} accept=".pdf,.docx,.txt" className="text-sm" onChange={(e) => setFile(e.target.files[0] || null)} />
-        <button className={btn} disabled={busy || (!file && (!title.trim() || !text.trim()))} onClick={save}>Save</button>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-indigo-300 px-4 py-2 text-sm font-medium text-indigo-600 hover:bg-indigo-50 focus-within:ring-2 focus-within:ring-indigo-400">
+            <Upload size={16} />{file ? file.name : 'Choose PDF, DOCX or TXT'}
+            <input type="file" key={file ? 'f' : 'empty'} accept=".pdf,.docx,.txt" className="sr-only" onChange={(e) => setFile(e.target.files[0] || null)} />
+          </label>
+          {file && <button className="text-sm text-slate-500" onClick={() => setFile(null)}>Remove</button>}
+          <button className={`${btn} ml-auto`} disabled={busy || (!file && (!title.trim() || !text.trim()))} onClick={save}>{busy ? 'Please wait…' : 'Save'}</button>
+        </div>
       </div>
-      {data.gaps.length > 0 && <div className={card}><h2 className="text-sm font-semibold">Missing information</h2>{data.gaps.map((g, i) => <p key={i} className="text-sm text-slate-500">{g}</p>)}</div>}
+      {data.gaps.length > 0 && <div className={card}><h2 className={head}><Lightbulb size={16} className="text-indigo-600" />Missing information</h2>{data.gaps.map((g, i) => <p key={i} className="text-sm text-slate-500">{g}</p>)}</div>}
       <div className={card}>
-        <h2 className="text-sm font-semibold">Saved knowledge</h2>
+        <h2 className={head}><FileText size={16} className="text-indigo-600" />Saved knowledge</h2>
         {!data.items.length && <p className="text-sm text-slate-500">Nothing saved yet.</p>}
         {data.items.map((i) => (
           <div key={i._id} className="flex items-start gap-3 border-t border-slate-100 py-2 text-sm">
-            <div className="min-w-0 flex-1"><p className="font-medium">{i.title}</p><p className="truncate text-xs text-slate-500">{i.kind} · {i.status} · {i.createdBy?.name} · {i.preview}</p></div>
+            <div className="min-w-0 flex-1"><p className="font-medium">{i.title}</p><p className="truncate text-xs text-slate-500"><span className={`mr-2 rounded-full px-2 py-0.5 font-medium ${i.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>{i.status}</span>{i.kind} · {i.createdBy?.name} · {i.preview}</p></div>
             {admin && i.status === 'pending' && <button className="text-emerald-600" onClick={() => run(async () => { await api.patch(`/brain/${i._id}/approve`); await load() })}>Approve</button>}
             {(admin || (i.status === 'pending' && i.createdBy?._id === me.id)) && <button className="text-red-600" onClick={() => window.confirm('Delete this item?') && run(async () => { await api.delete(`/brain/${i._id}`); await load() })}>Delete</button>}
           </div>))}

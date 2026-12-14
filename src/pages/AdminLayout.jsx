@@ -1,13 +1,13 @@
 import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useSelector } from 'react-redux'
-import { LayoutDashboard, Users, FolderKanban, CheckSquare, BarChart3, MessageSquare, Settings, Menu, ShieldCheck, Zap, History } from 'lucide-react'
+import { LayoutDashboard, Users, FolderKanban, CheckSquare, BarChart3, MessageSquare, Settings, Menu, ShieldCheck, Zap, History, Brain } from 'lucide-react'
 import { api } from '../api'
 import { Toast } from './Layout'
 import { PageLoader } from '../ui'
 import { ProfileMenu, SidebarAccount } from './accountUi'
 
-const links = [['/admin', 'Dashboard', LayoutDashboard], ['/admin/users', 'Users', Users], ['/admin/logins', 'Login history', History], ['/admin/projects', 'Projects', FolderKanban], ['/admin/brain', 'Company Brain', FolderKanban],
+const links = [['/admin', 'Dashboard', LayoutDashboard], ['/admin/users', 'Users', Users], ['/admin/logins', 'Login history', History], ['/admin/projects', 'Projects', FolderKanban], ['/admin/brain', 'Company Brain', Brain],
   ['/admin/tasks', 'Tasks', CheckSquare], ['/admin/analytics', 'Analytics', BarChart3], ['/admin/chat', 'Chat', MessageSquare], ['/admin/settings', 'Settings', Settings]]
 
 export default function AdminLayout() {
