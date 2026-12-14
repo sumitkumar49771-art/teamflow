@@ -13,4 +13,11 @@ module.exports = mongoose.model('Workflow', new Schema({
   notifyUser: user,
   message: { type: String, default: '', maxlength: 200 },
   runs: { type: Number, default: 0 },
+  // builder graph (see utils/graph.js). Rules saved by the first editor have no nodes and are converted when read.
+  nodes: { type: [Schema.Types.Mixed], default: [] },
+  edges: { type: [Schema.Types.Mixed], default: [] },
+  triggerType: { type: String, default: '', index: true },
+  hookToken: { type: String, unique: true, sparse: true }, // secret part of the webhook and form addresses
+  nextRunAt: { type: Date, index: true }, // schedule trigger: when it fires next
+  lastRunAt: Date,
 }, { timestamps: true }))

@@ -42,6 +42,9 @@ projR.get('/:id/risk', risk.get)
 projR.post('/:id/risk/advice', risk.advice)
 const flow = require('../controllers/workflowController')
 projR.route('/:id/workflows').get(flow.list).post(flow.save).delete(flow.remove)
+projR.param('wid', checkId)
+projR.post('/:id/workflows/:wid/run', flow.run); projR.get('/:id/workflows/:wid/runs', flow.runs)
+projR.get('/:id/workflows/:wid/records', flow.records); projR.post('/:id/workflows/:wid/token', flow.token)
 projR.post('/:id/leave', projects.leave)
 projR.route('/:id').get(projects.get).patch(validate(s.projectUpdate), projects.update).delete(projects.remove)
 
@@ -91,4 +94,9 @@ brainR.patch('/:id', brain.update)
 brainR.patch('/:id/approve', brain.approve)
 brainR.delete('/:id', brain.remove)
 
-module.exports = { brainR, authR, userR, projR, taskR, notifR, chatR, anaR, aiR }
+// public addresses for webhook and form triggers: the token in the address is the secret
+const hooks = require('../controllers/hookController')
+const hookR = r(); hookR.post('/:token', hooks.webhook)
+const formR = r(); formR.get('/:token', hooks.formPage); formR.post('/:token', express.urlencoded({ extended: false, limit: '50kb' }), hooks.formSubmit)
+
+module.exports = { hookR, formR, brainR, authR, userR, projR, taskR, notifR, chatR, anaR, aiR }

@@ -58,6 +58,7 @@ exports.create = asyncHandler(async (req, res) => {
   const t = new Task({ ...req.body, status: undefined, createdBy: req.user._id })
   setStatus(t, req.body.status || 'To Do'); await t.save()
   await notify([t.assignee], `${req.user.name} assigned you "${t.title}"`, '/tasks', req.user.id)
+  await automation.created(t, req.user)
   res.status(201).json({ task: await load(t.id) })
 })
 exports.get = asyncHandler(async (req, res) => {

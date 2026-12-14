@@ -2,15 +2,18 @@ const Workflow = require('../models/Workflow')
 const Project = require('../models/Project')
 const Task = require('../models/Task')
 const { notify } = require('./notify')
+const engine = require('./engine')
+
+const isLegacy = { $or: [{ nodes: { $exists: false } }, { nodes: { $size: 0 } }] } // rules from the first editor, which have no blocks
 
 // Runs when a task is Done. Each rule fires once per task, even if the task is reopened.
-async function run(task, actor) {
+async function legacy(task, actor) {
   if (task.status !== 'Done' || !task.project) return
   try {
     const project = await Project.findById(task.project).lean()
     if (!project) return
     const team = [project.owner, ...project.members].map(String)
-    for (const r of await Workflow.find({ project: project._id, enabled: true })) {
+    for (const r of await Workflow.find({ project: project._id, enabled: true, ...isLegacy })) {
       if (r.titleHas && !task.title.toLowerCase().includes(r.titleHas.toLowerCase())) continue
       if (r.priority && r.priority !== task.priority) continue
       const claim = await Task.updateOne({ _id: task._id, automated: { $ne: r._id } }, { $addToSet: { automated: r._id } }, { timestamps: false })
@@ -25,4 +28,12 @@ async function run(task, actor) {
     }
   } catch (e) { console.error('Automation failed:', e.message) } // never block the task update itself
 }
-module.exports = { run }
+
+// called by the task and sign-up code; none of these may ever throw
+async function run(task, actor) {
+  await legacy(task, actor)
+  if (task.status === 'Done') await engine.onTask('task_done', task, actor)
+}
+const created = (task, actor) => engine.onTask('task_created', task, actor)
+const signup = (user) => engine.fire('user_signup', {}, { user: { id: String(user._id), name: user.name, email: user.email } })
+module.exports = { run, created, signup }

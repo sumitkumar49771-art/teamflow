@@ -1,0 +1,28 @@
+// Wakes up every 20 seconds: fires schedule triggers that are due and continues paused (Wait) paths.
+// While the server sleeps (Render's free plan) nothing runs; on wake-up the missed schedule fires once and waits catch up.
+const Workflow = require('../models/Workflow')
+const WorkflowJob = require('../models/WorkflowJob')
+const engine = require('./engine')
+const G = require('../utils/graph')
+
+let busy = false, timer = null
+async function tick() {
+  if (busy) return; busy = true
+  try {
+    const now = new Date()
+    for (const wf of await Workflow.find({ enabled: true, triggerType: 'schedule', nextRunAt: { $lte: now } }).limit(50)) {
+      const cfg = G.graphOf(wf).nodes.find((n) => n.type === 'schedule')?.config || {}
+      // claim by the old nextRunAt, so two servers never run the same schedule twice
+      const claim = await Workflow.updateOne({ _id: wf._id, nextRunAt: wf.nextRunAt }, { nextRunAt: G.nextRun(cfg, now) })
+      if (claim.modifiedCount) await (await engine.start(wf, { firedAt: now.toISOString() }))?.done
+    }
+    await WorkflowJob.updateMany({ status: 'running', updatedAt: { $lt: new Date(Date.now() - 10 * 6e4) } }, { status: 'pending' }) // a crash mid-run
+    for (let i = 0; i < 20; i++) {
+      const job = await WorkflowJob.findOneAndUpdate({ status: 'pending', resumeAt: { $lte: now } }, { status: 'running' }, { sort: { resumeAt: 1 } })
+      if (!job) break
+      await engine.resume(job).catch((e) => console.error('Resuming an automation failed:', e.message))
+    }
+  } catch (e) { console.error('Scheduler error:', e.message) } finally { busy = false }
+}
+const start = () => { if (!timer) { timer = setInterval(tick, 20000); timer.unref(); setTimeout(tick, 3000).unref() } }
+module.exports = { tick, start }

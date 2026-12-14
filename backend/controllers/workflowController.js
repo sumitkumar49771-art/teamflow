@@ -1,5 +1,12 @@
+const mongoose = require('mongoose')
 const Workflow = require('../models/Workflow')
+const WorkflowRun = require('../models/WorkflowRun')
+const WorkflowJob = require('../models/WorkflowJob')
+const WorkflowRecord = require('../models/WorkflowRecord')
 const Project = require('../models/Project')
+const engine = require('../services/engine')
+const email = require('../services/email')
+const G = require('../utils/graph')
 const { asyncHandler: h, httpError } = require('../utils/http')
 
 async function access(req, write) {
@@ -10,14 +17,57 @@ async function access(req, write) {
   if (!canEdit && (write || !people.some((u) => String(u._id) === req.user.id))) throw httpError(403, write ? 'Only the project owner or an admin can change automations' : 'You are not in this project')
   return { p, people, canEdit }
 }
+async function ownRule(req) {
+  const a = await access(req, true)
+  const wf = await Workflow.findOne({ _id: req.params.wid, project: a.p._id }); if (!wf) throw httpError(404, 'Automation not found')
+  return { ...a, wf }
+}
+// what the browser gets: always blocks and connections (rules from the first editor are converted), secrets only for editors
+function present(w, canEdit) {
+  const o = w.toObject ? w.toObject() : w; const g = G.graphOf(o)
+  // MongoDB drops empty objects, so a block without settings comes back without `config`: put it back
+  const nodes = g.nodes.map((n) => ({ ...n, config: { ...n.config, ...(!canEdit && n.type === 'http' && { headers: '' }) } }))
+  const r = { ...o, nodes, edges: g.edges, legacy: !(o.nodes && o.nodes.length) }
+  if (!canEdit) delete r.hookToken
+  return r
+}
 
 exports.list = h(async (req, res) => {
   const { p, people, canEdit } = await access(req)
-  res.json({ canEdit, people, rules: await Workflow.find({ project: p._id }).sort('-createdAt').lean() })
+  const rules = await Workflow.find({ project: p._id }).sort('-createdAt').lean()
+  res.json({ canEdit, isAdmin: req.user.role === 'admin', emailReady: email.configured(), people, rules: rules.map((r) => present(r, canEdit)) })
 })
+
+async function saveGraph(req, res, p, people) {
+  const b = req.body
+  if (!String(b.name || '').trim()) throw httpError(400, 'Give the automation a name')
+  const { nodes, edges, trigger } = G.normalize(b.nodes, b.edges)
+  const enabled = !!b.enabled, team = people.map((u) => String(u._id))
+  for (const n of nodes) {
+    const who = n.type === 'task' ? n.config.assignee : n.type === 'notify' ? n.config.user : ''
+    if (who && !team.includes(String(who))) throw httpError(400, 'Choose people from this project')
+  }
+  if (trigger.type === 'user_signup' && req.user.role !== 'admin') throw httpError(403, 'Only an admin can use the sign-up trigger')
+  if (enabled) {
+    const issue = G.firstProblem(nodes); if (issue) throw httpError(400, issue)
+    if (nodes.some((n) => n.type === 'email') && !email.configured()) throw httpError(400, 'Email is not set up on the server yet. Add SMTP_HOST (or RESEND_API_KEY) to backend/.env, or remove the email block')
+  }
+  const data = { project: p._id, name: String(b.name).trim().slice(0, 100), enabled, nodes, edges, triggerType: trigger.type, nextRunAt: enabled && trigger.type === 'schedule' ? G.nextRun(trigger.config) : null }
+  try {
+    let rule
+    if (b._id) {
+      rule = await Workflow.findOneAndUpdate({ _id: b._id, project: p._id }, data, { returnDocument: 'after', runValidators: true })
+      if (!rule) throw httpError(404, 'Automation not found')
+      if (!rule.hookToken) { rule.hookToken = G.newToken(); await rule.save() }
+    } else rule = await Workflow.create({ ...data, hookToken: G.newToken() })
+    res.json(present(rule, true))
+  } catch (e) { throw e.status ? e : httpError(400, 'Please check the values') }
+}
 
 exports.save = h(async (req, res) => {
   const { p, people } = await access(req, true)
+  if (req.body.nodes !== undefined) return saveGraph(req, res, p, people)
+  // the first editor's format: one fixed chain
   const b = req.body, data = { project: p._id }
   for (const k of ['name', 'enabled', 'titleHas', 'priority', 'taskTitle', 'assignee', 'dueDays', 'notifyUser', 'message']) if (b[k] !== undefined) data[k] = b[k] === '' && ['assignee', 'notifyUser'].includes(k) ? null : b[k]
   const inTeam = (id) => !id || people.some((u) => String(u._id) === String(id))
@@ -34,6 +84,38 @@ exports.save = h(async (req, res) => {
 
 exports.remove = h(async (req, res) => {
   const { p } = await access(req, true)
-  await Workflow.deleteOne({ _id: req.query.rule, project: p._id })
+  if (!mongoose.isValidObjectId(req.query.rule)) throw httpError(400, 'Invalid id')
+  const gone = await Workflow.deleteOne({ _id: req.query.rule, project: p._id })
+  if (gone.deletedCount) await Promise.all([WorkflowJob, WorkflowRun, WorkflowRecord].map((M) => M.deleteMany({ workflow: req.query.rule })))
   res.json({ ok: true })
+})
+
+// "Test run": really runs the blocks once, with sample data, even while the automation is still a draft
+exports.run = h(async (req, res) => {
+  const { wf } = await ownRule(req)
+  const trigger = G.graphOf(wf).nodes.find((n) => G.isTrigger(n.type))
+  const me = { id: String(req.user._id), name: req.user.name, email: req.user.email }
+  const fields = Object.fromEntries(G.formFields(trigger?.config || {}).map((f) => [f.key, `Sample ${f.label}`]))
+  const sample = { test: true, firedAt: new Date().toISOString(), user: me, fields, body: { example: 'value', items: ['one', 'two', 'three'] }, query: {},
+    task: { id: '', title: 'Sample task', description: 'A sample task for a test run', priority: 'High', status: 'Done', dueDate: '', assignee: { name: me.name, email: me.email } } }
+  const started = await engine.start(wf, sample, { test: true, actor: req.user })
+  if (!started) throw httpError(400, 'This automation has no trigger')
+  await started.done
+  res.json({ run: await WorkflowRun.findById(started.run._id).lean() })
+})
+exports.runs = h(async (req, res) => {
+  const { wf } = await ownRule(req)
+  res.json({ runs: await WorkflowRun.find({ workflow: wf._id }).sort('-startedAt').limit(15).lean() })
+})
+exports.records = h(async (req, res) => {
+  const { wf } = await ownRule(req)
+  const q = { workflow: wf._id, ...(req.query.table && { table: G.slug(req.query.table) }) }
+  const rows = await WorkflowRecord.find(q).sort('-createdAt').limit(25).lean()
+  const parse = (t) => { try { return JSON.parse(t) } catch { return {} } }
+  res.json({ total: await WorkflowRecord.countDocuments(q), records: rows.map((r) => ({ id: String(r._id), table: r.table, data: parse(r.json), createdAt: r.createdAt })) })
+})
+exports.token = h(async (req, res) => {
+  const { wf } = await ownRule(req)
+  wf.hookToken = G.newToken(); await wf.save()
+  res.json({ hookToken: wf.hookToken })
 })

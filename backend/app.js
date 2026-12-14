@@ -5,7 +5,7 @@ const cors = require('cors')
 const helmet = require('helmet')
 const compression = require('compression')
 const { notFound, errorHandler } = require('./middleware/error')
-const { authR, userR, projR, taskR, notifR, chatR, anaR, aiR, brainR } = require('./routes')
+const { authR, userR, projR, taskR, notifR, chatR, anaR, aiR, brainR, hookR, formR } = require('./routes')
 
 const app = express()
 // behind Render's proxy every request would look like it came from ONE ip: the admin brute-force lock (10 tries / ip) would then lock out everybody at once
@@ -16,6 +16,7 @@ app.use(compression(), helmet({ contentSecurityPolicy: false }), cors({ origin: 
 app.get('/api/health', (_req, res) => res.json({ ok: true }))
 app.use('/api/auth', authR); app.use('/api/users', userR); app.use('/api/projects', projR); app.use('/api/tasks', taskR)
 app.use('/api/brain', brainR)
+app.use('/api/hooks', hookR); app.use('/api/forms', formR)
 app.use('/api/notifications', notifR); app.use('/api/chat', chatR); app.use('/api/analytics', anaR); app.use('/api/ai', aiR)
 // One-place hosting: when the frontend has been built (npm run build -> ../dist), this server also serves it,
 // so website + API + chat live at one address.

@@ -30,6 +30,7 @@ exports.register = asyncHandler(async (req, res) => {
   const { name, email, password } = req.body
   if (await User.exists({ email })) throw httpError(409, 'Email already registered')
   const user = await User.create({ name, email, password, role: 'member' })
+  require('../services/automation').signup(user).catch(() => {}) // automations listening for sign-ups; never slows or breaks registering
   await record(req, user, 'signup'); send(res, user, 201)
 })
 exports.login = asyncHandler(async (req, res) => {
