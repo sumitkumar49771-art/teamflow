@@ -15,6 +15,7 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 *
 // chat accepts voice messages, photos, PDFs and Office/text documents (no SVG or HTML: those can carry scripts)
 const CHAT_TYPES = ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/aac', 'audio/x-m4a', 'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf', 'text/plain', 'text/csv', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation']
 const chatUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: (_r, f, cb) => cb(null, CHAT_TYPES.includes(String(f.mimetype).split(';')[0])) }) // browsers add ";codecs=opus" to recordings
+const brain = require('../controllers/brainController')
 const r = (...a) => { const x = express.Router(); x.param('id', checkId); return x }
 
 const authR = r()
@@ -76,4 +77,11 @@ aiR.post('/my-plan', aiC.myPlan)
 aiR.route('/help').get(aiC.helpHistory).delete(aiC.helpClear).post(validate(s.help), aiC.help) // any signed-in user: their own help chat
 aiR.delete('/help/:id', aiC.helpDeleteOne) // delete one message of your own help chat
 
-module.exports = { authR, userR, projR, taskR, notifR, chatR, anaR, aiR }
+const brainR = r(); brainR.use(protect)
+const docUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } })
+brainR.route('/').get(brain.list).post(docUpload.single('file'), brain.create)
+brainR.post('/ask', brain.ask)
+brainR.patch('/:id/approve', brain.approve)
+brainR.delete('/:id', brain.remove)
+
+module.exports = { brainR, authR, userR, projR, taskR, notifR, chatR, anaR, aiR }
