@@ -162,10 +162,11 @@ describe('projects + tasks', () => {
     assert.equal((await as('get', '/api/notifications', U.B.token)).body.notifications.length, 2) // T1 + T2 assignments
   })
   it('comments on tasks', async () => {
-    assert.equal((await as('post', `/api/tasks/${U.T2._id}/comments`, U.C.token).send({ text: '' })).status, 400)
-    await as('post', `/api/tasks/${U.T2._id}/comments`, U.C.token).send({ text: 'Looks good' })
+    assert.equal((await as('post', `/api/tasks/${U.T2._id}/comments`, U.B.token).send({ text: '' })).status, 400)
+    await as('post', `/api/tasks/${U.T2._id}/comments`, U.B.token).send({ text: 'Looks good' })
     const r = await as('get', `/api/tasks/${U.T2._id}/comments`, U.A.token)
-    assert.equal(r.body.comments.length, 1); assert.equal(r.body.comments[0].author.name, 'Amit Kumar')
+    assert.equal(r.body.comments.length, 1); assert.equal(r.body.comments[0].author.name, 'Priya S')
+    assert.equal((await as('get', `/api/tasks/${U.T2._id}/comments`, U.C.token)).status, 404) // not their project or task
   })
   it('task delete: only creator/manager', async () => {
     const t = (await as('post', '/api/tasks', U.B.token).send({ title: 'Temp' })).body.task
@@ -584,8 +585,9 @@ describe('access rules: who may change tasks, who may join a team chat, live soc
       assert.equal((await as('patch', `/api/tasks/${id}/move`, who.token).send({ status: 'Done' })).status, 403)
       assert.equal((await as('post', `/api/tasks/${id}/attachments`, who.token).attach('file', Buffer.from('%PDF'), { filename: 'a.pdf', contentType: 'application/pdf' })).status, 403)
     }
-    assert.equal((await as('get', `/api/tasks/${id}`, S.eve.token)).body.task.title, 'Owner task') // looking is unchanged: everyone still sees tasks
-    assert.ok((await as('get', '/api/tasks', S.eve.token)).body.tasks.some((t) => t._id === id))
+    assert.equal((await as('get', `/api/tasks/${id}`, S.eve.token)).status, 404) // a stranger cannot read it
+    assert.ok(!(await as('get', '/api/tasks', S.eve.token)).body.tasks.some((t) => t._id === id))
+    assert.equal((await as('get', `/api/tasks/${id}`, S.mate.token)).body.task.title, 'Owner task') // a teammate can
     assert.equal((await as('patch', `/api/tasks/${id}`, S.owner.token).send({ priority: 'Low' })).status, 200) // creator + owner
     assert.equal((await as('patch', `/api/tasks/${id}/move`, S.adm.token).send({ status: 'In Progress' })).status, 200) // admin
     const mine = (await as('post', '/api/tasks', S.owner.token).send({ title: 'For the mate', project: S.pid, assignee: S.mate.user.id })).body.task

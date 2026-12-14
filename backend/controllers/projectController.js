@@ -3,6 +3,7 @@ const Task = require('../models/Task')
 const Comment = require('../models/Comment')
 const { asyncHandler, httpError, escapeRegex } = require('../utils/http')
 const User = require('../models/User')
+const { projectFilter } = require('../utils/visibility')
 const { notify } = require('../services/notify')
 
 // task counts come from ONE grouped query (no task documents are downloaded, no loop over every task per project)
@@ -35,7 +36,7 @@ exports.list = asyncHandler(async (req, res) => {
   const f = {}
   if (req.query.status) f.status = req.query.status
   if (req.query.q) f.name = new RegExp(escapeRegex(String(req.query.q)), 'i')
-  const docs = await Project.find(f).populate('owner', 'name email').populate('members', 'name email').sort('-createdAt').lean()
+  const docs = await Project.find({ $and: [f, await projectFilter(req.user)] }).populate('owner', 'name email').populate('members', 'name email').sort('-createdAt').lean()
   res.json({ projects: await withProgress(docs) })
 })
 exports.create = asyncHandler(async (req, res) => {
@@ -44,7 +45,12 @@ exports.create = asyncHandler(async (req, res) => {
   await notify((await User.distinct('_id', { role: 'admin' })).map(String), `New project "${p.name}" created`, `/projects`, req.user.id)
   res.status(201).json({ project: (await withProgress([await find(p.id)]))[0] })
 })
-exports.get = asyncHandler(async (req, res) => res.json({ project: (await withProgress([await find(req.params.id)]))[0] }))
+exports.get = asyncHandler(async (req, res) => {
+  const p = await find(req.params.id)
+  // "not found", so that ids cannot be used to learn which projects exist
+  if (!await Project.exists({ $and: [{ _id: p._id }, await projectFilter(req.user)] })) throw httpError(404, 'Project not found')
+  res.json({ project: (await withProgress([p]))[0] })
+})
 exports.update = asyncHandler(async (req, res) => {
   const p = await find(req.params.id)
   if (!canEdit(p, req.user)) throw httpError(403, 'Only the owner or an admin can edit this project')

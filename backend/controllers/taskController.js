@@ -7,12 +7,14 @@ const { projectMembers } = require('../services/chat')
 const { asyncHandler, httpError, escapeRegex } = require('../utils/http')
 const { notify } = require('../services/notify')
 const { upload } = require('../services/cloudinary')
+const { taskFilter } = require('../utils/visibility')
 
 const load = (id) => Task.findById(id).populate('assignee', 'name email avatar').populate('project', 'name').populate('createdBy', 'name')
 const mustFind = async (id) => { const t = await Task.findById(id); if (!t) throw httpError(404, 'Task not found'); return t }
+const mustSee = async (id, user) => { if (!await Task.exists({ $and: [{ _id: id }, await taskFilter(user)] })) throw httpError(404, 'Task not found') }
 
 // ---- who may change what ----
-// Reading stays open to every signed-in member (unchanged). Changing is limited, because anyone who holds a task in a
+// Reading is limited by utils/visibility. Changing is limited, because anyone who holds a task in a
 // project also joins that project's team chat: putting work into a project is the same thing as letting someone into it.
 const isAdmin = (u) => u.role === 'admin'
 const isOwner = (p, u) => !!p && String(p.owner) === u.id
@@ -50,7 +52,7 @@ exports.list = asyncHandler(async (req, res) => {
   if (priority) f.priority = priority
   if (assignee) f.assignee = assignee === 'me' ? req.user._id : assignee
   if (q) f.title = new RegExp(escapeRegex(String(q)), 'i')
-  res.json({ tasks: await Task.find(f).select('-description -attachments').populate('assignee', 'name email avatar').populate('project', 'name').sort('-createdAt').lean() })
+  res.json({ tasks: await Task.find({ $and: [f, await taskFilter(req.user)] }).select('-description -attachments').populate('assignee', 'name email avatar').populate('project', 'name').sort('-createdAt').lean() })
 })
 exports.create = asyncHandler(async (req, res) => {
   const p = await projectFor(req.body.project, req.user)
@@ -62,6 +64,7 @@ exports.create = asyncHandler(async (req, res) => {
   res.status(201).json({ task: await load(t.id) })
 })
 exports.get = asyncHandler(async (req, res) => {
+  await mustSee(req.params.id, req.user)
   const t = await load(req.params.id); if (!t) throw httpError(404, 'Task not found'); res.json({ task: t })
 })
 exports.update = asyncHandler(async (req, res) => {
@@ -91,13 +94,14 @@ exports.remove = asyncHandler(async (req, res) => {
   await Comment.deleteMany({ task: t._id }); await t.deleteOne(); res.json({ message: 'Task deleted' })
 })
 exports.addComment = asyncHandler(async (req, res) => {
+  await mustSee(req.params.id, req.user)
   const t = await mustFind(req.params.id)
   const c = await (await Comment.create({ task: t._id, author: req.user._id, text: req.body.text })).populate('author', 'name')
   await notify([t.assignee, t.createdBy], `${req.user.name} commented on "${t.title}"`, '/tasks', req.user.id)
   res.status(201).json({ comment: c })
 })
 exports.comments = asyncHandler(async (req, res) => {
-  await mustFind(req.params.id)
+  await mustSee(req.params.id, req.user)
   res.json({ comments: await Comment.find({ task: req.params.id }).populate('author', 'name').sort('createdAt') })
 })
 exports.attach = asyncHandler(async (req, res) => {
