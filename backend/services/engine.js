@@ -15,6 +15,8 @@ const { allow } = require('../utils/limit')
 const G = require('../utils/graph')
 
 const EMAILS_PER_DAY = Number(process.env.EMAIL_DAILY_LIMIT) || 50
+// across all projects, because anyone can create more projects
+const EMAILS_PER_DAY_TOTAL = Number(process.env.EMAIL_DAILY_TOTAL) || 200
 const RECORDS_MAX = 5000
 const oid = (v) => new mongoose.Types.ObjectId(String(v))
 const host = (url) => { try { return new URL(url).host } catch { return 'the URL' } }
@@ -41,6 +43,8 @@ const EXEC = {
     const since = new Date(Date.now() - 864e5)
     const [{ n = 0 } = {}] = await WorkflowRun.aggregate([{ $match: { project: oid(env.wf.project), startedAt: { $gte: since } } }, { $group: { _id: null, n: { $sum: '$emails' } } }])
     if (n + env.run.emails + to.length > EMAILS_PER_DAY) throw new Error(`This project reached its limit of ${EMAILS_PER_DAY} automation emails a day`)
+    const [{ n: all = 0 } = {}] = await WorkflowRun.aggregate([{ $match: { startedAt: { $gte: since } } }, { $group: { _id: null, n: { $sum: '$emails' } } }])
+    if (all + env.run.emails + to.length > EMAILS_PER_DAY_TOTAL) throw new Error('The server reached its daily limit of automation emails')
     const via = await email.send({ to, subject, html: G.render(c.body, ctx, true) })
     env.run.emails += to.length
     return { message: `Emailed ${to.join(', ')} (${via})` }
