@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import NoProjects from './NoProjects'
 import { Background, Controls, MarkerType, ReactFlow, useEdgesState, useNodesState } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { ChevronDown, Copy, Play, RefreshCw, Search, Trash2, Workflow as FlowIcon } from 'lucide-react'
@@ -22,7 +23,7 @@ const reaches = (edges, from, to) => { const seen = new Set(); const go = (id) =
 const when = (d) => new Date(d).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 export default function Workflows() {
-  const [projects, setProjects] = useState([]); const [id, setId] = useState('')
+  const [projects, setProjects] = useState([]); const [id, setId] = useState(''); const [loaded, setLoaded] = useState(false)
   const [data, setData] = useState({ rules: [], people: [], canEdit: false, isAdmin: false, emailReady: false })
   const [nodes, setNodes, onNodesChange] = useNodesState([]); const [edges, setEdges, onEdgesChange] = useEdgesState([])
   const [meta, setMeta] = useState({ name: 'New automation', enabled: false }); const [base, setBase] = useState(null)
@@ -44,7 +45,7 @@ export default function Workflows() {
     if (fit) setTimeout(() => flow.current?.fitView({ padding: 0.3, maxZoom: 1 }), 80)
   }, [setNodes, setEdges])
   const load = (pid) => api.get(`/projects/${pid}/workflows`).then((r) => { setData(r.data); return r.data }).catch(fail)
-  useEffect(() => { api.get('/brain').then((r) => { setProjects(r.data.projects); setId(r.data.projects[0]?._id || '') }).catch(fail) }, [])
+  useEffect(() => { api.get('/brain').then((r) => { setProjects(r.data.projects); setId(r.data.projects[0]?._id || '') }).catch(fail).finally(() => setLoaded(true)) }, [])
   useEffect(() => { if (id) { open(null); load(id) } }, [id, open])
 
   const selNode = nodes.find((n) => n.id === sel); const trigger = nodes.find((n) => isTrigger(n.data.type))
@@ -121,6 +122,7 @@ export default function Workflows() {
   const lines = Math.max(json.split('\n').length, 3)
   const type = selNode?.data.type
 
+  if (!loaded || !projects.length) return <NoProjects title="TeamFlow Automations" loading={!loaded} error={loaded ? msg : ''} />
   return (
     <div className="overflow-hidden rounded-2xl border border-white/[.07] bg-[#12151a] text-slate-100">
       <header className="flex flex-wrap items-center gap-2 border-b border-white/[.07] px-4 py-3">
@@ -137,7 +139,7 @@ export default function Workflows() {
       {msg && <p role="status" className="border-b border-white/[.07] px-4 py-2 text-[13px] text-blue-300">{msg}</p>}
 
       <div className="grid gap-3 p-3 lg:grid-cols-[minmax(0,1fr)_320px] xl:h-[680px] xl:grid-cols-[210px_minmax(0,1fr)_320px]">
-        <aside className="rounded-xl border border-white/[.07] bg-[#16191f] p-3 lg:col-span-2 xl:col-span-1 xl:overflow-y-auto">
+        <aside className="order-2 rounded-xl border border-white/[.07] bg-[#16191f] p-3 lg:order-none lg:col-span-2 xl:col-span-1 xl:overflow-y-auto">
           <label className="relative block"><Search size={14} className="absolute left-2.5 top-2.5 text-slate-500" />
             <input aria-label="Search blocks" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" className="w-full rounded-md border border-white/10 bg-[#0f1217] py-2 pl-8 pr-2 text-[13px] placeholder:text-slate-500 focus:border-blue-500 focus:outline-none" /></label>
           {PALETTE.map(([cat, items]) => {
@@ -146,7 +148,7 @@ export default function Workflows() {
             return (
               <section key={cat} className="mt-4">
                 <button onClick={() => setShut({ ...shut, [cat]: !shut[cat] })} aria-expanded={!closed} className={`flex w-full items-center justify-between text-xs font-medium text-slate-300 ${ring}`}>{cat}<ChevronDown size={14} className={`transition-transform ${closed ? '-rotate-90' : ''}`} /></button>
-                {!closed && <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-6 lg:grid-cols-5 xl:grid-cols-3">
+                {!closed && <div className="mt-2 grid grid-cols-4 gap-1.5 sm:grid-cols-6 lg:grid-cols-5 xl:grid-cols-3">
                   {found.map(([label, Icon, tone, t, preset]) => {
                     const off = !data.canEdit || (SPEC[t].admin && !data.isAdmin)
                     return (
@@ -160,7 +162,7 @@ export default function Workflows() {
           <p className="mt-4 text-[11px] leading-snug text-slate-500">Click a block to add it under the selected one. Drag from a dot to connect blocks.</p>
         </aside>
 
-        <div className="h-[560px] overflow-hidden rounded-xl border border-white/[.07] bg-[#14171c] xl:h-full">
+        <div className="order-1 h-[420px] overflow-hidden lg:order-none lg:h-[560px] rounded-xl border border-white/[.07] bg-[#14171c] xl:h-full">
           <ReactFlow className="dark" style={{ background: 'transparent', colorScheme: 'dark' }} nodes={shown} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect}
             isValidConnection={valid} onNodeClick={(_e, n) => { setSel(n.id); setTab('block') }} onInit={(i) => { flow.current = i }} fitView fitViewOptions={{ padding: 0.3, maxZoom: 1 }} minZoom={0.4} maxZoom={1.6}
             nodesDraggable={data.canEdit} nodesConnectable={data.canEdit} deleteKeyCode={data.canEdit ? ['Backspace', 'Delete'] : null}>
@@ -168,7 +170,7 @@ export default function Workflows() {
           </ReactFlow>
         </div>
 
-        <aside className="flex min-h-[420px] flex-col rounded-xl border border-white/[.07] bg-[#16191f] xl:min-h-0">
+        <aside className="order-3 flex min-h-[420px] flex-col lg:order-none rounded-xl border border-white/[.07] bg-[#16191f] xl:min-h-0">
           <div role="tablist" className="flex border-b border-white/[.07] px-3 pt-2 text-[13px]">
             {[['block', 'Block'], ['runs', 'Runs']].map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`mr-4 border-b-2 pb-2 ${ring} ${tab === k ? 'border-blue-500 text-white' : 'border-transparent text-slate-400 hover:text-slate-200'}`}>{t}</button>)}
           </div>

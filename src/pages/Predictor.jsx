@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Download, FlaskConical, HeartPulse, Lightbulb, TrendingUp } from 'lucide-react'
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, PieChart, Pie, Cell } from 'recharts'
 import { api } from '../api'
+import NoProjects from './NoProjects'
 
 const colors = ['#f43f5e', '#fbbf24', '#3b82f6', '#a855f7']
 const scenarios = [['Add 1 person', 1, 0], ['Add 2 people', 2, 0], ['Extend deadline by 7 days', 0, 7], ['Add 2 people and 7 days', 2, 7]]
@@ -12,12 +13,12 @@ const tones = { High: 'text-red-400', Medium: 'text-amber-400', Low: 'text-emera
 const date = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not enough data')
 
 export default function Predictor() {
-  const [projects, setProjects] = useState([]); const [id, setId] = useState('')
+  const [projects, setProjects] = useState([]); const [id, setId] = useState(''); const [loaded, setLoaded] = useState(false)
   const [r, setR] = useState(null); const [add, setAdd] = useState(0); const [days, setDays] = useState(0)
   const [pick, setPick] = useState(1); const [advice, setAdvice] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
   const fail = (e) => setErr(e.response?.data?.message || 'Something went wrong')
 
-  useEffect(() => { api.get('/brain').then(({ data }) => { setProjects(data.projects); setId(data.projects[0]?._id || '') }).catch(fail) }, [])
+  useEffect(() => { api.get('/brain').then(({ data }) => { setProjects(data.projects); setId(data.projects[0]?._id || '') }).catch(fail).finally(() => setLoaded(true)) }, [])
   useEffect(() => { setAdd(0); setDays(0); setAdvice(''); setR(null) }, [id])
   useEffect(() => {
     if (!id) return
@@ -34,6 +35,7 @@ export default function Predictor() {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = `${name}-risk.txt`; a.click(); URL.revokeObjectURL(a.href)
   }
 
+  if (!loaded || !projects.length) return <NoProjects title="Project Failure Predictor" loading={!loaded} error={err} />
   const tone = tones[r?.level] || 'text-slate-400'
   const parts = r?.breakdown.filter((b) => b.value) || []
   return (
@@ -44,7 +46,7 @@ export default function Predictor() {
         {r && <button onClick={report} className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white hover:bg-white/10"><Download size={15} />Export report</button>}
       </div>
       {err && <p role="alert" className="text-sm text-red-400">{err}</p>}
-      {!projects.length && <p className="text-sm text-slate-400">Create or join a project to see its risk.</p>}
+      {!r && !err && <p role="status" className="text-sm text-slate-400">Calculating risk…</p>}
       {r && <>
         <div className="grid gap-4 xl:grid-cols-3">
           <div className={`rounded-2xl border p-5 shadow-lg ${r.level === 'High' ? 'border-red-500/50 bg-gradient-to-br from-red-950 to-slate-900 shadow-red-900/40' : 'border-indigo-400/20 bg-slate-900/80'}`}>
