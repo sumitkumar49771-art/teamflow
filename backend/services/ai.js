@@ -40,6 +40,21 @@ async function complete({ system, user, messages, maxTokens = 700 }) {
   return text
 }
 
+// Meaning-based search. Returns null when it is not available, so callers can fall back to keywords.
+async function embed(texts) {
+  if (!enabled()) return null
+  const name = `models/${process.env.EMBED_MODEL || 'gemini-embedding-001'}`
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${name}:batchEmbedContents`, {
+      method: 'POST', signal: AbortSignal.timeout(30000),
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
+      body: JSON.stringify({ requests: texts.map((t) => ({ model: name, content: { parts: [{ text: t }] }, outputDimensionality: 256 })) }),
+    })
+    if (!res.ok) { console.error(`Embedding error ${res.status}`); return null }
+    return (await res.json()).embeddings.map((e) => e.values)
+  } catch (e) { console.error('Embedding failed:', e.message); return null }
+}
+
 // Per-user hourly cap so a runaway client can't burn through the API budget.
 const hits = new Map(), LIMIT = 20, WINDOW = 36e5
 function limit(userId, max = LIMIT, bucket = 'ai') {
@@ -57,4 +72,4 @@ function parseJson(text) {
   try { return JSON.parse(text.slice(a, b + 1)) } catch { return null }
 }
 
-module.exports = { enabled, complete, limit, parseJson }
+module.exports = { enabled, embed, complete, limit, parseJson }

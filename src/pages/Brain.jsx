@@ -39,12 +39,13 @@ export default function Brain() {
       <select aria-label="Project" className={input} value={project} onChange={(e) => setProject(e.target.value)}>
         <option value="">Whole company</option>{data.projects.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}
       </select>
+      {project && <button className={btn} disabled={busy} onClick={() => run(async () => setReply((await api.post('/brain/summary', { project })).data))}>Summarise this project</button>}
       <div className={`${card} space-y-2`}>
         <h2 className={head}><Search size={16} className="text-indigo-600" />Ask</h2>
         <div className="flex gap-2"><input className={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Why did we choose this?" />
           <button className={btn} disabled={busy || !q.trim()} onClick={() => run(async () => setReply((await api.post('/brain/ask', { question: q, project })).data))}>Ask</button></div>
         {reply && <><p className="whitespace-pre-wrap text-sm">{reply.answer}</p>
-          {reply.sources.map((s) => <details key={s.n} className="text-xs text-slate-500"><summary>[{s.n}] {s.title} ({s.kind})</summary><p className="whitespace-pre-wrap">{s.snippet}</p></details>)}</>}
+          {reply.sources.map((s) => <details key={s.n} className="text-xs text-slate-500"><summary>[{s.n}] {s.title} ({s.kind}{s.page ? `, page ${s.page}` : ''})</summary><p className="whitespace-pre-wrap">{s.snippet}</p></details>)}</>}
       </div>
       <div className={`${card} space-y-2`}>
         <h2 className={head}><Upload size={16} className="text-indigo-600" />Upload a document or record a decision</h2>
@@ -65,7 +66,10 @@ export default function Brain() {
         {!data.items.length && <p className="text-sm text-slate-500">Nothing saved yet.</p>}
         {data.items.map((i) => (
           <div key={i._id} className="flex items-start gap-3 border-t border-slate-100 py-2 text-sm">
-            <div className="min-w-0 flex-1"><p className="font-medium">{i.title}</p><p className="truncate text-xs text-slate-500"><span className={`mr-2 rounded-full px-2 py-0.5 font-medium ${i.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>{i.status}</span>{i.kind} · {i.createdBy?.name} · {i.preview}</p></div>
+            <div className="min-w-0 flex-1"><p className="font-medium">{i.title}</p><p className="truncate text-xs text-slate-500"><span className={`mr-2 rounded-full px-2 py-0.5 font-medium ${i.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>{i.status}</span>{i.kind} · {i.createdBy?.name} · {i.preview}</p>
+              {i.history?.length > 0 && <details className="text-xs text-slate-500"><summary>History ({i.history.length})</summary>{i.history.map((v, n) => <p key={n}>{new Date(v.at).toLocaleDateString()}: {v.text} (changed by {v.by})</p>)}</details>}</div>
+            {i.status === 'approved' && <button className="text-indigo-600" disabled={busy} onClick={() => run(async () => { setReply((await api.post('/brain/summary', { id: i._id })).data); window.scrollTo({ top: 0, behavior: 'smooth' }) })}>Summary</button>}
+            {admin && i.kind === 'decision' && <button className="text-slate-600" onClick={() => { const t = window.prompt('Edit decision', i.text); if (t && t !== i.text) run(async () => { await api.patch(`/brain/${i._id}`, { text: t }); await load() }) }}>Edit</button>}
             {admin && i.status === 'pending' && <button className="text-emerald-600" onClick={() => run(async () => { await api.patch(`/brain/${i._id}/approve`); await load() })}>Approve</button>}
             {(admin || (i.status === 'pending' && i.createdBy?._id === me.id)) && <button className="text-red-600" onClick={() => window.confirm('Delete this item?') && run(async () => { await api.delete(`/brain/${i._id}`); await load() })}>Delete</button>}
           </div>))}

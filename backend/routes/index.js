@@ -81,6 +81,8 @@ const brainR = r(); brainR.use(protect)
 const docUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } })
 brainR.route('/').get(brain.list).post(docUpload.single('file'), brain.create)
 brainR.post('/ask', brain.ask)
+brainR.post('/summary', brain.summary)
+brainR.patch('/:id', brain.update)
 brainR.patch('/:id/approve', brain.approve)
 brainR.delete('/:id', brain.remove)
 
