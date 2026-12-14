@@ -7,7 +7,7 @@ import { Toast } from './Layout'
 import { PageLoader } from '../ui'
 import { ProfileMenu, SidebarAccount } from './accountUi'
 
-const links = [['/admin', 'Dashboard', LayoutDashboard], ['/admin/users', 'Users', Users], ['/admin/logins', 'Login history', History], ['/admin/projects', 'Projects', FolderKanban], ['/admin/brain', 'Company Brain', Brain], ['/admin/predictor', 'Project Predictor', Activity],
+const links = [['/admin', 'Dashboard', LayoutDashboard], ['/admin/users', 'Users', Users], ['/admin/logins', 'Login history', History], ['/admin/projects', 'Projects', FolderKanban], ['/admin/brain', 'Company Brain', Brain], ['/admin/predictor', 'Project Predictor', Activity], ['/admin/workflows', 'Automation', Zap],
   ['/admin/tasks', 'Tasks', CheckSquare], ['/admin/analytics', 'Analytics', BarChart3], ['/admin/chat', 'Chat', MessageSquare], ['/admin/settings', 'Settings', Settings]]
 
 export default function AdminLayout() {

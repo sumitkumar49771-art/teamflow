@@ -10,6 +10,7 @@ const schema = new Schema({
   status: { type: String, enum: ['To Do', 'In Progress', 'Review', 'Done'], default: 'To Do' },
   dueDate: Date,
   completedAt: Date,
+  automated: [{ type: Schema.Types.ObjectId }], // automations that already ran for this task
   attachments: [{ url: String, publicId: String, name: String }],
 }, { timestamps: true })
 schema.index({ assignee: 1, status: 1 }) // "my open tasks"

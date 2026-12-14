@@ -40,6 +40,8 @@ projR.route('/').get(projects.list).post(validate(s.project), projects.create)
 const risk = require('../controllers/riskController')
 projR.get('/:id/risk', risk.get)
 projR.post('/:id/risk/advice', risk.advice)
+const flow = require('../controllers/workflowController')
+projR.route('/:id/workflows').get(flow.list).post(flow.save).delete(flow.remove)
 projR.post('/:id/leave', projects.leave)
 projR.route('/:id').get(projects.get).patch(validate(s.projectUpdate), projects.update).delete(projects.remove)
 
