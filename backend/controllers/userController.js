@@ -5,7 +5,7 @@ const Notification = require('../models/Notification')
 const HelpMessage = require('../models/HelpMessage')
 const LoginLog = require('../models/LoginLog')
 const ChatRead = require('../models/ChatRead')
-const { asyncHandler, httpError, signToken } = require('../utils/http')
+const { asyncHandler, httpError } = require('../utils/http')
 const { upload } = require('../services/cloudinary')
 const live = require('../services/liveAccess')
 
@@ -27,9 +27,8 @@ exports.updateMe = asyncHandler(async (req, res) => {
 exports.changePassword = asyncHandler(async (req, res) => {
   const u = await User.findById(req.user._id).select('+password')
   if (!(await u.matches(req.body.current))) throw httpError(400, 'Current password is wrong')
-  u.password = req.body.next; u.tokenVersion = (u.tokenVersion || 0) + 1; await u.save()
-  live.signedOutElsewhere(u.id, String(req.get('x-socket-id') || ''))
-  res.json({ message: 'Password changed', token: signToken(u.id, u.tokenVersion) })
+  u.password = req.body.next; await u.save()
+  res.json({ message: 'Password changed' })
 })
 exports.setRole = asyncHandler(async (req, res) => {
   if (req.params.id === req.user.id) throw httpError(400, 'You cannot change your own role')

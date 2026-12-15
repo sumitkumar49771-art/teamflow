@@ -15,8 +15,6 @@ export const setAuthFailHandler = (f) => { onAuthFail = f }
 export const api = axios.create({ baseURL: API_URL })
 api.interceptors.request.use((c) => { const t = getToken(); if (t) c.headers.Authorization = `Bearer ${t}`; return c })
 api.interceptors.response.use((r) => r, (e) => {
-  // a request sent with an older token (just before a password change) must not sign this device out
-  const current = e.config?.headers?.Authorization === `Bearer ${getToken()}`
-  if (e.response?.status === 401 && current && getToken() && !/\/auth\/(login|register)/.test(e.config?.url || '')) onAuthFail()
+  if (e.response?.status === 401 && getToken() && !/\/auth\/(login|register)/.test(e.config?.url || '')) onAuthFail()
   return Promise.reject(e)
 })

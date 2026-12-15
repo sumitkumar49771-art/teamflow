@@ -1,6 +1,5 @@
 const jwt = require('jsonwebtoken')
 exports.httpError = (status, message) => Object.assign(new Error(message), { status })
 exports.asyncHandler = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next)
-// v ties the token to the current password (tokens from before this existed count as version 0, so nobody is signed out by the update)
-exports.signToken = (id, v = 0) => jwt.sign({ id, v }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES || '7d' })
+exports.signToken = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES || '7d' })
 exports.escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

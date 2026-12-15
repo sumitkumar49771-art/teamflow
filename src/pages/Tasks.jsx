@@ -69,16 +69,12 @@ function Card({ t, onEdit }) {
   )
 }
 
-const PAGE = 50
-
 function Column({ name, list, onAdd, onEdit }) {
   const { setNodeRef, isOver } = useDroppable({ id: name })
-  const [limit, setLimit] = useState(PAGE) // thousands of cards at once would freeze the page
   return (
     <div ref={setNodeRef} className={`min-h-44 w-[84%] shrink-0 snap-center rounded-xl p-2.5 transition-[background-color,box-shadow,transform] duration-200 sm:w-auto sm:shrink sm:min-h-40 sm:rounded-lg sm:p-2 ${tone[name]} ${isOver ? 'scale-[1.01] shadow-inner ring-2 ring-indigo-300' : ''}`}>
       <p className="text-xs font-semibold mb-2">{name} <span className="text-slate-400 ml-1">{list.length}</span></p>
-      <div className="flex flex-col gap-2">{list.length === 0 && <p className="rounded-lg border border-dashed border-slate-300/70 py-4 text-center text-[11px] text-slate-400">Drop a task here</p>}{list.slice(0, limit).map((t) => <Card key={t.id} t={t} onEdit={onEdit} />)}
-        {list.length > limit && <button type="button" onClick={() => setLimit(limit + PAGE)} className="rounded-md py-1.5 text-xs font-medium text-indigo-600 hover:bg-white/70">Show more ({list.length - limit})</button>}</div>
+      <div className="flex flex-col gap-2">{list.length === 0 && <p className="rounded-lg border border-dashed border-slate-300/70 py-4 text-center text-[11px] text-slate-400">Drop a task here</p>}{list.map((t) => <Card key={t.id} t={t} onEdit={onEdit} />)}</div>
       <button onClick={() => onAdd(name)} className="mt-2 flex w-full items-center gap-1 rounded-md px-1.5 py-1 text-xs text-indigo-600 hover:bg-white/70"><Plus size={12} /> Add Task</button>
     </div>
   )

@@ -46,7 +46,7 @@ export function AdminProjects() {
 
 export function AdminTasks() {
   const dispatch = useDispatch(); const tasks = useSelector((s) => s.tasks); const projects = useSelector((s) => s.projects); const team = useSelector((s) => s.team)
-  const [status, setStatus] = useState('All'); const [q, setQ] = useState(''); const [limit, setLimit] = useState(100)
+  const [status, setStatus] = useState('All'); const [q, setQ] = useState('')
   const list = tasks.filter((t) => (status === 'All' || t.col === status) && t.title.toLowerCase().includes(q.toLowerCase()))
   return (
     <>
@@ -57,7 +57,7 @@ export function AdminTasks() {
       </div>
       <div className={`${card} overflow-x-auto`}>
         <table className="w-full text-sm"><thead><tr className="text-left text-slate-500"><th className="pb-2">Task</th><th>Project</th><th>Assignee</th><th>Priority</th><th>Status</th><th>Due</th><th /></tr></thead>
-          <tbody>{list.slice(0, limit).map((t) => (
+          <tbody>{list.map((t) => (
             <tr key={t.id} className="border-t border-slate-100">
               <td className="py-2 font-medium">{t.title}</td><td>{projects.find((p) => p.id === t.project)?.name || '—'}</td><td>{team.find((m) => m.id === t.assignee)?.name || '—'}</td>
               <td>{t.priority}</td>
@@ -65,7 +65,6 @@ export function AdminTasks() {
               <td className={t.col !== 'Done' && t.due && t.due < today() ? 'text-red-500' : ''}>{fmt(t.due)}</td>
               <td><Del onClick={async () => (await ask(`"${t.title}" will be permanently deleted.`, { title: 'Delete task?', confirmLabel: 'Delete task' })) && dispatch(removeTask(t.id))} /></td></tr>))}
             {list.length === 0 && <tr><td colSpan={7} className="py-3 text-slate-500">No tasks found.</td></tr>}</tbody></table>
-        {list.length > limit && <button type="button" onClick={() => setLimit(limit + 100)} className="mt-3 w-full rounded-lg py-2 text-sm text-indigo-600 hover:bg-slate-50">Show more ({list.length - limit})</button>}
       </div>
     </>
   )

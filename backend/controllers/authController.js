@@ -23,7 +23,7 @@ const record = async (req, user, kind = 'login') => {
     await LoginLog.create({ user: user._id, name: user.name, email: user.email, role: user.role, kind, ip, device: deviceOf(req.headers['user-agent']) })
   } catch (e) { console.error('login log failed:', e.message) }
 }
-const send = (res, user, status = 200) => res.status(status).json({ token: signToken(user.id, user.tokenVersion), user })
+const send = (res, user, status = 200) => res.status(status).json({ token: signToken(user.id), user })
 
 // ---- user portal (members only) ----
 exports.register = asyncHandler(async (req, res) => {
