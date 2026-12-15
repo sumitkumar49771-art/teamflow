@@ -1,3 +1,7 @@
+# Netlify hosts ONLY the website. Before building, add this in Netlify > Site settings > Environment variables:
+#   VITE_API_URL = https://<your-render-service>.onrender.com/api
+# and add the Netlify address to CLIENT_URL on Render. Without it the site calls http://localhost:5000 and nothing loads.
+# (If you deploy everything on Render with render.yaml, Netlify is not needed.)
 [build]
   command = "npm run build"
   publish = "dist"

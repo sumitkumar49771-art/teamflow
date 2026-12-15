@@ -4,12 +4,13 @@ import { Provider } from 'react-redux'
 import { BrowserRouter } from 'react-router-dom'
 import { store } from './store'
 import App from './App'
+import ErrorBoundary from './ErrorBoundary'
 import './index.css'
 
 createRoot(document.getElementById('root')).render(
   <Provider store={store}>
     <BrowserRouter>
-      <App />
+      <ErrorBoundary scope="app"><App /></ErrorBoundary>
     </BrowserRouter>
   </Provider>
 )

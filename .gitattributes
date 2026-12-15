@@ -1,0 +1,11 @@
+# Keep line endings the same on Windows, Mac and Linux/Render, so Git stops showing every file as "modified".
+* text=auto eol=lf
+
+# Binary files: never touch
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.zip binary
+*.exe binary

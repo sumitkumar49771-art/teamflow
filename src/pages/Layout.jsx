@@ -8,6 +8,7 @@ import CommandPalette from './CommandPalette'
 import HeaderSearch from './HeaderSearch'
 import { NotificationBell } from './notifUi'
 import { ProfileMenu, SidebarAccount } from './accountUi'
+import ErrorBoundary from '../ErrorBoundary'
 
 const Item = ({ tone, icon: Icon, text, ms, onClose, role, leaving }) => (
   <div role={role} className={`anim-toast ${leaving ? 'is-leaving' : ''} relative flex w-full max-w-md items-start gap-2.5 overflow-hidden rounded-xl px-4 py-3 text-sm text-white shadow-xl ${tone}`}>
@@ -75,7 +76,7 @@ export default function Layout() {
         <Toast />
         <CommandPalette />
         {/* keyed on the route: every page change replays the entrance animation */}
-        <div key={pathname} className="page"><Suspense fallback={<PageLoader />}><div className="page-ready"><Outlet /></div></Suspense></div>
+        <div key={pathname} className="page"><ErrorBoundary scope="page"><Suspense fallback={<PageLoader />}><div className="page-ready"><Outlet /></div></Suspense></ErrorBoundary></div>
       </main>
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden">
         <div className="mx-auto grid max-w-md grid-cols-5">

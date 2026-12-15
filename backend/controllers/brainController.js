@@ -16,9 +16,10 @@ async function readFile(f) {
   const ext = f.originalname.split('.').pop().toLowerCase()
   try {
     if (ext === 'txt') return [f.buffer.toString('utf8')]
+    // new Uint8Array(...) hands the old pdf.js its own copy of the bytes: reading the upload buffer directly made small PDFs fail with "bad XRef entry"
     if (ext === 'pdf') { // keep each page apart so answers can cite page numbers
       const pages = []
-      await require('pdf-parse/lib/pdf-parse.js')(f.buffer, { pagerender: async (p) => { const t = (await p.getTextContent()).items.map((i) => i.str).join(' '); pages[p.pageIndex] = t; return t } })
+      await require('pdf-parse/lib/pdf-parse.js')(new Uint8Array(f.buffer), { pagerender: async (p) => { const t = (await p.getTextContent()).items.map((i) => i.str).join(' '); pages[p.pageIndex] = t; return t } })
       return pages
     }
     if (ext === 'docx') return [(await require('mammoth').extractRawText({ buffer: f.buffer })).value]

@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux'
 import { LayoutDashboard, Users, FolderKanban, CheckSquare, BarChart3, MessageSquare, Settings, Menu, ShieldCheck, Zap, History, Brain, Activity } from 'lucide-react'
 import { api } from '../api'
 import { Toast } from './Layout'
+import ErrorBoundary from '../ErrorBoundary'
 import { PageLoader } from '../ui'
 import { ProfileMenu, SidebarAccount } from './accountUi'
 
@@ -47,7 +48,7 @@ export default function AdminLayout() {
             <ProfileMenu settingsTo="/admin/settings" admin />
           </div>
         </header>
-        <div className="p-4 md:p-6"><Toast /><div key={pathname} className="page"><Suspense fallback={<PageLoader />}><div className="page-ready"><Outlet /></div></Suspense></div></div>
+        <div className="p-4 md:p-6"><Toast /><div key={pathname} className="page"><ErrorBoundary scope="page"><Suspense fallback={<PageLoader />}><div className="page-ready"><Outlet /></div></Suspense></ErrorBoundary></div></div>
       </main>
     </div>
   )

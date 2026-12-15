@@ -10,6 +10,8 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 20
+      - key: NODE_ENV
+        value: production # hides internal error text from users; the build above still installs dev tools (--include=dev)
       - key: VITE_API_URL
         value: /api
       - key: AI_MODEL
@@ -21,4 +23,10 @@ services:
       - key: ADMIN_CODE
         sync: false
       - key: GEMINI_API_KEY
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME # file uploads (avatars, chat files, task attachments): leave unset to keep uploads off
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
         sync: false

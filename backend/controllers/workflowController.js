@@ -78,7 +78,7 @@ exports.save = h(async (req, res) => {
   // the old format must not switch a block automation on, because that would skip the checks in saveGraph
   if (b._id && await Workflow.exists({ _id: b._id, project: p._id, 'nodes.0': { $exists: true } })) throw httpError(400, 'Open this automation in the builder to change it')
   try {
-    const rule = b._id ? await Workflow.findOneAndUpdate({ _id: b._id, project: p._id }, data, { new: true, runValidators: true }) : await Workflow.create(data)
+    const rule = b._id ? await Workflow.findOneAndUpdate({ _id: b._id, project: p._id }, data, { returnDocument: 'after', runValidators: true }) : await Workflow.create(data)
     if (!rule) throw httpError(404, 'Automation not found')
     res.json(rule)
   } catch (e) { throw e.status ? e : httpError(400, 'Please check the values') }
