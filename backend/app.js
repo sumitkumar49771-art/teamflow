@@ -24,7 +24,8 @@ const dist = path.join(__dirname, '..', 'dist')
 if (fs.existsSync(path.join(dist, 'index.html'))) {
   // build files have a hash in their name, so browsers may keep them for a year; index.html must always be re-checked
   app.use(express.static(dist, { setHeaders: (res, file) => res.setHeader('Cache-Control', /[\\/]assets[\\/]/.test(file) ? 'public, max-age=31536000, immutable' : 'no-cache') }))
-  app.get(/^\/(?!api\/|socket\.io\/).*/, (_req, res) => res.sendFile(path.join(dist, 'index.html')))
+  // a missing /assets/ file (old tab after a deploy) must be a 404, not the home page sent as a script
+  app.get(/^\/(?!api\/|socket\.io\/|assets\/).*/, (_req, res) => res.sendFile(path.join(dist, 'index.html')))
 }
 app.use(notFound, errorHandler)
 module.exports = app

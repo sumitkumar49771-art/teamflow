@@ -77,10 +77,10 @@ export default function Projects() {
               <div className="p-4">
                 <div className="flex items-start justify-between gap-2">
                   <p className="font-semibold">{p.name}</p>
-                  <span className="flex gap-2 text-slate-400">
+                  {(p.owner === me.id || me.access === 'admin') && <span className="flex gap-2 text-slate-400">
                     <button onClick={() => setModal(p)} aria-label={`Edit ${p.name}`} title="Edit" className="grid h-7 w-7 place-items-center rounded-md hover:bg-indigo-50 hover:text-indigo-600"><Pencil size={14} /></button>
-                    <button onClick={async () => (await ask(`"${p.name}" and all of its tasks will be permanently deleted.`, { title: 'Delete project?', confirmLabel: 'Delete project' })) && dispatch(removeProject(p.id))} aria-label={`Delete ${p.name}`} title="Delete" className="grid h-7 w-7 place-items-center rounded-md hover:bg-red-50 hover:text-red-500"><Trash2 size={14} /></button>
-                  </span>
+                    <button onClick={async () => (await ask(`"${p.name}" with all of its tasks, automations and team chat will be permanently deleted.`, { title: 'Delete project?', confirmLabel: 'Delete project' })) && dispatch(removeProject(p.id))} aria-label={`Delete ${p.name}`} title="Delete" className="grid h-7 w-7 place-items-center rounded-md hover:bg-red-50 hover:text-red-500"><Trash2 size={14} /></button>
+                  </span>}
                 </div>
                 <p className="text-sm text-slate-500 mb-2">{p.desc || 'No description'}</p>
                 <p className={`text-xs mb-2 ${statusTone[p.status]}`}>● {p.status}</p>

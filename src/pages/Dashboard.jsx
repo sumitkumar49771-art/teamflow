@@ -1,14 +1,14 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useSelector } from 'react-redux'
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
 import { Folder, CircleCheck, Clock, Hourglass, Trophy, Plus, ArrowRight, CalendarClock, Rocket, FolderPlus } from 'lucide-react'
 import { useMe } from '../store'
 import { Board } from './Tasks'
 import { MyProgress } from './Performance'
 import { DashChat } from './Chat'
-import { fmt, grad, progressOf, statusTone, today, weekly, Num, Bar, EmptyState } from '../ui'
+import { fmt, grad, progressOf, statusTone, today, weekly, Num, Bar, EmptyState, Skeleton } from '../ui'
 
+const DashTrend = lazy(() => import('./DashTrend')) // charts are the biggest download: the page shows without waiting for them
 const panel = 'bg-white rounded-2xl p-4 md:p-5 border border-slate-100 shadow-sm'
 const prioDot = { High: 'bg-red-500', Medium: 'bg-amber-400', Low: 'bg-emerald-500' }
 
@@ -124,16 +124,7 @@ export default function Dashboard() {
           <section className={panel}>
             <h2 className="mb-2 text-sm font-semibold">Project Analytics</h2>
             <div className="h-36">
-              <ResponsiveContainer>
-                <AreaChart data={wk} margin={{ left: -18, right: 8, top: 8 }}>
-                  <defs><linearGradient id="dash-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#6366f1" stopOpacity={0.35} /><stop offset="100%" stopColor="#6366f1" stopOpacity={0} /></linearGradient></defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef0f6" />
-                  <XAxis dataKey="w" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                  <YAxis allowDecimals={false} width={30} tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 12 }} />
-                  <Area type="monotone" dataKey="v" name="Completed" stroke="#6366f1" strokeWidth={2.5} fill="url(#dash-g)" dot={{ r: 3, fill: '#fff', strokeWidth: 2 }} />
-                </AreaChart>
-              </ResponsiveContainer>
+              <Suspense fallback={<Skeleton className="h-full w-full" />}><DashTrend data={wk} /></Suspense>
             </div>
             <div className="mt-3 flex items-center gap-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 p-3 text-xs text-white">
               {thisMonth ? <Trophy size={24} className="shrink-0 text-amber-300" /> : <Rocket size={24} className="shrink-0 text-amber-300" />}

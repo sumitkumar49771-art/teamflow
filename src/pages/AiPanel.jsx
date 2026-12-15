@@ -65,7 +65,7 @@ export default function AiAssistant() {
             <p className="mt-1 text-xs leading-relaxed text-slate-400">The report covers who is ahead, what is at risk and what to do this week.</p>
             <button onClick={report} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-700"><FileText size={15} /> Generate team report</button>
             {!live && status && (
-              <p className="mt-4 flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-left text-xs leading-relaxed text-amber-800"><KeyRound size={14} className="mt-0.5 shrink-0" /><span>Questions need an AI key. Add <code className="rounded bg-amber-100 px-1">ANTHROPIC_API_KEY</code> to <code className="rounded bg-amber-100 px-1">backend/.env</code> and restart the backend. Reports work without it.</span></p>)}
+              <p className="mt-4 flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-left text-xs leading-relaxed text-amber-800"><KeyRound size={14} className="mt-0.5 shrink-0" /><span>Questions need an AI key. Add <code className="rounded bg-amber-100 px-1">GEMINI_API_KEY</code> to <code className="rounded bg-amber-100 px-1">backend/.env</code> and restart the backend. Reports work without it.</span></p>)}
           </div>)}
         {msgs.map((m) => m.role === 'user' ? (
           <div key={m.id} className="anim-rise group ml-auto flex max-w-[85%] items-center gap-1.5">

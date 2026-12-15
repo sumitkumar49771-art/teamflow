@@ -6,7 +6,7 @@ import { Avatar, Field, ask, inputCls, btn, btn2, card } from '../ui'
 export default function Settings() {
   const dispatch = useDispatch(); const me = useMe()
   const [p, setP] = useState({ name: me.name, email: me.email }); const [pm, setPm] = useState('')
-  const [w, setW] = useState({ current: '', next: '' }); const [wm, setWm] = useState('')
+  const [w, setW] = useState({ current: '', next: '' }); const [wm, setWm] = useState(''); const [dm, setDm] = useState('')
   const saveProfile = async (e) => {
     e.preventDefault()
     try { await dispatch(updateProfile({ name: p.name.trim(), email: p.email.trim().toLowerCase() })).unwrap(); setPm('Profile saved ✔') } catch (err) { setPm(String(err)) }
@@ -33,7 +33,8 @@ export default function Settings() {
         </form>
         <div className={`${card} lg:col-span-2`}>
           <p className="font-semibold mb-3">Danger zone</p>
-          <button className={`${btn2} !text-red-600`} onClick={async () => (await ask('Your account and access will be permanently removed. This cannot be undone.', { title: 'Delete your account?', confirmLabel: 'Delete account' })) && dispatch(deleteAccount())}>Delete my account</button>
+          <button className={`${btn2} !text-red-600`} onClick={async () => (await ask('Your account and access will be permanently removed. This cannot be undone.', { title: 'Delete your account?', confirmLabel: 'Delete account' })) && dispatch(deleteAccount()).unwrap().catch((err) => setDm(String(err)))}>Delete my account</button>
+          {dm && <p role="alert" className="mt-2 text-sm text-red-600">{dm}</p>}
         </div>
       </div>
     </>

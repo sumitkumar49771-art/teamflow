@@ -76,7 +76,9 @@ describe('users + roles', () => {
   })
   it('changes password (wrong current → 400, then works)', async () => {
     assert.equal((await as('patch', '/api/users/me/password', U.C.token).send({ current: 'wrong', next: 'newpass123' })).status, 400)
-    assert.equal((await as('patch', '/api/users/me/password', U.C.token).send({ current: 'secret123', next: 'newpass123' })).status, 200)
+    const changed = await as('patch', '/api/users/me/password', U.C.token).send({ current: 'secret123', next: 'newpass123' })
+    assert.equal(changed.status, 200)
+    U.C.token = changed.body.token // the old token stops working on a password change; keep using the new one
     assert.equal((await api.post('/api/auth/login').send({ email: 'amit@t.com', password: 'newpass123' })).status, 200)
   })
   it('invalid id → 400, unknown id → 404', async () => {

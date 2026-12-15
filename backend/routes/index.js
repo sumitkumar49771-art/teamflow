@@ -4,6 +4,7 @@ const { protect, authorize } = require('../middleware/auth')
 const { validate, checkId } = require('../middleware/validate')
 const s = require('../utils/schemas')
 const { httpError } = require('../utils/http')
+const { allow } = require('../utils/limit')
 const auth = require('../controllers/authController')
 const users = require('../controllers/userController')
 const projects = require('../controllers/projectController')
@@ -11,15 +12,21 @@ const tasks = require('../controllers/taskController')
 const misc = require('../controllers/miscController')
 const aiC = require('../controllers/aiController')
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: (_r, f, cb) => cb(null, /^(image\/|application\/pdf)/.test(f.mimetype)) })
+// defParamCharset: without it, Hindi and other non-English file names arrive garbled
+const upload = multer({ defParamCharset: 'utf8', storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: (_r, f, cb) => cb(null, /^(image\/|application\/pdf)/.test(f.mimetype)) })
 // chat accepts voice messages, photos, PDFs and Office/text documents (no SVG or HTML: those can carry scripts)
 const CHAT_TYPES = ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/aac', 'audio/x-m4a', 'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf', 'text/plain', 'text/csv', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation']
-const chatUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: (_r, f, cb) => cb(null, CHAT_TYPES.includes(String(f.mimetype).split(';')[0])) }) // browsers add ";codecs=opus" to recordings
+const imageUpload = multer({ defParamCharset: 'utf8', storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: (_r, f, cb) => cb(null, /^image\//.test(f.mimetype)) })
+const chatUpload = multer({ defParamCharset: 'utf8', storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: (_r, f, cb) => cb(null, CHAT_TYPES.includes(String(f.mimetype).split(';')[0])) }) // browsers add ";codecs=opus" to recordings
 const brain = require('../controllers/brainController')
 const r = (...a) => { const x = express.Router(); x.param('id', checkId); return x }
 
+// limits against scripts. Sign-ups are counted per address, and a whole office can share one, so it is generous
+const limited = (name, max, ms, message, by = (req) => req.user.id) => (req, _res, next) => (allow(`${name}:${by(req)}`, max, ms) ? next() : next(httpError(429, message)))
+const signupLimit = limited('signup', Number(process.env.SIGNUP_LIMIT) || 100, 36e5, 'Too many new accounts from this network. Try again in an hour.', (req) => req.ip)
+const fileLimit = limited('file', 20, 60000, 'You are sending files too fast. Please wait a moment.') // checked BEFORE the upload is stored
 const authR = r()
-authR.post('/register', validate(s.register), auth.register)
+authR.post('/register', signupLimit, validate(s.register), auth.register)
 authR.post('/login', validate(s.login), auth.login)
 authR.post('/admin/register', validate(s.adminRegister), auth.adminRegister)
 authR.post('/admin/login', validate(s.login), auth.adminLogin)
@@ -30,7 +37,7 @@ userR.get('/', users.list)
 userR.get('/logins', authorize('admin'), users.logins)
 userR.patch('/me', validate(s.profile), users.updateMe)
 userR.patch('/me/password', validate(s.password), users.changePassword)
-userR.post('/me/avatar', upload.single('file'), users.avatar)
+userR.post('/me/avatar', imageUpload.single('file'), users.avatar)
 userR.delete('/me', users.removeMe)
 userR.patch('/:id/role', authorize('admin'), validate(s.role), users.setRole)
 userR.delete('/:id', authorize('admin'), users.remove)
@@ -69,7 +76,7 @@ chatR.get('/admin/search', adminOnly, misc.adminSearch)
 chatR.delete('/admin/groups/:projectId', adminOnly, misc.adminClearGroup)
 chatR.get('/messages', misc.messages); chatR.post('/messages', validate(s.message), misc.sendMessage)
 chatR.delete('/messages/:id', misc.deleteMessage)
-chatR.post('/messages/upload', chatUpload.single('file'), misc.sendFile)
+chatR.post('/messages/upload', fileLimit, chatUpload.single('file'), misc.sendFile)
 chatR.post('/seen', validate(s.seen), misc.seen)
 chatR.post('/messages/:id/reactions', validate(s.reaction), misc.reactMessage)
 
@@ -86,7 +93,7 @@ aiR.route('/help').get(aiC.helpHistory).delete(aiC.helpClear).post(validate(s.he
 aiR.delete('/help/:id', aiC.helpDeleteOne) // delete one message of your own help chat
 
 const brainR = r(); brainR.use(protect)
-const docUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } })
+const docUpload = multer({ defParamCharset: 'utf8', storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } })
 brainR.route('/').get(brain.list).post(docUpload.single('file'), brain.create)
 brainR.post('/ask', brain.ask)
 brainR.post('/summary', brain.summary)

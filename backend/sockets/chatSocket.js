@@ -10,9 +10,9 @@ exports.initSockets = (server) => {
   setIo(io)
   io.use(async (socket, next) => {
     try {
-      const { id } = jwt.verify(socket.handshake.auth?.token, process.env.JWT_SECRET)
+      const { id, v = 0 } = jwt.verify(socket.handshake.auth?.token, process.env.JWT_SECRET)
       const user = await User.findById(id)
-      if (!user) throw new Error('no user')
+      if (!user || v !== (user.tokenVersion || 0)) throw new Error('no user')
       socket.user = user; next()
     } catch { next(new Error('Unauthorized')) }
   })
@@ -30,18 +30,20 @@ exports.initSockets = (server) => {
       if (u.role === 'admin') socket.join('admins'); else socket.leave('admins')
       return u
     }
-    socket.on('message', async (payload, ack) => {
+    socket.on('message', async (payload, reply) => {
+      const ack = typeof reply === 'function' ? reply : () => {}
       try {
         const data = schemas.message.parse(payload)
         const user = await current()
         const msg = await saveMessage(user, await resolveChannel(user, data), data.text)
-        await deliver(io, msg); ack?.({ ok: true, message: msg })
-      } catch (e) { ack?.({ ok: false, error: e.message }) }
+        await deliver(io, msg); ack({ ok: true, message: msg })
+      } catch (e) { ack({ ok: false, error: e.message }) }
     })
     const me = socket.user
     ;(async () => {
       try {
         const ids = await mates(me)
+        if (socket.disconnected) return // closed while we were loading: counting it now would leave them "online" forever
         socket.emit('presence:init', me.role === 'admin' ? [...online.keys()] : ids.filter((id) => online.has(id))) // admins see everyone
         const n = (online.get(me.id) || 0) + 1; online.set(me.id, n); socket.counted = true
         if (n === 1) tell(ids, { id: me.id, online: true })

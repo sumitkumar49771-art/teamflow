@@ -7,7 +7,9 @@ export const btn = 'bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-me
 export const btn2 = 'border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-sm rounded-lg px-3 py-2 inline-flex items-center gap-1.5 hover:-translate-y-px active:translate-y-0'
 export const btnDanger = 'bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg px-3 py-2 inline-flex items-center gap-1.5 shadow-sm shadow-red-500/25 hover:-translate-y-px active:translate-y-0'
 export const card = 'bg-white rounded-xl p-4 border border-slate-100 shadow-sm'
-export const today = () => new Date().toISOString().slice(0, 10)
+// the date on the person's own calendar (toISOString gives yesterday in India until 5:30 am)
+export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+export const today = () => dayKey()
 export const fmt = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '')
 export const clock = (d) => new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 export const initials = (n = '?') => n.split(' ').map((x) => x[0]).join('').slice(0, 2).toUpperCase()
@@ -114,14 +116,19 @@ export const EmptyState = ({ icon: Icon, title, text, children }) => (
   </div>
 )
 // full-screen branded loader (first load) and an inline one (page chunks)
-export const Splash = () => (
+export const Splash = () => {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 5000); return () => clearTimeout(t) }, [])
+  return (
   <div className="grid min-h-screen place-items-center" role="status" aria-label="Loading TeamFlow">
     <div className="flex flex-col items-center gap-4">
       <span className="breathe grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-lg font-bold text-white">TF</span>
       <span className="flex items-center gap-2 text-sm text-slate-500"><Loader2 size={15} className="spinner" /> Loading your workspace…</span>
+      {slow && <span className="max-w-xs text-center text-xs text-slate-400">The server is starting up. This can take up to a minute.</span>}
     </div>
   </div>
-)
+  )
+}
 export const PageLoader = () => (
   <div className="flex flex-col gap-4 py-2" role="status" aria-label="Loading page">
     <Skeleton className="h-8 w-48" /><Skeleton className="h-4 w-72 max-w-full" />

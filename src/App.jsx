@@ -5,7 +5,7 @@ import { boot, startSession } from './store'
 import Layout from './pages/Layout'
 import AdminLayout from './pages/AdminLayout'
 import Auth from './pages/Auth'
-import { Splash, ConfirmHost } from './ui'
+import { Splash, ConfirmHost, btn } from './ui'
 // pages load when they are first opened, so the first screen downloads far less code
 const named = (load, key) => lazy(() => load().then((m) => ({ default: m[key] })))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
@@ -28,10 +28,19 @@ const Settings = lazy(() => import('./pages/Settings'))
 
 export default function App() {
   const dispatch = useDispatch(); const { pathname } = useLocation()
-  const { user: me, ready } = useSelector((s) => s.auth)
+  const { user: me, ready, offline } = useSelector((s) => s.auth)
   useEffect(() => { dispatch(boot()) }, [dispatch])
   useEffect(() => { if (me?.id) dispatch(startSession()) }, [me?.id, dispatch])
   if (!ready) return <Splash />
+  if (offline) return (
+    <div role="alert" className="grid min-h-screen place-items-center px-4 text-center">
+      <div>
+        <p className="font-semibold text-slate-800">Cannot reach the server</p>
+        <p className="mt-1 text-sm text-slate-500">You are still signed in. Check your internet connection and try again.</p>
+        <button type="button" onClick={() => dispatch(boot())} className={`${btn} mt-4`}>Try again</button>
+      </div>
+    </div>
+  )
 
   // keyed on who is signed in: login -> dashboard (and logout -> login) fades the whole screen in
   const shell = !me ? 'guest' : me.access === 'admin' ? 'admin' : 'user'

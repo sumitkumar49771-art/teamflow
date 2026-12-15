@@ -71,7 +71,7 @@ exports.update = asyncHandler(async (req, res) => {
   const { t, p } = await forChange(req.params.id, req.user); const b = req.body; const prev = String(t.assignee || '')
   const moving = !!b.project && String(b.project) !== String(t.project || '')
   const target = moving ? await projectFor(b.project, req.user) : p // moving a task into another project needs a place on that team
-  const assignee = b.assignee || t.assignee
+  const assignee = b.assignee === undefined ? t.assignee : b.assignee // null = unassign: nobody to check
   if (assignee && (moving || (b.assignee && String(b.assignee) !== prev))) await checkAssignee(target, assignee, req.user)
   const { status, ...rest } = b; Object.assign(t, rest)
   if (status && status !== t.status) setStatus(t, status)

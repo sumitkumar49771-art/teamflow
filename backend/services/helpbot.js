@@ -1,5 +1,5 @@
 // In-app help assistant ("AI Help" in Chat). Two layers:
-//  1. KNOWLEDGE + helpSystem(): what the AI model is told about TeamFlow (used when ANTHROPIC_API_KEY is set).
+//  1. KNOWLEDGE + helpSystem(): what the AI model is told about TeamFlow (used when GEMINI_API_KEY is set).
 //  2. faqAnswer(): keyword-based answers so the help works even with no AI key, or when the AI service fails.
 // Keep both in sync with the real app: only describe things TeamFlow actually does.
 

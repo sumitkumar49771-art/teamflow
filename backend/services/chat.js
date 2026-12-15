@@ -4,6 +4,7 @@ const Project = require('../models/Project')
 const Task = require('../models/Task')
 const User = require('../models/User')
 const { notify } = require('./notify')
+const { allow } = require('../utils/limit')
 const { httpError } = require('../utils/http')
 const { REACTIONS } = require('../utils/schemas')
 const cloud = require('./cloudinary')
@@ -73,7 +74,7 @@ const resolveForAdmin = async (admin, { channel, to }, mode) => {
   if (pm) { if (!(await Project.exists({ _id: pm[1] }))) throw httpError(404, 'Project not found'); return `project:${pm[1]}` }
   if (DM.test(channel || '')) {
     if (mode === 'write' && !channel.split('_').includes(admin.id)) throw httpError(403, "Admins can read other people's private chats but only write in their own")
-    return channel
+    return exports.dmKey(...channel.toLowerCase().split('_')) // one chat per pair, whichever order the ids arrive in
   }
   throw httpError(400, 'Unknown chat')
 }
@@ -87,7 +88,7 @@ exports.resolveChannel = async (user, { channel, to }, mode = 'write') => {
   }
   if (DM.test(channel || '') && channel.split('_').includes(String(user.id))) {
     await assertTeammate(user, channel.split('_').find((id) => id !== String(user.id)))
-    return channel
+    return exports.dmKey(...channel.split('_')) // one chat per pair, whichever order the ids arrive in
   }
   throw httpError(403, 'No access to this channel')
 }
@@ -124,6 +125,7 @@ exports.publicAttachment = (m) => (m.deletedForAll || !m.attachment?.url ? undef
 // ticks are for the sender only: who got it and who opened it
 exports.statusFor = (m, viewerId) => (String(m.sender?._id || m.sender) === String(viewerId) ? { deliveredTo: (m.deliveredTo || []).map(String), seenBy: (m.seenBy || []).map(String) } : {})
 exports.saveMessage = async (user, channel, text, attachment) => {
+  if (!allow(`msg:${user.id}`, 60, 60000)) throw httpError(429, 'You are sending messages too fast. Please wait a moment.')
   const m = await Message.create({ channel, sender: user._id, text, ...(attachment ? { attachment } : {}) })
   await (channel.startsWith('project:') ? notifyProject(user, channel) : notifyDm(user, channel))
   return { id: m.id, channel, text, attachment: exports.publicAttachment(m), createdAt: m.createdAt, reactions: [], sender: { id: user.id, name: user.name } }

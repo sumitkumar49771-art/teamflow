@@ -4,7 +4,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { Ban, Bell, BellOff, Check, CheckCheck, ChevronDown, Download, FileText, Hash, Mic, Paperclip, Send, Smile, Sparkles, Trash2 } from 'lucide-react'
 import { useMe, loadMessages, sendMessage, sendFile, addTask, deleteMessage, reactMessage, markRead } from '../store'
 import { api } from '../api'
-import { Avatar, Field, Modal, ask as confirmAsk, btn, clock, inputCls, card } from '../ui'
+import { Avatar, Field, Modal, ask as confirmAsk, btn, clock, dayKey, inputCls, card } from '../ui'
 import { Rich } from './AiPanel'
 import { useApi } from './Performance'
 
@@ -35,7 +35,7 @@ function Ticks({ m, others }) {
 function TaskFromMessage({ m, project, members, me, onClose }) {
   const dispatch = useDispatch()
   const base = (m.text || m.attachment?.name || 'Follow up').replace(/\s+/g, ' ').trim()
-  const [f, setF] = useState({ title: base.slice(0, 100), assignee: members.some((x) => x.id === me.id) ? me.id : '', priority: 'Medium', due: new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10) })
+  const [f, setF] = useState({ title: base.slice(0, 100), assignee: members.some((x) => x.id === me.id) ? me.id : '', priority: 'Medium', due: dayKey(new Date(Date.now() + 3 * 864e5)) })
   const submit = async (e) => {
     e.preventDefault(); if (!f.title.trim()) return
     const r = await dispatch(addTask({ title: f.title.trim(), project, assignee: f.assignee || null, priority: f.priority, col: 'To Do', due: f.due, desc: `From chat, ${m.sender.name}: "${base.slice(0, 400)}"` }))
@@ -109,7 +109,12 @@ export function ChatBox({ channel, height = 'h-96', others = 1, readOnly = false
     setBusy(false)
     if (r.meta.requestStatus === 'fulfilled') setText('')
   }
-  const send = () => { const v = text.trim(); if (!v) return; dispatch(sendMessage({ channel, text: v, tmpId: `tmp-${Date.now()}`, me: { id: me.id, name: me.name } })); setText(''); setPick(false) }
+  const send = async () => {
+    const v = text.trim(); if (!v) return
+    setText(''); setPick(false)
+    const r = await dispatch(sendMessage({ channel, text: v, tmpId: `tmp-${Date.now()}`, me: { id: me.id, name: me.name } }))
+    if (r.meta.requestStatus === 'rejected') setText((now) => now || v) // not sent: give the words back
+  }
   const del = async (m, scope) => {
     setMenu(null)
     if (scope === 'all' && !(await confirmAsk('This message will be removed for everyone in this chat.', { title: 'Delete message?', confirmLabel: 'Delete for everyone' }))) return
@@ -185,7 +190,7 @@ export function ChatBox({ channel, height = 'h-96', others = 1, readOnly = false
           </>)}
         <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} aria-label="Send a photo or file" title="Photo or file (max 5 MB)" className="grid w-9 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-50">{busy ? <span className="text-[10px]">…</span> : <Paperclip size={16} />}</button>
         <button type="button" onClick={() => setPick((p) => !p)} aria-label="Add emoji" className="grid w-9 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50"><Smile size={16} /></button>
-        <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} placeholder="Type a message..." className={inputCls} />
+        <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && send()} maxLength={2000} placeholder="Type a message..." className={inputCls} />
         <button onClick={startRec} disabled={busy} aria-label="Record a voice message" title="Voice message" className="grid w-9 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-50"><Mic size={16} /></button>
         <button onClick={send} disabled={!text.trim()} aria-label="Send" title="Send" className="bg-indigo-600 text-white rounded-lg px-3 disabled:opacity-40"><Send size={15} /></button>
       </div>)}

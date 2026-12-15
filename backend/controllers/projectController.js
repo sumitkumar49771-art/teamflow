@@ -5,6 +5,23 @@ const { asyncHandler, httpError, escapeRegex } = require('../utils/http')
 const User = require('../models/User')
 const { projectFilter } = require('../utils/visibility')
 const { notify } = require('../services/notify')
+const Workflow = require('../models/Workflow')
+const WorkflowRun = require('../models/WorkflowRun')
+const WorkflowJob = require('../models/WorkflowJob')
+const WorkflowRecord = require('../models/WorkflowRecord')
+const Message = require('../models/Message')
+const ChatRead = require('../models/ChatRead')
+const Notification = require('../models/Notification')
+const cloud = require('../services/cloudinary')
+
+// everything that only exists because the project does: automations (they would keep running) and the team chat
+const removeLeftovers = async (projectId) => {
+  const channel = `project:${projectId}`
+  const files = await Message.find({ channel, 'attachment.publicId': { $exists: true } }).select('attachment').lean()
+  await Promise.all([Workflow, WorkflowRun, WorkflowJob, WorkflowRecord].map((M) => M.deleteMany({ project: projectId })))
+  await Promise.all([Message.deleteMany({ channel }), ChatRead.deleteMany({ channel }), Notification.deleteMany({ link: `/chat?room=${channel}` })])
+  await Promise.all(files.map((m) => cloud.remove(m.attachment.publicId, m.attachment.resourceType)))
+}
 
 // task counts come from ONE grouped query (no task documents are downloaded, no loop over every task per project)
 const withProgress = async (docs) => {
@@ -66,7 +83,7 @@ exports.remove = asyncHandler(async (req, res) => {
   const p = await find(req.params.id)
   if (!canEdit(p, req.user)) throw httpError(403, 'Only the owner or an admin can delete this project')
   const ids = (await Task.find({ project: p._id }).select('_id')).map((t) => t._id)
-  await Comment.deleteMany({ task: { $in: ids } }); await Task.deleteMany({ project: p._id }); await p.deleteOne()
+  await Comment.deleteMany({ task: { $in: ids } }); await Task.deleteMany({ project: p._id }); await removeLeftovers(p._id); await p.deleteOne()
   res.json({ message: 'Project and its tasks deleted' })
 })
 exports.leave = asyncHandler(async (req, res) => {
