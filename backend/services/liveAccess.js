@@ -8,3 +8,8 @@ exports.roleChanged = (id, role) => {
 }
 // deleted account: close every open connection it has
 exports.accountRemoved = (id) => { getIo()?.in(`user:${id}`).disconnectSockets(true) }
+// password changed: close this account's other connections (keepId = the tab that made the change)
+exports.signedOutElsewhere = (id, keepId) => {
+  const io = getIo(); if (!io) return
+  const all = io.in(`user:${id}`); (keepId ? all.except(keepId) : all).disconnectSockets(true)
+}

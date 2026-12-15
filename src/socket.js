@@ -9,3 +9,6 @@ export const connectSocket = (token, handlers) => {
   Object.entries(handlers).forEach(([event, fn]) => s.on(event, fn))
   return s
 }
+export const socketId = () => s?.id || ''
+// used when the connection reconnects later
+export const setSocketToken = (token) => { if (s) s.auth = { token } }

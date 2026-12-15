@@ -7,6 +7,7 @@ const mongoose = require('mongoose')
 const { MongoMemoryServer } = require('mongodb-memory-server')
 const { io: connect } = require('socket.io-client')
 process.env.JWT_SECRET = 'test-secret'
+process.env.SIGNUP_LIMIT = '25' // small, so the limit itself can be tested
 const server = require('../server')
 const chat = require('../services/chat')
 const cloud = require('../services/cloudinary')
@@ -83,4 +84,37 @@ test('a tab closed while connecting does not leave the person "online" forever',
 
 test('a missing build file is a 404, not the home page', { skip: !fs.existsSync(path.join(__dirname, '..', '..', 'dist', 'index.html')) }, async () => {
   assert.equal((await fetch(`${root}/assets/old-AbC123.js`)).status, 404)
+})
+
+test('changing the password signs out every other device, not this one', async () => {
+  const email = 'devices@t.com', password = 'Passw0rd!23'
+  const first = (await call(null, 'POST', '/auth/register', { name: 'two devices', email, password })).data.token
+  const phone = (await call(null, 'POST', '/auth/login', { email, password })).data.token
+  const socket = connect(root, { auth: { token: phone }, transports: ['websocket'], reconnection: false })
+  await new Promise((res, rej) => { socket.on('connect', res); socket.on('connect_error', rej) })
+  const dropped = new Promise((res) => socket.on('disconnect', res))
+  const changed = await call(first, 'PATCH', '/users/me/password', { current: password, next: 'NewPassw0rd!' })
+  assert.equal(changed.code, 200)
+  assert.equal(await dropped, 'io server disconnect')
+  assert.equal((await call(phone, 'GET', '/auth/me')).code, 401)
+  assert.equal((await call(first, 'GET', '/auth/me')).code, 401)
+  assert.equal((await call(changed.data.token, 'GET', '/auth/me')).code, 200)
+  const again = connect(root, { auth: { token: phone }, transports: ['websocket'], reconnection: false })
+  await new Promise((res, rej) => { again.on('connect', () => rej(new Error('old token accepted'))); again.on('connect_error', res) })
+  again.close()
+})
+
+test('one person cannot flood a chat', async () => {
+  const a = await reg(), b = await reg()
+  const pid = (await call(a.token, 'POST', '/projects', { name: 'Flood', members: [b.id] })).data.project._id
+  const codes = []
+  for (let i = 0; i < 65; i++) codes.push((await call(a.token, 'POST', '/chat/messages', { channel: `project:${pid}`, text: `m${i}` })).code)
+  assert.equal(codes.filter((c) => c === 201).length, 60)
+  assert.equal(codes.at(-1), 429)
+})
+
+test('sign-ups from one address are limited', async () => {
+  let last
+  for (let i = 0; i < 40 && last !== 429; i++) last = (await call(null, 'POST', '/auth/register', { name: 'bot', email: `bot${i}@t.com`, password: 'Passw0rd!23' })).code
+  assert.equal(last, 429)
 })

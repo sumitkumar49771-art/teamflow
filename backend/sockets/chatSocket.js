@@ -10,9 +10,9 @@ exports.initSockets = (server) => {
   setIo(io)
   io.use(async (socket, next) => {
     try {
-      const { id } = jwt.verify(socket.handshake.auth?.token, process.env.JWT_SECRET)
+      const { id, v = 0 } = jwt.verify(socket.handshake.auth?.token, process.env.JWT_SECRET)
       const user = await User.findById(id)
-      if (!user) throw new Error('no user')
+      if (!user || v !== (user.tokenVersion || 0)) throw new Error('no user')
       socket.user = user; next()
     } catch { next(new Error('Unauthorized')) }
   })

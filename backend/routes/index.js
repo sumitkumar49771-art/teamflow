@@ -4,6 +4,7 @@ const { protect, authorize } = require('../middleware/auth')
 const { validate, checkId } = require('../middleware/validate')
 const s = require('../utils/schemas')
 const { httpError } = require('../utils/http')
+const { allow } = require('../utils/limit')
 const auth = require('../controllers/authController')
 const users = require('../controllers/userController')
 const projects = require('../controllers/projectController')
@@ -20,8 +21,12 @@ const chatUpload = multer({ defParamCharset: 'utf8', storage: multer.memoryStora
 const brain = require('../controllers/brainController')
 const r = (...a) => { const x = express.Router(); x.param('id', checkId); return x }
 
+// limits against scripts. Sign-ups are counted per address, and a whole office can share one, so it is generous
+const limited = (name, max, ms, message, by = (req) => req.user.id) => (req, _res, next) => (allow(`${name}:${by(req)}`, max, ms) ? next() : next(httpError(429, message)))
+const signupLimit = limited('signup', Number(process.env.SIGNUP_LIMIT) || 100, 36e5, 'Too many new accounts from this network. Try again in an hour.', (req) => req.ip)
+const fileLimit = limited('file', 20, 60000, 'You are sending files too fast. Please wait a moment.') // checked BEFORE the upload is stored
 const authR = r()
-authR.post('/register', validate(s.register), auth.register)
+authR.post('/register', signupLimit, validate(s.register), auth.register)
 authR.post('/login', validate(s.login), auth.login)
 authR.post('/admin/register', validate(s.adminRegister), auth.adminRegister)
 authR.post('/admin/login', validate(s.login), auth.adminLogin)
@@ -71,7 +76,7 @@ chatR.get('/admin/search', adminOnly, misc.adminSearch)
 chatR.delete('/admin/groups/:projectId', adminOnly, misc.adminClearGroup)
 chatR.get('/messages', misc.messages); chatR.post('/messages', validate(s.message), misc.sendMessage)
 chatR.delete('/messages/:id', misc.deleteMessage)
-chatR.post('/messages/upload', chatUpload.single('file'), misc.sendFile)
+chatR.post('/messages/upload', fileLimit, chatUpload.single('file'), misc.sendFile)
 chatR.post('/seen', validate(s.seen), misc.seen)
 chatR.post('/messages/:id/reactions', validate(s.reaction), misc.reactMessage)
 

@@ -1,7 +1,7 @@
 import { configureStore, createSlice, createAsyncThunk, combineReducers, isRejected, isAnyOf } from '@reduxjs/toolkit'
 import { useSelector } from 'react-redux'
 import { api, setToken, getToken, setAuthFailHandler } from './api'
-import { connectSocket, disconnectSocket } from './socket'
+import { connectSocket, disconnectSocket, socketId, setSocketToken } from './socket'
 
 export const COLS = ['To Do', 'In Progress', 'Review', 'Done']
 export const ACCESS = ['admin', 'member']
@@ -55,7 +55,10 @@ export const removeTask = T('tasks/remove', async (id) => { await api.delete(`/t
 export const setRole = T('team/role', async ({ id, role }) => nUser((await api.patch(`/users/${id}/role`, { role })).data.user))
 export const removeMember = T('team/remove', async (id) => { await api.delete(`/users/${id}`); return id })
 export const updateProfile = T('auth/profile', async (b) => nUser((await api.patch('/users/me', b)).data.user))
-export const setPassword = T('auth/password', async (b) => { await api.patch('/users/me/password', b) })
+export const setPassword = T('auth/password', async (b) => {
+  const { data } = await api.patch('/users/me/password', b, { headers: { 'x-socket-id': socketId() } })
+  setToken(data.token); setSocketToken(data.token) // every other device is signed out; this one carries on
+})
 export const deleteAccount = T('auth/delete', async (_a, dispatch) => { await api.delete('/users/me'); dispatch(logout()) })
 export const markAllRead = T('notifs/readAll', async () => { await api.patch('/notifications/read-all') })
 export const clearNotifications = T('notifs/clear', async () => { await api.delete('/notifications') })
@@ -96,6 +99,8 @@ export const startSession = () => (dispatch) => {
   let connected = false
   connectSocket(getToken(), {
     connect: () => { if (connected) dispatch(resync()); connected = true },
+    // the server closed the connection (password changed or account removed): this check signs the device out
+    disconnect: (reason) => { if (reason === 'io server disconnect') api.get('/auth/me').catch(() => {}) },
     message: (m) => dispatch(chatSlice.actions.addMessage(m)),
     'message:deleted': (m) => dispatch(chatSlice.actions.markDeleted(m)),
     'message:reaction': (m) => dispatch(chatSlice.actions.setReactions(m)),

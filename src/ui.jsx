@@ -116,14 +116,19 @@ export const EmptyState = ({ icon: Icon, title, text, children }) => (
   </div>
 )
 // full-screen branded loader (first load) and an inline one (page chunks)
-export const Splash = () => (
+export const Splash = () => {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 5000); return () => clearTimeout(t) }, [])
+  return (
   <div className="grid min-h-screen place-items-center" role="status" aria-label="Loading TeamFlow">
     <div className="flex flex-col items-center gap-4">
       <span className="breathe grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-lg font-bold text-white">TF</span>
       <span className="flex items-center gap-2 text-sm text-slate-500"><Loader2 size={15} className="spinner" /> Loading your workspace…</span>
+      {slow && <span className="max-w-xs text-center text-xs text-slate-400">The server is starting up. This can take up to a minute.</span>}
     </div>
   </div>
-)
+  )
+}
 export const PageLoader = () => (
   <div className="flex flex-col gap-4 py-2" role="status" aria-label="Loading page">
     <Skeleton className="h-8 w-48" /><Skeleton className="h-4 w-72 max-w-full" />
