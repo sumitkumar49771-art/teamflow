@@ -113,6 +113,48 @@ test('one person cannot flood a chat', async () => {
   assert.equal(codes.at(-1), 429)
 })
 
+test('older chat messages can be loaded, a page at a time', async () => {
+  const a = await reg(), b = await reg()
+  const pid = (await call(a.token, 'POST', '/projects', { name: 'Long chat', members: [b.id] })).data.project._id
+  const Message = require('../models/Message'); const start = Date.now() - 1e6
+  await Message.insertMany(Array.from({ length: 130 }, (_, i) => ({ channel: `project:${pid}`, sender: a.id, text: `old ${i}`, createdAt: new Date(start + i * 1000) })))
+  const first = (await call(b.token, 'GET', `/chat/messages?channel=project:${pid}`)).data.messages
+  assert.equal(first.length, 100); assert.equal(first.at(-1).text, 'old 129'); assert.equal(first[0].text, 'old 30')
+  const older = (await call(b.token, 'GET', `/chat/messages?channel=project:${pid}&before=${first[0].createdAt}`)).data.messages
+  assert.equal(older.length, 30); assert.equal(older[0].text, 'old 0'); assert.equal(older.at(-1).text, 'old 29')
+})
+
+test('while the database is unreachable the API answers 503 at once and health says so', async () => {
+  const state = Object.getOwnPropertyDescriptor(mongoose.connection, 'readyState')
+  Object.defineProperty(mongoose.connection, 'readyState', { get: () => 0, configurable: true })
+  try {
+    const t = Date.now()
+    assert.equal((await call(null, 'GET', '/tasks')).code, 503)
+    assert.ok(Date.now() - t < 1000)
+    const h = await (await fetch(`${root}/api/health`)).json()
+    assert.deepEqual([h.ok, h.db], [true, 'down'])
+  } finally { delete mongoose.connection.readyState; if (state) Object.defineProperty(mongoose.connection, 'readyState', state) }
+  assert.equal((await (await fetch(`${root}/api/health`)).json()).db, 'up')
+})
+
+test('progress numbers change the moment a task changes, even though the read is shared', async () => {
+  const boss = (await call(null, 'POST', '/auth/admin/register', { name: 'Boss', email: 'cache@t.com', password: 'Passw0rd!23', adminCode: process.env.ADMIN_CODE || (process.env.ADMIN_CODE = 'x') })).data
+  const a = await reg()
+  const pid = (await call(a.token, 'POST', '/projects', { name: 'Cache' })).data.project._id
+  const mine = async () => (await call(a.token, 'GET', '/analytics/me')).data.me
+  const total = async () => (await call(boss.token, 'GET', '/analytics/summary')).data
+  const before = await total(); await mine()
+  const t1 = (await call(a.token, 'POST', '/tasks', { title: 'one', project: pid, assignee: a.id })).data.task._id
+  assert.equal((await total()).totalTasks, before.totalTasks + 1)
+  const open = (await mine()).assigned
+  await call(a.token, 'PATCH', `/tasks/${t1}/move`, { status: 'Done' })
+  assert.equal((await total()).completed, before.completed + 1)
+  assert.equal((await mine()).done, 1); assert.equal((await mine()).assigned, open)
+  await call(a.token, 'DELETE', `/tasks/${t1}`)
+  assert.equal((await total()).totalTasks, before.totalTasks)
+})
+
+// keep last: it uses up every sign-up this process is allowed
 test('sign-ups from one address are limited', async () => {
   let last
   for (let i = 0; i < 40 && last !== 429; i++) last = (await call(null, 'POST', '/auth/register', { name: 'bot', email: `bot${i}@t.com`, password: 'Passw0rd!23' })).code

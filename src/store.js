@@ -62,6 +62,7 @@ export const setPassword = T('auth/password', async (b) => {
 export const deleteAccount = T('auth/delete', async (_a, dispatch) => { await api.delete('/users/me'); dispatch(logout()) })
 export const markAllRead = T('notifs/readAll', async () => { await api.patch('/notifications/read-all') })
 export const clearNotifications = T('notifs/clear', async () => { await api.delete('/notifications') })
+export const loadOlder = T('chat/older', async ({ channel, before }) => (await api.get('/chat/messages', { params: { channel, before } })).data.messages)
 export const loadMessages = T('chat/load', async (channel) => (await api.get('/chat/messages', { params: { channel } })).data.messages)
 export const sendMessage = T('chat/send', async ({ channel, text }) => (await api.post('/chat/messages', { channel, text })).data.message)
 // scope 'me' hides it only for me; 'all' (sender only) turns it into "This message was deleted" for everyone
@@ -184,6 +185,7 @@ const chatSlice = createSlice({
   },
   extraReducers: (b) => b
     .addCase(loadMessages.fulfilled, (s, { payload, meta }) => { s[meta.arg] = payload })
+    .addCase(loadOlder.fulfilled, (s, { payload, meta }) => { const have = new Set((s[meta.arg.channel] || []).map((m) => m.id)); s[meta.arg.channel] = [...payload.filter((m) => !have.has(m.id)), ...(s[meta.arg.channel] || [])] })
     // the message shows up the moment you press send (grey clock), and is swapped for the real one when the server answers
     .addCase(sendMessage.pending, (s, { meta: { arg } }) => { if (arg.tmpId) pushMsg(s, { id: arg.tmpId, channel: arg.channel, text: arg.text, createdAt: new Date().toISOString(), sender: arg.me, reactions: [], pending: true }) })
     .addCase(sendMessage.rejected, (s, { meta: { arg } }) => { if (arg.tmpId) s[arg.channel] = (s[arg.channel] || []).filter((m) => m.id !== arg.tmpId) })

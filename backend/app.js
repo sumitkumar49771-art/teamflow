@@ -2,6 +2,7 @@ const express = require('express')
 const path = require('path')
 const fs = require('fs')
 const cors = require('cors')
+const mongoose = require('mongoose')
 const helmet = require('helmet')
 const compression = require('compression')
 const { notFound, errorHandler } = require('./middleware/error')
@@ -13,7 +14,11 @@ app.set('trust proxy', Number(process.env.TRUST_PROXY ?? 1))
 // CLIENT_URL can hold several addresses separated by commas, e.g. "https://my.netlify.app,http://localhost:5173"
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean)
 app.use(compression(), helmet({ contentSecurityPolicy: false }), cors({ origin: allowedOrigins }), express.json({ limit: '1mb' }))
-app.get('/api/health', (_req, res) => res.json({ ok: true }))
+// ok = the server is running (Render uses this, so it stays 200 during a short database blip instead of restarting the server); db = whether the database is reachable
+const dbUp = () => mongoose.connection.readyState === 1
+app.get('/api/health', (_req, res) => res.json({ ok: true, db: dbUp() ? 'up' : 'down' }))
+// database unreachable: answer at once instead of making every request wait 10 seconds. It reconnects by itself.
+app.use('/api', (_req, res, next) => (dbUp() ? next() : res.status(503).json({ message: 'The database is reconnecting. Please try again in a moment.' })))
 app.use('/api/auth', authR); app.use('/api/users', userR); app.use('/api/projects', projR); app.use('/api/tasks', taskR)
 app.use('/api/brain', brainR)
 app.use('/api/hooks', hookR); app.use('/api/forms', formR)

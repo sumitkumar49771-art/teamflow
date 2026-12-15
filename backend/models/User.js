@@ -14,4 +14,5 @@ schema.pre('save', async function () {
 })
 schema.methods.matches = function (plain) { return bcrypt.compare(plain, this.password) }
 schema.set('toJSON', { transform: (_d, r) => { delete r.password; delete r.__v; delete r.tokenVersion; r.id = String(r._id); return r } })
+require('../utils/snapshot').watch(schema) // progress screens cache their read; any change clears it
 module.exports = mongoose.model('User', schema)

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { Ban, Bell, BellOff, Check, CheckCheck, ChevronDown, Download, FileText, Hash, Mic, Paperclip, Send, Smile, Sparkles, Trash2 } from 'lucide-react'
-import { useMe, loadMessages, sendMessage, sendFile, addTask, deleteMessage, reactMessage, markRead } from '../store'
+import { useMe, loadMessages, loadOlder, sendMessage, sendFile, addTask, deleteMessage, reactMessage, markRead } from '../store'
 import { api } from '../api'
 import { Avatar, Field, Modal, ask as confirmAsk, btn, clock, dayKey, inputCls, card } from '../ui'
 import { Rich } from './AiPanel'
@@ -66,7 +66,16 @@ export function ChatBox({ channel, height = 'h-96', others = 1, readOnly = false
   const [text, setText] = useState(''); const [menu, setMenu] = useState(null); const [pick, setPick] = useState(false); const [taskFor, setTaskFor] = useState(null); const [busy, setBusy] = useState(false); const [note, setNote] = useState(''); const end = useRef(null); const fileRef = useRef(null)
   const [rec, setRec] = useState(null); const recorder = useRef(null); const chunks = useRef([]); const timer = useRef(null); const startedAt = useRef(0); const cancelled = useRef(false)
   useEffect(() => { dispatch(loadMessages(channel)) }, [channel, dispatch])
-  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [msgs.length])
+  const [noMore, setNoMore] = useState(false); const [older, setOlder] = useState(false)
+  useEffect(() => { setNoMore(false) }, [channel])
+  const showOlder = async () => {
+    setOlder(true)
+    const r = await dispatch(loadOlder({ channel, before: msgs[0].createdAt }))
+    if (r.meta.requestStatus === 'fulfilled' && r.payload.length < 100) setNoMore(true)
+    setOlder(false)
+  }
+  // scroll down for a new message, but not when older ones were added at the top
+  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [msgs[msgs.length - 1]?.id])
   // opening a chat (or a new message arriving while it is open and visible) marks it seen
   const last = msgs[msgs.length - 1]; const lastFromOther = !!last && last.sender.id !== me.id
   useEffect(() => {
@@ -126,6 +135,7 @@ export function ChatBox({ channel, height = 'h-96', others = 1, readOnly = false
       {taskFor && <TaskFromMessage m={taskFor} project={channel.slice('project:'.length)} members={members} me={me} onClose={() => setTaskFor(null)} />}
       <div className={`${height} overflow-y-auto flex flex-col gap-2 pr-1`}>
         {msgs.length === 0 && <p className="text-xs text-slate-400 m-auto">No messages yet. Say hello!</p>}
+        {msgs.length >= 100 && !noMore && <button type="button" onClick={showOlder} disabled={older} className="mx-auto shrink-0 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-indigo-600 hover:bg-slate-200 disabled:opacity-60">{older ? 'Loading…' : 'Show earlier messages'}</button>}
         {msgs.map((m) => {
           const mine = m.sender.id === me.id
           return (

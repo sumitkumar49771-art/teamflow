@@ -23,7 +23,8 @@ exports.clearAll = asyncHandler(async (req, res) => { await Notification.deleteM
 exports.channels = asyncHandler(async (req, res) => res.json(await channelsFor(req.user)))
 exports.messages = asyncHandler(async (req, res) => {
   const channel = await resolveChannel(req.user, { channel: req.query.channel, to: req.query.with }, 'read')
-  const rows = await Message.find({ channel, deletedFor: { $ne: req.user._id } }).sort('-createdAt').limit(100).populate('sender', 'name')
+  const before = new Date(req.query.before) // "load earlier": only messages older than this one
+  const rows = await Message.find({ channel, deletedFor: { $ne: req.user._id }, ...(!isNaN(before) && { createdAt: { $lt: before } }) }).sort('-createdAt').limit(100).populate('sender', 'name')
   // a sender whose account was deleted populates to null: show "Deleted user" instead of crashing the whole channel
   res.json({ channel, messages: rows.reverse().map((m) => ({ id: m.id, channel, text: m.deletedForAll ? '' : m.text, deleted: m.deletedForAll, attachment: publicAttachment(m), ...statusFor(m, req.user.id), reactions: shapeReactions(m), createdAt: m.createdAt, sender: m.sender ? { id: m.sender.id, name: m.sender.name } : { id: null, name: 'Deleted user' } })) })
 })
@@ -58,7 +59,8 @@ exports.deleteMessage = asyncHandler(async (req, res) => {
 })
 
 const { buildPerformance, personalInsights, isOverdue } = require('../utils/performance')
-const snapshot = () => Promise.all([Task.find().select('-description -attachments').lean(), Project.find().select('name').lean(), User.find().select('name email role title').lean()])
+const snapshots = require('../utils/snapshot')
+const snapshot = () => snapshots.read(() => Promise.all([Task.find().select('-description -attachments').lean(), Project.find().select('name').lean(), User.find().select('name email role title').lean()]))
 
 exports.summary = asyncHandler(async (_req, res) => {
   const [tasks, projectDocs, users] = await snapshot()

@@ -9,5 +9,6 @@ const schema = new mongoose.Schema({
 }, { timestamps: true })
 schema.index({ owner: 1 }); schema.index({ members: 1 }) // "my projects" and chat teams
 schema.index({ createdAt: -1 })
+require('../utils/snapshot').watch(schema) // progress screens cache their read; any change clears it
 module.exports = mongoose.model('Project', schema)
 

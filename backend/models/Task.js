@@ -16,5 +16,6 @@ const schema = new Schema({
 schema.index({ assignee: 1, status: 1 }) // "my open tasks"
 schema.index({ project: 1, status: 1 }) // project progress
 schema.index({ createdAt: -1 })           // task list, newest first
+require('../utils/snapshot').watch(schema) // progress screens cache their read; any change clears it
 module.exports = mongoose.model('Task', schema)
 
