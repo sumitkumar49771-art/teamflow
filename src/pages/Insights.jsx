@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { CheckCheck, Trash2, BellRing, ListChecks, CircleCheck, Percent, Hourglass, FolderOpen } from 'lucide-react'
 import { BarChart, Bar, AreaChart, Area, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { markAllRead, clearNotifications, COLS, useMe } from '../store'
-import { card, btn2, ask, weekly, progressOf, today } from '../ui'
+import { btn2, ask, weekly, progressOf, today } from '../ui'
 import { NotifRow, dayLabel } from './notifUi'
 import { TeamPerformancePanel } from './Performance'
 

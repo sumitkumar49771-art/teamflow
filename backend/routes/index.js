@@ -25,12 +25,18 @@ const r = (...a) => { const x = express.Router(); x.param('id', checkId); return
 const limited = (name, max, ms, message, by = (req) => req.user.id) => (req, _res, next) => (allow(`${name}:${by(req)}`, max, ms) ? next() : next(httpError(429, message)))
 const signupLimit = limited('signup', Number(process.env.SIGNUP_LIMIT) || 100, 36e5, 'Too many new accounts from this network. Try again in an hour.', (req) => req.ip)
 const fileLimit = limited('file', 20, 60000, 'You are sending files too fast. Please wait a moment.') // checked BEFORE the upload is stored
+// every AI call costs money / free-tier quota, so one signed-in user gets 20 a minute
+const aiLimit = limited('ai', 20, 60000, 'You are asking the AI too fast. Please wait a moment.')
+// on top of the per-email lock in authController: one address trying MANY different emails (credential stuffing). Generous, because an office shares one address
+const loginIpLimit = limited('login-ip', 100, 15 * 60000, 'Too many login attempts from this network. Try again in a few minutes.', (req) => req.ip)
 const authR = r()
 authR.post('/register', signupLimit, validate(s.register), auth.register)
-authR.post('/login', validate(s.login), auth.login)
+authR.post('/login', loginIpLimit, validate(s.login), auth.login)
 authR.post('/admin/register', validate(s.adminRegister), auth.adminRegister)
 authR.post('/admin/login', validate(s.login), auth.adminLogin)
 authR.get('/me', protect, auth.me)
+authR.post('/session', protect, auth.session)
+authR.post('/logout', auth.logout)
 
 const userR = r(); userR.use(protect)
 userR.get('/', users.list)
@@ -86,10 +92,10 @@ anaR.get('/summary', authorize('admin'), misc.summary)
 
 const aiR = r(); aiR.use(protect)
 aiR.get('/status', aiC.status)
-aiR.post('/team-report', authorize('admin'), validate(s.teamReport), aiC.teamReport)
-aiR.post('/ask', authorize('admin'), validate(s.ask), aiC.ask)
-aiR.post('/my-plan', aiC.myPlan)
-aiR.route('/help').get(aiC.helpHistory).delete(aiC.helpClear).post(validate(s.help), aiC.help) // any signed-in user: their own help chat
+aiR.post('/team-report', authorize('admin'), aiLimit, validate(s.teamReport), aiC.teamReport)
+aiR.post('/ask', authorize('admin'), aiLimit, validate(s.ask), aiC.ask)
+aiR.post('/my-plan', aiLimit, aiC.myPlan)
+aiR.route('/help').get(aiC.helpHistory).delete(aiC.helpClear).post(aiLimit, validate(s.help), aiC.help) // any signed-in user: their own help chat
 aiR.delete('/help/:id', aiC.helpDeleteOne) // delete one message of your own help chat
 
 const brainR = r(); brainR.use(protect)

@@ -3,7 +3,7 @@ services:
   - type: web
     name: teamflow
     runtime: node
-    buildCommand: npm install --include=dev && npm run build && npm install --prefix backend
+    buildCommand: npm ci --include=dev && npm run build && npm ci --prefix backend
     startCommand: node backend/server.js
     healthCheckPath: /api/health
     plan: free

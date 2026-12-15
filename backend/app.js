@@ -13,7 +13,23 @@ const app = express()
 app.set('trust proxy', Number(process.env.TRUST_PROXY ?? 1))
 // CLIENT_URL can hold several addresses separated by commas, e.g. "https://my.netlify.app,http://localhost:5173"
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean)
-app.use(compression(), helmet({ contentSecurityPolicy: false }), cors({ origin: allowedOrigins }), express.json({ limit: '1mb' }))
+// Content-Security-Policy: the browser only runs our own scripts, so an injected <script> or inline handler is blocked.
+// style 'unsafe-inline' is needed for React inline styles; fonts come from Google Fonts; uploads (photos, voice, PDFs) from Cloudinary.
+const csp = {
+  defaultSrc: ["'self'"],
+  scriptSrc: ["'self'"],
+  styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+  fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+  imgSrc: ["'self'", 'data:', 'blob:', 'https://res.cloudinary.com'],
+  mediaSrc: ["'self'", 'blob:', 'https://res.cloudinary.com'],
+  connectSrc: ["'self'"], // the chat socket is same-origin too
+  objectSrc: ["'none'"],
+  baseUri: ["'self'"],
+  formAction: ["'self'"],
+  frameAncestors: ["'none'"],
+  upgradeInsecureRequests: null, // keep plain http://localhost working in development
+}
+app.use(compression(), helmet({ contentSecurityPolicy: { useDefaults: false, directives: csp } }), cors({ origin: allowedOrigins, credentials: true }), express.json({ limit: '1mb' }))
 // ok = the server is running (Render uses this, so it stays 200 during a short database blip instead of restarting the server); db = whether the database is reachable
 const dbUp = () => mongoose.connection.readyState === 1
 app.get('/api/health', (_req, res) => res.json({ ok: true, db: dbUp() ? 'up' : 'down' }))

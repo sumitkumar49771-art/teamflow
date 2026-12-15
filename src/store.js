@@ -1,7 +1,7 @@
 import { configureStore, createSlice, createAsyncThunk, combineReducers, isRejected, isAnyOf } from '@reduxjs/toolkit'
 import { useSelector } from 'react-redux'
-import { api, setToken, getToken, setAuthFailHandler } from './api'
-import { connectSocket, disconnectSocket, socketId, setSocketToken } from './socket'
+import { api, setSession, hasSession, legacyToken, clearLegacyToken, setAuthFailHandler } from './api'
+import { connectSocket, disconnectSocket, socketId } from './socket'
 
 export const COLS = ['To Do', 'In Progress', 'Review', 'Done']
 export const ACCESS = ['admin', 'member']
@@ -23,14 +23,20 @@ const run = (fn) => async (arg, { rejectWithValue, dispatch }) => {
   try { return await fn(arg, dispatch) } catch (e) { return rejectWithValue(e.response?.data?.message || e.message) }
 }
 const T = (name, fn) => createAsyncThunk(name, run(fn))
-const signIn = (path) => async (body) => { const { data } = await api.post(path, body); setToken(data.token); return nUser(data.user) }
+let signingOut = Promise.resolve() // a sign-out still on its way must not clear the cookie of the next sign-in
+const signIn = (path) => async (body) => { await signingOut; const { data } = await api.post(path, body); setSession(true); return nUser(data.user) }
 
 export const boot = createAsyncThunk('auth/boot', async () => {
-  if (!getToken()) return null
-  // a sleeping server or a network drop must not sign the person out: retry, and keep the token unless the server rejects it
+  const old = legacyToken()
+  if (old) { // signed in before the cookie login existed: swap the stored token for the cookie once, so nobody is signed out by the update
+    try { await api.post('/auth/session', null, { headers: { Authorization: `Bearer ${old}` }, timeout: 30000 }); setSession(true) } catch (e) { if (!e.response) throw e }
+    clearLegacyToken()
+  }
+  if (!hasSession()) return null
+  // a sleeping server or a network drop must not sign the person out: retry, and stay signed in unless the server rejects the login
   for (let attempt = 1; ; attempt++) {
     try { return nUser((await api.get('/auth/me', { timeout: 30000 })).data.user) } catch (e) {
-      if (e.response?.status === 401) { setToken(null); return null }
+      if (e.response?.status === 401) { setSession(false); return null }
       if (attempt === 3) throw e
       await new Promise((r) => setTimeout(r, attempt * 2000))
     }
@@ -56,8 +62,8 @@ export const setRole = T('team/role', async ({ id, role }) => nUser((await api.p
 export const removeMember = T('team/remove', async (id) => { await api.delete(`/users/${id}`); return id })
 export const updateProfile = T('auth/profile', async (b) => nUser((await api.patch('/users/me', b)).data.user))
 export const setPassword = T('auth/password', async (b) => {
-  const { data } = await api.patch('/users/me/password', b, { headers: { 'x-socket-id': socketId() } })
-  setToken(data.token); setSocketToken(data.token) // every other device is signed out; this one carries on
+  await api.patch('/users/me/password', b, { headers: { 'x-socket-id': socketId() } })
+  setSession(true) // every other device is signed out; the answer carried a new login cookie, so this one carries on
 })
 export const deleteAccount = T('auth/delete', async (_a, dispatch) => { await api.delete('/users/me'); dispatch(logout()) })
 export const markAllRead = T('notifs/readAll', async () => { await api.patch('/notifications/read-all') })
@@ -98,7 +104,7 @@ const resync = () => (dispatch, getState) => {
 export const startSession = () => (dispatch) => {
   dispatch(loadAll())
   let connected = false
-  connectSocket(getToken(), {
+  connectSocket({
     connect: () => { if (connected) dispatch(resync()); connected = true },
     // the server closed the connection (password changed or account removed): this check signs the device out
     disconnect: (reason) => { if (reason === 'io server disconnect') api.get('/auth/me').catch(() => {}) },
@@ -112,7 +118,7 @@ export const startSession = () => (dispatch) => {
     notification: (n) => dispatch(notifSlice.actions.addNotification(nNotif(n))),
   })
 }
-export const logout = () => (dispatch) => { setToken(null); disconnectSocket(); dispatch({ type: 'session/clear' }) }
+export const logout = () => (dispatch) => { signingOut = api.post('/auth/logout').catch(() => {}); setSession(false); disconnectSocket(); dispatch({ type: 'session/clear' }) }
 
 // ---- slices ----------------------------------------------------------------
 const replace = (list, item) => { const i = list.findIndex((x) => x.id === item.id); if (i > -1) list[i] = item; else list.push(item) }

@@ -3,14 +3,20 @@ const jwt = require('jsonwebtoken')
 const User = require('../models/User')
 const schemas = require('../utils/schemas')
 const { setIo } = require('../services/notify')
+const { cookieToken } = require('../utils/http')
 const { resolveChannel, saveMessage, deliver, channelsFor, deliverPending, online } = require('../services/chat') // online: userId -> open tabs
 
 exports.initSockets = (server) => {
-  const io = new Server(server, { cors: { origin: (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean) } })
+  const origins = (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean)
+  const io = new Server(server, { cors: { origin: origins, credentials: true } })
   setIo(io)
   io.use(async (socket, next) => {
     try {
-      const { id, v = 0 } = jwt.verify(socket.handshake.auth?.token, process.env.JWT_SECRET)
+      const { headers, auth } = socket.handshake
+      // the browser sends the login cookie by itself; then the page must be ours (same address as the server, or listed in CLIENT_URL)
+      const fromCookie = !auth?.token
+      if (fromCookie && headers.origin && !origins.includes(headers.origin.replace(/\/$/, '')) && new URL(headers.origin).host !== headers.host) throw new Error('foreign origin')
+      const { id, v = 0 } = jwt.verify(auth?.token || cookieToken(headers), process.env.JWT_SECRET)
       const user = await User.findById(id)
       if (!user || v !== (user.tokenVersion || 0)) throw new Error('no user')
       socket.user = user; next()

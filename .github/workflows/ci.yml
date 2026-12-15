@@ -18,9 +18,10 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             backend/package-lock.json
-      - name: Frontend - install and build
+      - name: Frontend - install, lint and build
         run: |
           npm ci
+          npm run lint
           npm run build
       - name: Backend - install and run the tests
         working-directory: backend

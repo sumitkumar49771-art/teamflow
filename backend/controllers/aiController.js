@@ -4,7 +4,7 @@ const Project = require('../models/Project')
 const User = require('../models/User')
 const ai = require('../services/ai')
 const { asyncHandler, httpError } = require('../utils/http')
-const { buildPerformance, memberStats, isOverdue } = require('../utils/performance')
+const { buildPerformance, isOverdue } = require('../utils/performance')
 const { rulePlan } = require('../utils/plan')
 const { helpSystem, cleanHistory, faqAnswer, langRule } = require('../services/helpbot')
 

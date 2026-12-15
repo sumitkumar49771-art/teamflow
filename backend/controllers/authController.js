@@ -1,7 +1,7 @@
 const crypto = require('crypto')
 const User = require('../models/User')
 const LoginLog = require('../models/LoginLog')
-const { asyncHandler, httpError, signToken } = require('../utils/http')
+const { asyncHandler, httpError, signToken, setSession, clearSession, CSRF_HEADER, CSRF_VALUE } = require('../utils/http')
 
 // brute-force protection: 10 failed attempts / 15 min. Admin portal: per IP. Member login: per IP + email,
 // so one person's wrong password does not lock out everyone else in the same office
@@ -23,7 +23,8 @@ const record = async (req, user, kind = 'login') => {
     await LoginLog.create({ user: user._id, name: user.name, email: user.email, role: user.role, kind, ip, device: deviceOf(req.headers['user-agent']) })
   } catch (e) { console.error('login log failed:', e.message) }
 }
-const send = (res, user, status = 200) => res.status(status).json({ token: signToken(user.id, user.tokenVersion), user })
+// the browser keeps the login in an httpOnly cookie. The token is also in the answer for scripts and tests; our website ignores it
+const send = (res, user, status = 200) => { const token = signToken(user.id, user.tokenVersion); setSession(res, token); res.status(status).json({ token, user }) }
 
 // ---- user portal (members only) ----
 exports.register = asyncHandler(async (req, res) => {
@@ -61,3 +62,9 @@ exports.adminLogin = asyncHandler(async (req, res) => {
   fails.delete(req.ip); await record(req, user); send(res, user)
 })
 exports.me = (req, res) => res.json({ user: req.user })
+// older versions of the website kept the token in localStorage: this turns that token into the cookie once
+exports.session = (req, res) => send(res, req.user)
+exports.logout = (req, res) => {
+  if (req.get(CSRF_HEADER) !== CSRF_VALUE) throw httpError(403, 'Request blocked: missing security header')
+  clearSession(res); res.json({ message: 'Signed out' })
+}

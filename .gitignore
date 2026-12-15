@@ -16,3 +16,12 @@ coverage/
 *.exe
 /teamflow/
 conflict*.txt
+
+# editors and operating systems
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
