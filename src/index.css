@@ -45,13 +45,8 @@ body::before {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
     radial-gradient(circle at 94% 4%, rgba(99,102,241,.16) 0 calc(var(--u) * 130), transparent calc(var(--u) * 131)),
-    radial-gradient(circle at 94% 4%, transparent 0 calc(var(--u) * 168), rgba(99,102,241,.22) calc(var(--u) * 169) calc(var(--u) * 171), transparent calc(var(--u) * 172)),
-    radial-gradient(circle at 94% 4%, transparent 0 calc(var(--u) * 214), rgba(99,102,241,.12) calc(var(--u) * 215) calc(var(--u) * 216), transparent calc(var(--u) * 217)),
     radial-gradient(circle at 2% 62%, rgba(217,70,239,.12) 0 calc(var(--u) * 90), transparent calc(var(--u) * 91)),
-    radial-gradient(circle at 2% 62%, transparent 0 calc(var(--u) * 124), rgba(168,85,247,.20) calc(var(--u) * 125) calc(var(--u) * 127), transparent calc(var(--u) * 128)),
     radial-gradient(circle at 88% 92%, rgba(56,189,248,.14) 0 calc(var(--u) * 110), transparent calc(var(--u) * 111)),
-    radial-gradient(circle at 88% 92%, transparent 0 calc(var(--u) * 146), rgba(14,165,233,.20) calc(var(--u) * 147) calc(var(--u) * 149), transparent calc(var(--u) * 150)),
-    radial-gradient(circle at 40% 100%, transparent 0 calc(var(--u) * 60), rgba(99,102,241,.14) calc(var(--u) * 61) calc(var(--u) * 62), transparent calc(var(--u) * 63)),
     radial-gradient(120% 60% at 0% 0%, rgba(165,180,252,.45), transparent 60%),
     radial-gradient(100% 55% at 100% 100%, rgba(125,211,252,.40), transparent 60%),
     linear-gradient(165deg, #eef1ff 0%, #f5eeff 50%, #e8f5ff 100%);

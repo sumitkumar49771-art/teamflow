@@ -43,19 +43,19 @@ export default function Brain() {
       </select>
       {project && <button className={btn} disabled={busy} onClick={() => run(async () => setReply((await api.post('/brain/summary', { project })).data))}>Summarise this project</button>}
       <div className={reply?.sources?.length ? 'grid items-start gap-4 lg:grid-cols-[2fr_1fr]' : ''}>
-      <div className={`${card} space-y-2`}>
+      <div className={`${card} space-y-3 !border-indigo-200 shadow-md shadow-indigo-500/10`}>
         <h2 className={head}><Search size={16} className="text-indigo-600" />Ask</h2>
-        <div className="flex gap-2"><input className={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Why did we choose this?" />
+        <div className="flex gap-2"><input className={`${input} !py-3 text-base`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Why did we choose this?" />
           <button className={btn} disabled={busy || !q.trim()} onClick={() => run(async () => setReply((await api.post('/brain/ask', { question: q, project })).data))}>Ask</button></div>
         {!reply && data.items.some((x) => x.status !== 'pending') && <div className="flex flex-wrap items-center gap-2 text-xs"><span className="text-slate-500">Try asking:</span>
-          {data.items.filter((x) => x.status !== 'pending').slice(0, 3).map((x) => { const ask = x.kind === 'decision' ? `Why did we decide: ${x.title}?` : `What does "${x.title}" say?`
+          {data.items.filter((x) => x.status !== 'pending').slice(0, 3).map((x) => { const name = x.title.replace(/^[\s:;,.-]+/, ''); const ask = x.kind === 'decision' ? `Why did we decide: ${name}?` : `What does "${name}" say?`
             return <button key={x._id} type="button" onClick={() => setQ(ask)} className="rounded-full border border-indigo-200 px-3 py-1 text-indigo-700 hover:bg-indigo-50">{ask}</button> })}</div>}
-        {reply && <button type="button" onClick={() => navigator.clipboard?.writeText(reply.answer.replace(/\*\*/g, '')).then(() => setMsg('Answer copied'))} className="self-start text-xs text-indigo-600 hover:underline">Copy answer</button>}
         {reply && <><p className="whitespace-pre-wrap text-sm">{reply.answer.replace(/\*\*/g, '').replace(/^\s*\* /gm, '• ')}</p>
           {reply.sources.length > 0 && <div className="border-t border-slate-100 pt-2"><p className="mb-1 text-xs font-semibold text-slate-500">Sources</p>
             <div className="flex flex-wrap gap-2">{reply.sources.map((x, i) => (
               <button key={x.n} onClick={() => setCite(i)} aria-pressed={i === cite} className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs ${i === cite ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
                 <FileText size={12} />[{x.n}] {x.title}{x.page ? ` · p.${x.page}` : ''}</button>))}</div></div>}</>}
+        {reply && <button type="button" onClick={() => navigator.clipboard?.writeText(reply.answer.replace(/\*\*/g, '')).then(() => setMsg('Answer copied'))} className="self-start text-xs text-indigo-600 hover:underline">Copy answer</button>}
       </div>
       {reply?.sources?.length > 0 && (() => { const n = reply.sources.length, x = reply.sources[Math.min(cite, n - 1)]; return (
         <div className={`${card} space-y-2`}>
@@ -69,6 +69,7 @@ export default function Brain() {
           </div>
         </div>) })()}
       </div>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
       <div className={`${card} space-y-2`}>
         <h2 className={head}><Upload size={16} className="text-indigo-600" />Upload a document or record a decision</h2>
         <input className={input} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" />
@@ -82,6 +83,7 @@ export default function Brain() {
           <button className={`${btn} ml-auto`} disabled={busy || (!file && (!title.trim() || !text.trim()))} onClick={save}>{busy ? 'Please wait…' : 'Save'}</button>
         </div>
       </div>
+      <div className="flex min-w-0 flex-col gap-4">
       {data.gaps.length > 0 && <div className={card}><h2 className={head}><Lightbulb size={16} className="text-indigo-600" />Missing information</h2>{data.gaps.map((g, i) => <p key={i} className="text-sm text-slate-500">{g}</p>)}</div>}
       <div className={card}>
         <h2 className={head}><FileText size={16} className="text-indigo-600" />Saved knowledge</h2>
@@ -95,6 +97,8 @@ export default function Brain() {
             {admin && i.status === 'pending' && <button className="text-emerald-600" onClick={() => run(async () => { await api.patch(`/brain/${i._id}/approve`); await load() })}>Approve</button>}
             {(admin || (i.status === 'pending' && i.createdBy?._id === me.id)) && <button className="text-red-600" onClick={() => window.confirm('Delete this item?') && run(async () => { await api.delete(`/brain/${i._id}`); await load() })}>Delete</button>}
           </div>))}
+      </div>
+      </div>
       </div>
     </div>
   )
