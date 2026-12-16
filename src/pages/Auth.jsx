@@ -93,11 +93,11 @@ function UserVisual() {
       </div>
       <div className="af-glass af-float absolute -left-1 bottom-0 flex items-center gap-3 rounded-2xl px-3.5 py-3" style={{ animationDelay: '-2s' }}>
         <svg width="54" height="54" viewBox="0 0 64 64" className="-rotate-90"><circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,.25)" strokeWidth="7" /><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeDasharray="163.4" strokeDashoffset="36" /></svg>
-        <div className="text-white"><p className="text-lg font-bold leading-none">78%</p><p className="text-[11px] text-white/75">Sprint progress</p></div>
+        <div className="text-white"><p className="text-lg font-bold leading-none">Sprint</p><p className="text-[11px] text-white/75">See progress live</p></div>
       </div>
       <div className="af-glass af-float absolute -right-1 top-0 flex items-center gap-2 rounded-2xl px-3 py-2.5" style={{ animationDelay: '-4s' }}>
         <span className="grid h-7 w-7 place-items-center rounded-full bg-emerald-400 text-white"><CheckCircle2 size={15} /></span>
-        <div className="text-white"><p className="text-[11px] font-semibold leading-tight">Task completed</p><p className="text-[10px] text-white/70">Design review · just now</p></div>
+        <div className="text-white"><p className="text-[11px] font-semibold leading-tight">Company Brain</p><p className="text-[10px] text-white/70">Answers with sources</p></div>
       </div>
       <div className="af-glass af-float absolute bottom-3 right-0 rounded-2xl px-3.5 py-3" style={{ animationDelay: '-1s' }}>
         <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-white"><MessageSquare size={12} /> Team chat</div>
@@ -110,8 +110,8 @@ function UserVisual() {
 /* ---------- mobile header (the big side panel is hidden on phones) ---------- */
 function MobileHero({ admin, th }) {
   const chips = admin
-    ? [[Users, '1,284', 'Users'], [FolderKanban, '86', 'Projects'], [BarChart3, '3.2k', 'Tasks']]
-    : [[CheckCircle2, '12', 'Tasks done'], [Activity, '78%', 'Sprint'], [MessageSquare, '4', 'New chats']]
+    ? [[Users, 'Users', 'and roles'], [FolderKanban, 'Projects', 'in one place'], [BarChart3, 'Reports', 'live data']]
+    : [[CheckCircle2, 'Tasks', 'Kanban board'], [Activity, 'Risk', 'early warning'], [MessageSquare, 'Chat', 'with your team']]
   return (
     <div className={`relative overflow-hidden bg-gradient-to-br px-6 pb-14 pt-[max(2.5rem,env(safe-area-inset-top))] text-white lg:hidden ${th.panel}`}>
       <span className="af-drift pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-white/15 blur-2xl" />
@@ -147,7 +147,7 @@ function AdminVisual() {
     <div className="relative mx-auto h-[330px] w-full max-w-[470px]">
       <div className="af-glass af-float absolute inset-x-3 top-8 rounded-2xl p-3.5">
         <div className="mb-3 flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-rose-300" /><i className="h-2 w-2 rounded-full bg-amber-300" /><i className="h-2 w-2 rounded-full bg-emerald-300" /><span className="ml-2 text-[11px] font-medium text-white/90">Workspace overview</span></div>
-        <div className="grid grid-cols-3 gap-2.5"><Stat icon={Users} v="1,284" l="Users" /><Stat icon={FolderKanban} v="86" l="Projects" /><Stat icon={BarChart3} v="3.2k" l="Tasks" /></div>
+        <div className="grid grid-cols-3 gap-2.5"><Stat icon={Users} v="Users" l="and roles" /><Stat icon={FolderKanban} v="Projects" l="in one place" /><Stat icon={BarChart3} v="Reports" l="live data" /></div>
         <div className="mt-2.5 rounded-xl bg-white/15 p-3">
           <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-white/80">Weekly activity</p>
           <div className="flex h-24 items-end gap-2">{bars.map((h, i) => <i key={i} className="af-grow flex-1 rounded-t-md bg-gradient-to-t from-amber-300 to-white" style={{ height: `${h}%`, animationDelay: `${i * 90}ms` }} />)}</div>
@@ -155,11 +155,11 @@ function AdminVisual() {
       </div>
       <div className="af-glass af-float absolute -left-1 bottom-0 flex items-center gap-2.5 rounded-2xl px-3.5 py-3" style={{ animationDelay: '-2s' }}>
         <span className="relative grid h-8 w-8 place-items-center rounded-full bg-emerald-400/90 text-white"><Activity size={15} /><i className="absolute inset-0 animate-ping rounded-full bg-emerald-300/50" /></span>
-        <div className="text-white"><p className="text-xs font-semibold leading-tight">All systems healthy</p><p className="text-[10px] text-white/70">99.98% uptime</p></div>
+        <div className="text-white"><p className="text-xs font-semibold leading-tight">System status</p><p className="text-[10px] text-white/70">Live health checks</p></div>
       </div>
       <div className="af-glass af-float absolute -right-1 top-0 flex items-center gap-2 rounded-2xl px-3 py-2.5" style={{ animationDelay: '-4s' }}>
         <span className="grid h-7 w-7 place-items-center rounded-full bg-sky-400 text-white"><UserPlus size={14} /></span>
-        <div className="text-white"><p className="text-[11px] font-semibold leading-tight">New member joined</p><p className="text-[10px] text-white/70">2 minutes ago</p></div>
+        <div className="text-white"><p className="text-[11px] font-semibold leading-tight">Audit trail</p><p className="text-[10px] text-white/70">Who changed what</p></div>
       </div>
       <div className="af-glass af-float absolute bottom-3 right-0 flex items-center gap-2 rounded-2xl px-3.5 py-3 text-white" style={{ animationDelay: '-1s' }}>
         <ShieldCheck size={16} className="text-amber-200" /><span className="text-[11px] font-medium">Role-based access</span>
