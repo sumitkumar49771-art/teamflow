@@ -1,3 +1,4 @@
+import MyPlan from './MyPlan'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useSelector } from 'react-redux'
@@ -69,6 +70,8 @@ export default function Dashboard() {
         </div>
       </section>
 
+      <MyPlan meId={me.id} />
+
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="stagger flex min-w-0 flex-col gap-4">
           <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-2 min-[1700px]:grid-cols-4">
@@ -95,7 +98,7 @@ export default function Dashboard() {
             </div>
           </section>
 
-          <section className={panel}>
+          <section className={`${panel} hidden md:block`}>
             <Head title="Task Board (Kanban)" sub="Drag cards between columns to update status" to="/tasks" />
             <Board />
           </section>
