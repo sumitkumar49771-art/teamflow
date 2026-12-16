@@ -211,4 +211,3 @@ textarea { resize: none }
   .stack-table td { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.25rem 0; max-width: none; white-space: normal; text-align: right; overflow-wrap: anywhere; }
   .stack-table td[data-label]::before { content: attr(data-label); flex: none; font-size: 0.75rem; color: #64748b; text-align: left; }
 }
-textarea { resize: none }
