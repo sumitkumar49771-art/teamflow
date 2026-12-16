@@ -4,6 +4,7 @@ import { Users, FolderKanban, ListChecks, CircleCheck, Hourglass, ShieldCheck } 
 import { useMe } from '../store'
 import { Skeleton, Num } from '../ui'
 import AiAssistant from './AiPanel'
+import DevPlan from './DevPlan'
 import { useApi, Ring, TeamPerformance, AutoAnalysis, RecentDone } from './Performance'
 
 const box = 'rounded-2xl border border-slate-100 bg-white p-4 shadow-sm md:p-5'
@@ -49,6 +50,7 @@ export default function AdminDashboard() {
           </div>
         </div>
       </section>
+      <DevPlan />
 
       <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Kpi icon={Users} label="Users" value={team.length} tone="from-blue-500 to-blue-600 shadow-blue-500/30" />
