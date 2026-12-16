@@ -67,7 +67,7 @@ projR.route('/:id').get(projects.get).patch(audited('Updated Project', 'Projects
 const taskR = r(); taskR.use(protect)
 taskR.route('/').get(tasks.list).post(audited('Created Task', 'Tasks', { detail: (req) => req.body.title }), validate(s.task), tasks.create)
 taskR.route('/:id').get(tasks.get).patch(audited('Updated Task', 'Tasks', { model: Task, field: 'title' }), validate(s.taskUpdate), tasks.update).delete(audited('Deleted Task', 'Tasks', { model: Task, field: 'title' }), tasks.remove)
-taskR.patch('/:id/move', audited('Updated Task', 'Tasks', { model: Task, field: 'title', detail: (req, name) => `${name}: status → ${req.body.status}` }), validate(s.move), tasks.move)
+taskR.patch('/:id/move', audited('Updated Task', 'Tasks', { model: Task, field: 'title', skip: (req, t) => t?.status === req.body.status, detail: (req, name) => `${name}: status → ${req.body.status}` }), validate(s.move), tasks.move)
 taskR.route('/:id/comments').get(tasks.comments).post(validate(s.comment), tasks.addComment)
 taskR.post('/:id/attachments', upload.single('file'), tasks.attach)
 

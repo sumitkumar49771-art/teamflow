@@ -46,6 +46,9 @@ export default function Layout() {
     ['/analytics', 'Analytics', BarChart3], ['/settings', 'Settings', Settings],
   ]
   const tabs = [links[0], links[1], links[5], links[7]]
+  const pageName = links.find(([to]) => to === pathname)?.[1]
+  useEffect(() => { document.title = pageName ? `${pageName} · TeamFlow` : 'TeamFlow' }, [pageName])
+  useEffect(() => () => { document.title = 'TeamFlow' }, [])
   return (
     <div className="flex min-h-screen">
       <aside className={`drawer aside-in ${open ? 'is-open' : ''} flex md:sticky md:top-0 md:h-screen w-64 md:w-56 shrink-0 flex-col overflow-y-auto bg-[#1b1f3b] text-slate-300 p-4 pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl md:shadow-none`}>

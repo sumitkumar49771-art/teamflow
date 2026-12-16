@@ -161,3 +161,15 @@ describe('risk history', () => {
     assert.equal((await get('/api/analytics/risk-history?months=-5', admin)).body.months, 1)
   })
 })
+
+describe('moving a task', () => {
+  it('is recorded only when the status really changes', async () => {
+    const task = idOf((await api.post('/api/tasks').set(bearer(admin.token)).send({ title: 'Move me' })).body)
+    const move = (status) => api.patch(`/api/tasks/${task}/move`).set(bearer(admin.token)).send({ status })
+    const moves = async () => (await audit('&q=Move me')).rows.filter((r) => r.details.includes('status'))
+    assert.equal((await move('To Do')).status, 200)
+    assert.equal((await move('Done')).status, 200)
+    await waitFor(async () => (await moves()).length)
+    assert.deepEqual((await moves()).map((r) => r.details), ['Move me: status → Done'])
+  })
+})

@@ -14,12 +14,12 @@ async function log(req, { action, module, details = '', user = req.user, name })
 
 // Route middleware: after the request has SUCCEEDED, write one row. `model`/`field` look up the name of the thing
 // being changed before it is gone (a deleted project has no name afterwards). `detail(req, name)` builds the text.
-const audited = (action, module, { model, field = 'name', detail } = {}) => async (req, res, next) => {
-  let name = ''
+const audited = (action, module, { model, field = 'name', detail, skip } = {}) => async (req, res, next) => {
+  let name = '', before = null
   if (model && /^[a-f\d]{24}$/i.test(String(req.params.id || ''))) {
-    try { name = (await model.findById(req.params.id).select(field).lean())?.[field] || '' } catch { /* the name is only a nicety */ }
+    try { before = await model.findById(req.params.id).select(skip ? `${field} status` : field).lean(); name = before?.[field] || '' } catch { /* the name is only a nicety */ }
   }
-  res.on('finish', () => { if (res.statusCode < 400 && req.user) log(req, { action, module, details: detail ? detail(req, name) : name }) })
+  res.on('finish', () => { if (res.statusCode < 400 && req.user && !skip?.(req, before)) log(req, { action, module, details: detail ? detail(req, name) : name }) })
   next()
 }
 

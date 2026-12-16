@@ -160,6 +160,7 @@ export function AdminAudit() {
         <button className={btn2} onClick={exportCsv}><Download size={14} />Export CSV</button>
       </div>
       {err && <p role="alert" className="mb-2 text-sm text-red-600">{err}</p>}
+      {d?.total > 5000 && <p className="mb-2 text-sm text-amber-700">Export CSV includes only the newest 5,000 of {d.total.toLocaleString()} entries. Choose a shorter period to export everything.</p>}
       <div className={`${card} overflow-x-auto`}>
         <table className="w-full text-sm">
           <thead><tr className="text-left text-slate-500"><th className="pb-2">Time</th><th>User</th><th>Action</th><th>Module</th><th>Details</th><th>IP address</th><th /></tr></thead>
@@ -238,7 +239,7 @@ export function AdminSystem() {
           <div className={card}>
             <h2 className="mb-3 font-semibold">Services status</h2>
             <ul className="space-y-2 text-sm">{d.services.map((s) => (
-              <li key={s.name} className="flex items-center gap-2"><span className="font-medium">{s.name}</span><span className="truncate text-xs text-slate-400" title={s.note}>{s.note}</span><span className={`ml-auto shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${badge[s.state]}`}>{badgeText[s.state]}</span></li>))}</ul>
+              <li key={s.name} className="flex items-center gap-2"><span className="min-w-0"><span className="block font-medium">{s.name}</span><span className="block text-xs text-slate-500">{s.note}</span></span><span className={`ml-auto shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${badge[s.state]}`}>{badgeText[s.state]}</span></li>))}</ul>
           </div>
           <div className={card}>
             <h2 className="mb-3 font-semibold">This deployment</h2>
