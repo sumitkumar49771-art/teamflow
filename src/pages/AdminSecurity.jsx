@@ -4,12 +4,29 @@ import { AreaChart, Area, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'rec
 import { Check, X, Download, Search, ShieldCheck, ShieldAlert, ExternalLink, ChevronLeft, ChevronRight, RefreshCw, Users, KeyRound, AlertTriangle, Activity, CircleCheck, CircleX, CircleDashed } from 'lucide-react'
 import { api } from '../api'
 import { Avatar, Modal, btn2, card, inputCls } from '../ui'
-import { useApi } from './Performance'
 
 const H = ({ title, sub }) => <div className="mb-4"><h1 className="text-2xl font-bold">{title}</h1><p className="text-sm text-slate-500">{sub}</p></div>
 const when = (d) => (d ? new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Never')
 const rolePill = (r) => <span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${r === 'admin' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>{r || 'none'}</span>
 const Empty = ({ children }) => <p className="py-4 text-sm text-slate-500">{children}</p>
+
+// like useApi, but it also says why loading failed, so a page never stays on "Loading…" for ever
+function useAdminData(path, poll) {
+  const [data, setData] = useState(null); const [error, setError] = useState('')
+  useEffect(() => {
+    let live = true
+    const load = () => api.get(path)
+      .then((r) => { if (live) { setData(r.data); setError('') } })
+      .catch((e) => live && setError(e.response?.data?.message || 'Could not reach the server. Trying again…'))
+    load()
+    const t = setInterval(() => { if (!document.hidden) load() }, poll)
+    return () => { live = false; clearInterval(t) }
+  }, [path, poll])
+  return [data, error]
+}
+const LoadState = ({ data, error }) => (error
+  ? <p role="alert" className="mb-3 text-sm text-red-600">{error}{data ? ' Showing the last loaded data.' : ''}</p>
+  : !data && <p className="text-sm text-slate-400">Loading…</p>)
 
 // ============================ Security & Permissions ============================
 const tabs = [['roles', 'Roles & Permissions'], ['access', 'Access Control'], ['logs', 'Security Logs']]
@@ -23,7 +40,7 @@ function Cell({ v }) {
 
 export function AdminSecurity() {
   const [tab, setTab] = useState('roles')
-  const d = useApi('/admin/security', [], 30000)
+  const [d, error] = useAdminData('/admin/security', 30000)
   const st = d?.status
   return (
     <>
@@ -33,7 +50,7 @@ export function AdminSecurity() {
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
             className={`-mb-px border-b-2 px-1 pb-2 text-sm font-medium ${tab === id ? 'border-amber-500 text-amber-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{label}</button>))}
       </div>
-      {!d && <p className="text-sm text-slate-400">Loading…</p>}
+      <LoadState data={d} error={error} />
       {d && tab === 'roles' && (
         <div className="grid gap-4 xl:grid-cols-[1fr_2fr_1fr]">
           <div className={card}>
@@ -185,7 +202,7 @@ const badgeText = { healthy: 'Healthy', down: 'Down', off: 'Not set up' }
 const runTone = (r) => (r.status !== 'completed' ? ['Running', 'bg-blue-50 text-blue-600'] : r.conclusion === 'success' ? ['Success', 'bg-emerald-50 text-emerald-700'] : ['Failed', 'bg-red-50 text-red-600'])
 
 export function AdminSystem() {
-  const d = useApi('/admin/system', [], 10000)
+  const [d, error] = useAdminData('/admin/system', 10000)
   const ci = d?.ci, last = ci?.runs?.[0]
   const up = d?.services.filter((s) => s.state === 'healthy').length, counted = d?.services.filter((s) => s.state !== 'off').length
   const pct = d ? Math.round((up / (counted || 1)) * 100) : 0
@@ -193,7 +210,7 @@ export function AdminSystem() {
   return (
     <>
       <H title="Testing & deployment" sub="Test results, builds and live health of this server." />
-      {!d && <p className="text-sm text-slate-400">Loading…</p>}
+      <LoadState data={d} error={error} />
       {d && (
         <div className="grid gap-4 xl:grid-cols-4">
           <div className={card}>
