@@ -72,6 +72,7 @@ button, a, input, select, textarea, [role="button"], summary {
 }
 button:not(:disabled):active, [role="button"]:active { transform: scale(.97) }
 button:disabled { cursor: not-allowed; opacity: .55 }
+textarea { resize: none }
 ::selection { background: rgba(99, 102, 241, .22) }
 }
 
@@ -210,3 +211,4 @@ button:disabled { cursor: not-allowed; opacity: .55 }
   .stack-table td { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.25rem 0; max-width: none; white-space: normal; text-align: right; overflow-wrap: anywhere; }
   .stack-table td[data-label]::before { content: attr(data-label); flex: none; font-size: 0.75rem; color: #64748b; text-align: left; }
 }
+textarea { resize: none }
