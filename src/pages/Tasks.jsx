@@ -9,7 +9,7 @@ import { Modal, Field, ask, inputCls, btn, fmt, today, Avatar } from '../ui'
 const prio = { High: 'bg-red-50 text-red-500', Medium: 'bg-amber-50 text-amber-600', Low: 'bg-emerald-50 text-emerald-600' }
 const tone = { 'To Do': 'bg-slate-100', 'In Progress': 'bg-sky-50', Review: 'bg-purple-50', Done: 'bg-emerald-50' }
 
-function TaskModal({ task, onClose }) {
+export function TaskModal({ task, onClose }) {
   const dispatch = useDispatch(); const me = useMe()
   const team = useSelector((s) => s.team)
   // only projects you may put work into: your own, ones you were added to (admins: all). Others would be refused by the server.
