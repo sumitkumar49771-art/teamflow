@@ -43,7 +43,7 @@ export default function RiskHistory({ projects }) {
             <div className="h-44"><ResponsiveContainer><AreaChart data={d.points}>
               <XAxis dataKey="date" tickFormatter={month} minTickGap={32} tick={{ fontSize: 10, fill: '#94a3b8' }} /><YAxis domain={[0, 100]} width={28} tick={{ fontSize: 10, fill: '#94a3b8' }} />
               <Tooltip contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 8, fontSize: 12 }} labelFormatter={day} formatter={(v) => [v ?? 'No data', 'Risk']} />
-              <Area dataKey="score" stroke="#818cf8" fill="#818cf833" strokeWidth={2} connectNulls={false} dot={false} /></AreaChart></ResponsiveContainer></div>
+              <Area dataKey="score" stroke="#818cf8" fill="#818cf833" strokeWidth={2} connectNulls={false} dot={d.points.filter((p) => p.score !== null).length < 2 ? { r: 4 } : false} /></AreaChart></ResponsiveContainer></div>
             <p className="mt-1 text-xs text-slate-500">Worked out from the task dates that exist today. A task deleted since then is not counted, so older weeks are an estimate.</p>
           </div>
           <div className={box}>

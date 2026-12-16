@@ -16,6 +16,8 @@ if (require.main === module) {
   process.on('SIGTERM', stop); process.on('SIGINT', stop)
   connectDB(process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/teamflow')
     .then(() => require('./models/User').updateMany({ role: 'manager' }, { role: 'admin' })) // migrate old 'manager' accounts
+    // databases made before this fix have a plain index on "at", which blocks the one that deletes year-old rows
+    .then(() => require('./models/AuditLog').syncIndexes().catch((e) => console.error('audit index update failed:', e.message)))
     .then(() => { require('./services/scheduler').start(); server.listen(process.env.PORT || 5000, () => console.log(`Server running on http://localhost:${process.env.PORT || 5000}`)) })
     .catch((e) => { console.error('DB connection failed:', e.message); process.exit(1) })
 }

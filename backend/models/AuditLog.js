@@ -3,7 +3,7 @@ const { Schema } = mongoose
 // One row for each important thing somebody did: created a project, changed a role, failed to sign in...
 // Only admins can read it. Rows delete themselves after one year.
 const schema = new Schema({
-  at: { type: Date, default: Date.now, index: true },
+  at: { type: Date, default: Date.now },
   user: { type: Schema.Types.ObjectId, ref: 'User', default: null }, // null when nobody was signed in (failed login)
   userName: String, // for a failed login: the e-mail that was tried
   role: { type: String, enum: ['admin', 'member', null], default: null },
