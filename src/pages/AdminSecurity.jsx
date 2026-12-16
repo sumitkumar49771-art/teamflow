@@ -145,7 +145,7 @@ export function AdminAudit() {
   return (
     <>
       <H title="Complete audit trail" sub="Track all important activities and changes." />
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Stat icon={Activity} tone="bg-indigo-50 text-indigo-600" label="Total activities" s={s?.total} />
         <Stat icon={ShieldCheck} tone="bg-emerald-50 text-emerald-600" label="Security events" s={s?.security} />
         <Stat icon={Users} tone="bg-violet-50 text-violet-600" label="Active users" s={s?.activeUsers} />
@@ -162,17 +162,17 @@ export function AdminAudit() {
       {err && <p role="alert" className="mb-2 text-sm text-red-600">{err}</p>}
       {d?.total > 5000 && <p className="mb-2 text-sm text-amber-700">Export CSV includes only the newest 5,000 of {d.total.toLocaleString()} entries. Choose a shorter period to export everything.</p>}
       <div className={`${card} overflow-x-auto`}>
-        <table className="w-full text-sm">
+        <table className="stack-table w-full text-sm">
           <thead><tr className="text-left text-slate-500"><th className="pb-2">Time</th><th>User</th><th>Action</th><th>Module</th><th>Details</th><th>IP address</th><th /></tr></thead>
           <tbody>
             {d?.rows.map((r) => (
               <tr key={r.id} className="border-t border-slate-100">
-                <td className="whitespace-nowrap py-2">{when(r.at)}</td>
-                <td><div className="flex items-center gap-2"><span className="font-medium">{r.user}</span>{r.role && rolePill(r.role)}</div></td>
-                <td className={/Failed|blocked|Deleted|Removed/.test(r.action) ? 'font-medium text-red-600' : ''}>{r.action}</td>
-                <td><span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{r.module}</span></td>
-                <td className="max-w-xs truncate text-slate-600" title={r.details}>{r.details}</td>
-                <td className="text-xs text-slate-500">{r.ip}</td>
+                <td data-label="Time" className="whitespace-nowrap py-2">{when(r.at)}</td>
+                <td data-label="User"><div className="flex items-center gap-2"><span className="font-medium">{r.user}</span>{r.role && rolePill(r.role)}</div></td>
+                <td data-label="Action" className={/Failed|blocked|Deleted|Removed/.test(r.action) ? 'font-medium text-red-600' : ''}>{r.action}</td>
+                <td data-label="Module"><span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{r.module}</span></td>
+                <td data-label="Details" className="max-w-xs truncate text-slate-600" title={r.details}>{r.details}</td>
+                <td data-label="IP address" className="text-xs text-slate-500">{r.ip}</td>
                 <td><button className="rounded-md border border-slate-200 px-2 py-1 text-xs text-indigo-600 hover:bg-slate-50" onClick={() => setView(r)}>View</button></td>
               </tr>))}
             {!d && !err && <tr><td colSpan={7} className="py-3 text-slate-400">Loading…</td></tr>}

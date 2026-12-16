@@ -205,3 +205,13 @@ button:disabled { cursor: not-allowed; opacity: .55 }
 @keyframes draw { to { stroke-dashoffset: 0 } }
 @keyframes stamp { 0% { opacity: 0; transform: scale(1.8) rotate(-14deg) } 18% { opacity: 1; transform: scale(1) rotate(-4deg) } 80% { opacity: 1; transform: scale(1) rotate(-4deg) } 100% { opacity: 0; transform: scale(.9) rotate(-4deg) } }
 @media (prefers-reduced-motion: reduce) { @keyframes stamp { 0%, 80% { opacity: 1 } 100% { opacity: 0 } } .done-stamp * { animation: none; stroke-dashoffset: 0 } }
+
+/* on phones a wide table becomes a list of cards: each cell shows its column name from data-label */
+@media (max-width: 639px) {
+  .stack-table thead { display: none; }
+  .stack-table, .stack-table tbody, .stack-table tr, .stack-table td { display: block; width: 100%; }
+  .stack-table tr { padding: 0.5rem 0; }
+  .stack-table tr:first-child { border-top: 0; }
+  .stack-table td { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.25rem 0; max-width: none; white-space: normal; text-align: right; overflow-wrap: anywhere; }
+  .stack-table td[data-label]::before { content: attr(data-label); flex: none; font-size: 0.75rem; color: #64748b; text-align: left; }
+}
