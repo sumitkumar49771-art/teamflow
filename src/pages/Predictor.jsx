@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Download, FlaskConical, HeartPulse, Lightb
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, PieChart, Pie, Cell } from 'recharts'
 import { api } from '../api'
 import NoProjects from './NoProjects'
+import RiskHistory from './RiskHistory'
 
 const colors = ['#f43f5e', '#fbbf24', '#3b82f6', '#a855f7']
 const scenarios = [['Add 1 person', 1, 0], ['Add 2 people', 2, 0], ['Extend deadline by 7 days', 0, 7], ['Add 2 people and 7 days', 2, 7]]
@@ -45,6 +46,7 @@ export default function Predictor() {
         <select aria-label="Project" className="rounded-lg border border-white/10 bg-slate-800 px-3 py-2 text-sm text-white" value={id} onChange={(e) => setId(e.target.value)}>{projects.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}</select>
         {r && <button onClick={report} className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white hover:bg-white/10"><Download size={15} />Export report</button>}
       </div>
+      <RiskHistory projects={projects} />
       {err && <p role="alert" className="text-sm text-red-400">{err}</p>}
       {!r && !err && <p role="status" className="text-sm text-slate-400">Calculating risk…</p>}
       {r && <>

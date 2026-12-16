@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- Admin: **Security & Permissions** page (roles, permissions matrix, live security checklist, access control, security logs).
+- Admin: **Audit trail** (who did what, search, filters, paging, CSV export). Failed logins and lock-outs are recorded too.
+- Admin: **Testing & deployment** page (health, services, live request metrics, real GitHub Actions results).
+- Predictor: **risk history** (weekly, up to 12 months), risk factors and insight.
+- Company Brain: clickable sources and a **Citations** panel.
 - Login moved from localStorage to an httpOnly cookie (Secure in production, SameSite=Lax), with a request-header check against cross-site requests and an origin check on the chat socket. People already signed in are moved over automatically. `Authorization: Bearer` still works for scripts and tests.
 - Sign-out now clears the cookie on the server (`POST /api/auth/logout`).
 - MIT license added.

@@ -9,10 +9,13 @@ Built as a full-stack JavaScript app: React on the front, Express + MongoDB + So
 
 - **Projects and tasks**: Kanban board with drag and drop, priorities, due dates, comments and attachments.
 - **Roles**: members only see their own projects and tasks; admins get a separate portal (own login, code-protected sign-up, login history, all-chats view).
+- **Security & Permissions** (admin): roles, a permissions matrix that matches what the server enforces, a live security checklist, access control and security events.
+- **Audit trail** (admin): who did what and when (projects, tasks, roles, passwords, sign-ins, failed logins), with search, filters, paging and CSV export. Kept for one year.
+- **Testing & deployment** (admin): live server health, services status, request speed and error rate, and the real test and build results from GitHub Actions (set `GITHUB_REPO`).
 - **Team chat**: direct and group chat in real time, photos, files, voice messages, delivered/seen ticks, unread counts.
 - **Analytics**: dashboard, trends, performance per member, insights.
-- **Project Failure Predictor**: a risk score per project, built from overdue work, workload and progress.
-- **Company Brain**: upload PDFs and documents, then search and ask questions over them.
+- **Project Failure Predictor**: a risk score per project, built from overdue work, workload and progress, plus a **risk history** (weekly, up to 12 months) with risk factors and an insight.
+- **Company Brain**: upload PDFs and documents, then ask questions; answers come with clickable sources and a citations panel (file, page, excerpt).
 - **Automations**: visual builder (triggers, actions, if/else) with test runs and a run history. See [docs/AUTOMATIONS.md](docs/AUTOMATIONS.md).
 - **AI assistant**: Google Gemini for help, plans and team reports; falls back to built-in rule-based answers when no key is set.
 - Command palette, notifications, installable (PWA manifest), mobile friendly.
@@ -24,7 +27,7 @@ Built as a full-stack JavaScript app: React on the front, Express + MongoDB + So
 | Frontend | React 18, Vite, Tailwind CSS 4, Redux Toolkit, React Router, Recharts, React Flow, dnd-kit |
 | Backend | Node.js 20, Express 4, Mongoose 9 (MongoDB), Socket.IO, Zod |
 | Services | Cloudinary (uploads), Gemini (AI), SMTP or Resend (email), all optional |
-| Quality | `node:test` + Supertest + in-memory MongoDB (138 tests), ESLint, GitHub Actions CI |
+| Quality | `node:test` + Supertest + in-memory MongoDB (159 tests), ESLint, GitHub Actions CI |
 | Deploy | Render (one service: site + API + chat) or Netlify + Render |
 
 ## Quick start
@@ -58,6 +61,7 @@ Create an account on the sign-up page. To create an **admin**, use the Admin sig
 | `CLIENT_URL` | yes | Allowed website address(es), comma separated |
 | `PORT` | no | Default 5000 |
 | `GEMINI_API_KEY`, `AI_MODEL` | no | AI assistant (without a key it uses rule-based answers) |
+| `GITHUB_REPO` | no | `owner/name` of your public repository, for test and build results on the admin Testing & deployment page |
 | `CLOUDINARY_*` | no | File uploads (without them uploads are off) |
 | `SMTP_*` or `RESEND_API_KEY`, `MAIL_FROM` | no | Email blocks in automations |
 | `SIGNUP_LIMIT`, `TRUST_PROXY`, `ALLOW_PRIVATE_HTTP` | no | Tuning; see `.env.example` |

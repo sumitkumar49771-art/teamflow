@@ -1,14 +1,14 @@
 import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useSelector } from 'react-redux'
-import { LayoutDashboard, Users, FolderKanban, CheckSquare, BarChart3, MessageSquare, Settings, Menu, ShieldCheck, Zap, History, Brain, Activity } from 'lucide-react'
+import { LayoutDashboard, Users, FolderKanban, CheckSquare, BarChart3, MessageSquare, Settings, Menu, ShieldCheck, Zap, History, Brain, Activity, ClipboardList, Server } from 'lucide-react'
 import { api } from '../api'
 import { Toast } from './Layout'
 import ErrorBoundary from '../ErrorBoundary'
 import { PageLoader } from '../ui'
 import { ProfileMenu, SidebarAccount } from './accountUi'
 
-const links = [['/admin', 'Dashboard', LayoutDashboard], ['/admin/users', 'Users', Users], ['/admin/logins', 'Login history', History], ['/admin/projects', 'Projects', FolderKanban], ['/admin/brain', 'Company Brain', Brain], ['/admin/predictor', 'Project Predictor', Activity], ['/admin/workflows', 'Automation', Zap],
+const links = [['/admin', 'Dashboard', LayoutDashboard], ['/admin/users', 'Users', Users], ['/admin/logins', 'Login history', History], ['/admin/security', 'Security', ShieldCheck], ['/admin/audit', 'Audit trail', ClipboardList], ['/admin/system', 'Testing & deployment', Server], ['/admin/projects', 'Projects', FolderKanban], ['/admin/brain', 'Company Brain', Brain], ['/admin/predictor', 'Project Predictor', Activity], ['/admin/workflows', 'Automation', Zap],
   ['/admin/tasks', 'Tasks', CheckSquare], ['/admin/analytics', 'Analytics', BarChart3], ['/admin/chat', 'Chat', MessageSquare], ['/admin/settings', 'Settings', Settings]]
 
 export default function AdminLayout() {

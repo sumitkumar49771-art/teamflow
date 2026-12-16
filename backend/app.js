@@ -6,7 +6,8 @@ const mongoose = require('mongoose')
 const helmet = require('helmet')
 const compression = require('compression')
 const { notFound, errorHandler } = require('./middleware/error')
-const { authR, userR, projR, taskR, notifR, chatR, anaR, aiR, brainR, hookR, formR } = require('./routes')
+const metrics = require('./utils/metrics')
+const { adminR, authR, userR, projR, taskR, notifR, chatR, anaR, aiR, brainR, hookR, formR } = require('./routes')
 
 const app = express()
 // behind Render's proxy every request would look like it came from ONE ip: the admin brute-force lock (10 tries / ip) would then lock out everybody at once
@@ -32,10 +33,11 @@ const csp = {
 app.use(compression(), helmet({ contentSecurityPolicy: { useDefaults: false, directives: csp } }), cors({ origin: allowedOrigins, credentials: true }), express.json({ limit: '1mb' }))
 // ok = the server is running (Render uses this, so it stays 200 during a short database blip instead of restarting the server); db = whether the database is reachable
 const dbUp = () => mongoose.connection.readyState === 1
+app.use(metrics.middleware)
 app.get('/api/health', (_req, res) => res.json({ ok: true, db: dbUp() ? 'up' : 'down' }))
 // database unreachable: answer at once instead of making every request wait 10 seconds. It reconnects by itself.
 app.use('/api', (_req, res, next) => (dbUp() ? next() : res.status(503).json({ message: 'The database is reconnecting. Please try again in a moment.' })))
-app.use('/api/auth', authR); app.use('/api/users', userR); app.use('/api/projects', projR); app.use('/api/tasks', taskR)
+app.use('/api/admin', adminR); app.use('/api/auth', authR); app.use('/api/users', userR); app.use('/api/projects', projR); app.use('/api/tasks', taskR)
 app.use('/api/brain', brainR)
 app.use('/api/hooks', hookR); app.use('/api/forms', formR)
 app.use('/api/notifications', notifR); app.use('/api/chat', chatR); app.use('/api/analytics', anaR); app.use('/api/ai', aiR)

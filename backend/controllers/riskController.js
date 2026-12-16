@@ -21,6 +21,36 @@ exports.get = h(async (req, res) => {
   res.json({ ...assess(p, tasks, { now }), trend, simulated: addPeople || addDays ? assess(p, tasks, { now, addPeople, addDays }) : null })
 })
 
+// Risk over time, for one project or for all the projects this person can see. Every point is the same explainable score,
+// worked out again as of that day from the tasks' created / completed dates, so it needs no stored snapshots.
+// (A task that was deleted since then is not counted, so older points are an estimate.)
+exports.history = h(async (req, res) => {
+  const u = req.user
+  const months = Math.min(12, Math.max(1, Math.floor(Number(req.query.months) || 6)))
+  let projects = await Project.find(u.role === 'admin' ? {} : { $or: [{ owner: u._id }, { members: u._id }] }).sort('-createdAt').limit(200).lean()
+  if (req.query.project) projects = projects.filter((p) => String(p._id) === String(req.query.project))
+  const byProject = {}
+  for (const t of await Task.find({ project: { $in: projects.map((p) => p._id) } }).lean()) (byProject[t.project] ||= []).push(t)
+  const DAYMS = 864e5, now = Date.now(), steps = Math.ceil((months * 30) / 7)
+  // the company score is the average of the projects that still had open work on that day (a finished project is not "safe", it is just not at stake)
+  const scoreAt = (at) => {
+    const live = projects.filter((p) => +p.createdAt <= at).map((p) => ({ p, a: assess(p, byProject[p._id] || [], { now: at }) })).filter(({ a }) => a.score !== null && a.progress < 100)
+    return { score: live.length ? Math.round(live.reduce((s, x) => s + x.a.score, 0) / live.length) : null, live }
+  }
+  const points = []
+  for (let i = steps; i >= 0; i--) { const at = i ? now - i * 7 * DAYMS : now; points.push({ date: new Date(at).toISOString().slice(0, 10), score: scoreAt(at).score }) }
+  const { score, live } = scoreAt(now)
+  const before = scoreAt(now - 30 * DAYMS).score
+  const level = score === null ? 'Not enough data' : score >= 60 ? 'High' : score >= 30 ? 'Medium' : 'Low'
+  const ranked = live.sort((a, b) => b.a.score - a.a.score)
+  const top = ranked[0]
+  const factors = ranked.filter((x) => x.a.reasons.length).slice(0, 4).map((x) => ({ project: x.p.name, score: x.a.score, reason: x.a.reasons[0] }))
+  const insight = score === null ? 'There is not enough task data yet to measure risk. Add tasks with owners and due dates.'
+    : level === 'Low' ? `Risk is low across ${live.length} active project${live.length === 1 ? '' : 's'}. Keep monitoring key tasks.`
+    : `${top.p.name} carries the most risk (${top.a.score}/100). ${top.a.actions[0] || 'Review its open tasks.'}`
+  res.json({ months, points, current: { score, level }, change: score !== null && before !== null ? score - before : null, activeProjects: live.length, highest: top ? { name: top.p.name, score: top.a.score } : null, factors, insight })
+})
+
 exports.advice = h(async (req, res) => {
   const [p, tasks] = await load(req)
   const r = assess(p, tasks)

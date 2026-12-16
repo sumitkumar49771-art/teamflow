@@ -1,6 +1,7 @@
 const crypto = require('crypto')
 const User = require('../models/User')
 const LoginLog = require('../models/LoginLog')
+const { log: audit } = require('../utils/audit')
 const { asyncHandler, httpError, signToken, setSession, clearSession, CSRF_HEADER, CSRF_VALUE } = require('../utils/http')
 
 // brute-force protection: 10 failed attempts / 15 min. Admin portal: per IP. Member login: per IP + email,
@@ -21,8 +22,12 @@ const record = async (req, user, kind = 'login') => {
   try {
     const ip = req.ip // the real client address (trust proxy is set in app.js)
     await LoginLog.create({ user: user._id, name: user.name, email: user.email, role: user.role, kind, ip, device: deviceOf(req.headers['user-agent']) })
+    await audit(req, { user, action: kind === 'signup' ? 'Signed up' : 'Signed in', module: 'Security', details: deviceOf(req.headers['user-agent']) })
   } catch (e) { console.error('login log failed:', e.message) }
 }
+// nobody is signed in on a failed attempt, so the row carries the e-mail that was tried instead of a user
+const failed = (req, email, how) => audit(req, { user: null, name: String(email || ''), action: 'Failed login', module: 'Security', details: how })
+const blocked = (req, email) => audit(req, { user: null, name: String(email || ''), action: 'Login blocked', module: 'Security', details: 'Too many failed attempts' })
 // the browser keeps the login in an httpOnly cookie. The token is also in the answer for scripts and tests; our website ignores it
 const send = (res, user, status = 200) => { const token = signToken(user.id, user.tokenVersion); setSession(res, token); res.status(status).json({ token, user }) }
 
@@ -36,9 +41,9 @@ exports.register = asyncHandler(async (req, res) => {
 })
 exports.login = asyncHandler(async (req, res) => {
   const key = `${req.ip}|${String(req.body.email).toLowerCase()}`
-  if (locked(key)) throw httpError(429, 'Too many failed attempts. Try again in 15 minutes.')
+  if (locked(key)) { await blocked(req, req.body.email); throw httpError(429, 'Too many failed attempts. Try again in 15 minutes.') }
   const user = await User.findOne({ email: req.body.email }).select('+password')
-  if (!user || !(await user.matches(req.body.password))) { fail(key); throw httpError(401, 'Wrong email or password') }
+  if (!user || !(await user.matches(req.body.password))) { fail(key); await failed(req, req.body.email, 'Member login'); throw httpError(401, 'Wrong email or password') }
   fails.delete(key)
   if (user.role === 'admin') throw httpError(403, 'This is an admin account. Please use the Admin login.')
   await record(req, user); send(res, user)
@@ -49,15 +54,15 @@ exports.adminRegister = asyncHandler(async (req, res) => {
   if (!process.env.ADMIN_CODE) throw httpError(503, 'Admin signup is disabled. Set ADMIN_CODE in backend/.env and restart the server.')
   if (locked(req.ip)) throw httpError(429, 'Too many failed attempts. Try again in 15 minutes.')
   const { name, email, password, adminCode } = req.body
-  if (!same(adminCode, process.env.ADMIN_CODE)) { fail(req.ip); throw httpError(403, 'Wrong admin code') }
+  if (!same(adminCode, process.env.ADMIN_CODE)) { fail(req.ip); await failed(req, email, 'Wrong admin code at admin sign-up'); throw httpError(403, 'Wrong admin code') }
   if (await User.exists({ email })) throw httpError(409, 'Email already registered')
   const user = await User.create({ name, email, password, role: 'admin', title: 'Admin' })
   await record(req, user, 'signup'); send(res, user, 201)
 })
 exports.adminLogin = asyncHandler(async (req, res) => {
-  if (locked(req.ip)) throw httpError(429, 'Too many failed attempts. Try again in 15 minutes.')
+  if (locked(req.ip)) { await blocked(req, req.body.email); throw httpError(429, 'Too many failed attempts. Try again in 15 minutes.') }
   const user = await User.findOne({ email: req.body.email }).select('+password')
-  if (!user || !(await user.matches(req.body.password))) { fail(req.ip); throw httpError(401, 'Wrong email or password') }
+  if (!user || !(await user.matches(req.body.password))) { fail(req.ip); await failed(req, req.body.email, 'Admin login'); throw httpError(401, 'Wrong email or password') }
   if (user.role !== 'admin') throw httpError(403, 'This is not an admin account. Please use the User login.')
   fails.delete(req.ip); await record(req, user); send(res, user)
 })

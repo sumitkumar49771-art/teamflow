@@ -19,6 +19,9 @@ const AdminUsers = named(() => import('./pages/AdminPages'), 'AdminUsers')
 const AdminProjects = named(() => import('./pages/AdminPages'), 'AdminProjects')
 const AdminTasks = named(() => import('./pages/AdminPages'), 'AdminTasks')
 const AdminLogins = named(() => import('./pages/AdminPages'), 'AdminLogins')
+const AdminSecurity = named(() => import('./pages/AdminSecurity'), 'AdminSecurity')
+const AdminAudit = named(() => import('./pages/AdminSecurity'), 'AdminAudit')
+const AdminSystem = named(() => import('./pages/AdminSecurity'), 'AdminSystem')
 const Notifications = named(() => import('./pages/Insights'), 'Notifications')
 const Analytics = named(() => import('./pages/Insights'), 'Analytics')
 const Brain = lazy(() => import('./pages/Brain'))
@@ -66,6 +69,9 @@ function Routing({ me, pathname }) {
         <Route index element={<AdminDashboard />} />
         <Route path="users" element={<AdminUsers />} />
         <Route path="logins" element={<AdminLogins />} />
+        <Route path="security" element={<AdminSecurity />} />
+        <Route path="audit" element={<AdminAudit />} />
+        <Route path="system" element={<AdminSystem />} />
         <Route path="projects" element={<AdminProjects />} />
         <Route path="tasks" element={<AdminTasks />} />
         <Route path="analytics" element={<Analytics />} />

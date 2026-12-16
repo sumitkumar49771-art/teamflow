@@ -24,6 +24,8 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: GITHUB_REPO # owner/name: shows real test and build results on the admin "Testing & deployment" page
+        sync: false
       - key: CLOUDINARY_CLOUD_NAME # file uploads (avatars, chat files, task attachments): leave unset to keep uploads off
         sync: false
       - key: CLOUDINARY_API_KEY
