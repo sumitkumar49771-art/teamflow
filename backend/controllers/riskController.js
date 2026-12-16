@@ -1,7 +1,7 @@
 const Project = require('../models/Project')
 const Task = require('../models/Task')
 const ai = require('../services/ai')
-const { assess } = require('../utils/risk')
+const { assess, fixPlan } = require('../utils/risk')
 const { asyncHandler: h, httpError } = require('../utils/http')
 
 async function load(req) {
@@ -18,7 +18,7 @@ exports.get = h(async (req, res) => {
   const now = Date.now()
   const trend = [15, 12, 9, 6, 3, 0].map((d) => ({ date: new Date(now - d * 864e5).toISOString().slice(5, 10), score: assess(p, tasks, { now: now - d * 864e5 }).score }))
   const addPeople = num(req.query.add, 20), addDays = num(req.query.days, 365)
-  res.json({ ...assess(p, tasks, { now }), trend, simulated: addPeople || addDays ? assess(p, tasks, { now, addPeople, addDays }) : null })
+  res.json({ ...assess(p, tasks, { now }), fixes: fixPlan(p, tasks, { now }), trend, simulated: addPeople || addDays ? assess(p, tasks, { now, addPeople, addDays }) : null })
 })
 
 // Risk over time, for one project or for all the projects this person can see. Every point is the same explainable score,

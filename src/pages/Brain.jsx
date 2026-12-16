@@ -47,6 +47,10 @@ export default function Brain() {
         <h2 className={head}><Search size={16} className="text-indigo-600" />Ask</h2>
         <div className="flex gap-2"><input className={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Why did we choose this?" />
           <button className={btn} disabled={busy || !q.trim()} onClick={() => run(async () => setReply((await api.post('/brain/ask', { question: q, project })).data))}>Ask</button></div>
+        {!reply && data.items.some((x) => x.status !== 'pending') && <div className="flex flex-wrap items-center gap-2 text-xs"><span className="text-slate-500">Try asking:</span>
+          {data.items.filter((x) => x.status !== 'pending').slice(0, 3).map((x) => { const ask = x.kind === 'decision' ? `Why did we decide: ${x.title}?` : `What does "${x.title}" say?`
+            return <button key={x._id} type="button" onClick={() => setQ(ask)} className="rounded-full border border-indigo-200 px-3 py-1 text-indigo-700 hover:bg-indigo-50">{ask}</button> })}</div>}
+        {reply && <button type="button" onClick={() => navigator.clipboard?.writeText(reply.answer.replace(/\*\*/g, '')).then(() => setMsg('Answer copied'))} className="self-start text-xs text-indigo-600 hover:underline">Copy answer</button>}
         {reply && <><p className="whitespace-pre-wrap text-sm">{reply.answer.replace(/\*\*/g, '').replace(/^\s*\* /gm, '• ')}</p>
           {reply.sources.length > 0 && <div className="border-t border-slate-100 pt-2"><p className="mb-1 text-xs font-semibold text-slate-500">Sources</p>
             <div className="flex flex-wrap gap-2">{reply.sources.map((x, i) => (

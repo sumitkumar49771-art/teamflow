@@ -45,4 +45,30 @@ function assess(project, tasks, { now = Date.now(), addPeople = 0, addDays = 0 }
       .map((t) => ({ title: t.title, due: t.dueDate, overdue: late.includes(t), assignee: t.assignee?.name || 'No owner' })),
   }
 }
-module.exports = { assess }
+// "What should we fix first?": each step is applied to a copy of the tasks and scored again, so the numbers are never guessed
+function fixPlan(project, tasks, { now = Date.now() } = {}) {
+  const base = assess(project, tasks, { now }).score
+  if (!base) return []
+  const today = startOf(now)
+  const open = (t) => t.status !== 'Done'
+  const late = (t) => open(t) && t.dueDate && startOf(t.dueDate) < today
+  const people = [project.owner, ...(project.members || [])].filter(Boolean).map((p) => String(p._id || p))
+  const plain = (t) => (t.toObject ? t.toObject() : t)
+  const steps = []
+  const step = (label, count, change) => {
+    if (!count) return
+    let n = 0
+    const score = assess(project, tasks.map((t) => change(plain(t), () => n++)), { now }).score
+    if (score < base) steps.push({ label, score, drop: base - score })
+  }
+  const lateCount = tasks.filter(late).length, ownerless = tasks.filter((t) => open(t) && !t.assignee).length
+  step(`Finish the ${lateCount} overdue task(s)`, lateCount, (t) => (late(t) ? { ...t, status: 'Done', completedAt: new Date(now) } : t))
+  step(`Give the overdue task(s) a new date next week`, lateCount, (t) => (late(t) ? { ...t, dueDate: new Date(now + 7 * DAY) } : t))
+  step(`Give ${ownerless} task(s) an owner`, people.length && ownerless, (t, next) => (open(t) && !t.assignee ? { ...t, assignee: people[next() % people.length] } : t))
+  if (project.dueDate) {
+    const moved = assess(project, tasks, { now, addDays: 14 }).score
+    if (moved < base) steps.push({ label: 'Move the project deadline by 14 days', score: moved, drop: base - moved })
+  }
+  return steps.sort((a, b) => b.drop - a.drop)
+}
+module.exports = { assess, fixPlan }

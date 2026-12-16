@@ -51,6 +51,16 @@ export default function Predictor() {
       {!r && !err && <p role="status" className="text-sm text-slate-400">Calculating risk…</p>}
       {r && <>
         <div className="grid gap-4 xl:grid-cols-3">
+          {r.fixes?.length > 0 && <div className={`${box} col-span-full`}>
+            <h2 className={head}>Fix first</h2>
+            <p className="mb-3 text-xs text-indigo-200">What the risk score would become if you take one of these steps.</p>
+            <ol className="space-y-2">{r.fixes.map((f, i) => (
+              <li key={f.label} className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm">
+                <span className="grid h-6 w-6 place-items-center rounded-full bg-indigo-500/40 text-xs font-bold">{i + 1}</span>
+                <span className="min-w-0 flex-1">{f.label}</span>
+                <span className="tabular-nums">{r.score} → <b className="text-emerald-300">{f.score}</b></span>
+              </li>))}</ol>
+          </div>}
           <div className={`rounded-2xl border p-5 shadow-lg ${r.level === 'High' ? 'border-red-500/50 bg-gradient-to-br from-red-950 to-slate-900 shadow-red-900/40' : 'border-indigo-400/20 bg-slate-900/80'}`}>
             <div className="flex items-center gap-4"><AlertTriangle size={52} className={tone} />
               <div><p className="text-sm text-slate-300">Overall risk score</p><p className={`text-5xl font-bold ${tone}`}>{r.score ?? '–'}<span className="text-base text-slate-400"> / 100</span></p></div></div>
