@@ -15,7 +15,7 @@ const quick = [
   [BarChart3, 'bg-violet-100 text-violet-600', 'Reports & Analytics', 'View insights and reports from your workspace.', null],
   [Shield, 'bg-amber-100 text-amber-600', 'Policies & Guidelines', 'Find company policies and best practices.', 'What are our company policies and guidelines?'],
   [Rocket, 'bg-teal-100 text-teal-600', 'Feature Help', 'Learn how to use any feature in TeamFlow.', 'How do I create a project and add tasks in TeamFlow?', true],
-  [Headphones, 'bg-pink-100 text-pink-600', 'Support', 'Get help and troubleshooting steps.', 'Something is not working. What should I check in TeamFlow?', true],
+  [Headphones, 'bg-pink-100 text-pink-600', 'Support', 'Get help and troubleshooting steps.', 'My notifications are not showing. What should I check in TeamFlow?', true],
 ]
 const tabs = ['Quick Answers', 'Documents', 'Ask from Projects', 'Knowledge Base']
 const ago = (d) => { const m = Math.max(0, Math.round((Date.now() - new Date(d)) / 60000)); return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) }
