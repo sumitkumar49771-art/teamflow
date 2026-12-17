@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { ArrowRight, BarChart3, Brain as BrainIcon, CalendarDays, Check, CheckCircle2, Clock, FileText, Gavel, Headphones, MessageCircle, Pencil, Rocket, Send, Shield, Sparkles, Trash2, Upload, Users } from 'lucide-react'
 import { api } from '../api'
 import { useMe } from '../store'
@@ -23,7 +23,7 @@ const clean = (t) => t.replace(/\*\*/g, '').replace(/^\s*\* /gm, '• ')
 
 export default function Brain() {
   const me = useMe(); const admin = me.access === 'admin'
-  const nav = useNavigate(); const { pathname } = useLocation()
+  const nav = useNavigate()
   const [data, setData] = useState({ items: [], projects: [], gaps: [] })
   const [history, setHistory] = useState([]); const [all, setAll] = useState(false)
   const [tab, setTab] = useState(tabs[0]); const [project, setProject] = useState(''); const [q, setQ] = useState(''); const [reply, setReply] = useState(null)

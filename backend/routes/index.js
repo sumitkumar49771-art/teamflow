@@ -22,7 +22,7 @@ const CHAT_TYPES = ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio
 const imageUpload = multer({ defParamCharset: 'utf8', storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: (_r, f, cb) => cb(null, /^image\//.test(f.mimetype)) })
 const chatUpload = multer({ defParamCharset: 'utf8', storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: (_r, f, cb) => cb(null, CHAT_TYPES.includes(String(f.mimetype).split(';')[0])) }) // browsers add ";codecs=opus" to recordings
 const brain = require('../controllers/brainController')
-const r = (...a) => { const x = express.Router(); x.param('id', checkId); return x }
+const r = () => { const x = express.Router(); x.param('id', checkId); return x }
 
 // limits against scripts. Sign-ups are counted per address, and a whole office can share one, so it is generous
 const limited = (name, max, ms, message, by = (req) => req.user.id) => (req, _res, next) => (allow(`${name}:${by(req)}`, max, ms) ? next() : next(httpError(429, message)))

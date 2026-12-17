@@ -30,7 +30,7 @@ function insightsOf(p, a) {
 }
 
 // The sentence under "AI Analysis Result". Always built from the numbers first; the AI may rewrite it (analyze), never invent it.
-function summaryOf(a, conf) {
+function summaryOf(a) {
   if (a.score === null) return 'There is not enough task data yet to measure risk. Add tasks with owners and due dates.'
   const top = a.factors.filter((f) => f.value >= 40).slice(0, 2).map((f) => f.name.toLowerCase())
   return `Your project is at ${a.level} risk of delay${top.length ? ` due to ${top.join(' and ')}` : ''}.`
@@ -53,7 +53,7 @@ async function build(req) {
   return {
     ...a, level: a.level, months, fixes: fixPlan(p, tasks, { now }), trend,
     history: { points: scored.length, savedDays: days, since: scored[0]?.day || null, scoreChange: change(a.score, scored, 'score'), successChange: change(a.success, won, 'success') },
-    confidence: conf, insights: insightsOf(p, a), analysis: summaryOf(a, conf), confidenceNote: confidenceNote(conf), ai: false,
+    confidence: conf, insights: insightsOf(p, a), analysis: summaryOf(a), confidenceNote: confidenceNote(conf), ai: false,
     brain: a.score === null ? [] : await links.brainHints(p, a.factors), impact: links.impactHints(p, tasks, now),
     simulated: addPeople || addDays ? assess(p, tasks, { now, addPeople, addDays }) : null,
     _p: p, _a: a,

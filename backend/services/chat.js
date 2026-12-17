@@ -148,7 +148,7 @@ exports.deliver = async (io, msg) => {
   msg.deliveredTo = online; msg.seenBy = []
   if (online.length) await Message.updateOne({ _id: msg.id }, { $addToSet: { deliveredTo: { $each: online } } })
   if (!io) return
-  const { deliveredTo, seenBy, ...pub } = msg
+  const { deliveredTo: _delivered, seenBy: _seen, ...pub } = msg
   ids.forEach((id) => io.to(`user:${id}`).emit('message', id === msg.sender.id ? msg : pub))
   toAdmins(io, ids, 'message', pub)
 }

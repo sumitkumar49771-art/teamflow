@@ -1,6 +1,6 @@
 // npm run pack   ->  makes ../teamflow-lite.zip with ONLY the source code (a few hundred KB instead of 100+ MB).
 // It leaves out everything that can be rebuilt (node_modules, dist, caches) and everything secret (.env files).
-// Options:  --with-git   also include the .git folder (your full history; fine after you ran the history clean-up in docs/SLIM-REPO.md)
+// Options:  --with-git   also include the .git folder (your full history; it may contain old files and secrets)
 //           --out path   write the zip somewhere else
 // Needs only Node 18+. No extra packages.
 import { execFileSync } from 'node:child_process'

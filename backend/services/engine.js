@@ -49,7 +49,7 @@ const EXEC = {
     env.run.emails += to.length
     return { message: `Emailed ${to.join(', ')} (${via})` }
   },
-  async http(c, ctx, env) {
+  async http(c, ctx) {
     const method = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(c.method) ? c.method : 'GET'
     const url = G.render(c.url, ctx).trim(); const headers = {}
     if (c.headers?.trim()) for (const [k, v] of Object.entries(G.parseObject(c.headers, 'Headers'))) headers[k] = G.show(G.deep(v, ctx))

@@ -98,7 +98,7 @@ test('Gemini: answers, busy, rejected key, timeout, and meaning-based search all
 
 test('AI routes: a failing AI never takes the page down', async () => {
   const boss = (await call(null, 'POST', '/auth/admin/register', { name: 'Boss', email: 'boss@t.com', password: 'Passw0rd!23', adminCode: process.env.ADMIN_CODE || (process.env.ADMIN_CODE = 'x') })).data
-  const adminToken = boss.token || (await call(null, 'POST', '/auth/admin/login', { email: 'boss@t.com', password: 'Passw0rd!23' })).data.token
+  const _adminToken = boss.token || (await call(null, 'POST', '/auth/admin/login', { email: 'boss@t.com', password: 'Passw0rd!23' })).data.token
   const m = await reg()
   geminiMode = 'ok'
   assert.equal((await call(m.token, 'POST', '/ai/help', { question: 'How do I add a task?' })).code, 200)
