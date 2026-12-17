@@ -2,6 +2,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { Cpu, LayoutDashboard, Users, FolderKanban, CheckSquare, BarChart3, MessageSquare, Settings, Menu, ShieldCheck, Zap, History, Brain, Activity, ClipboardList, Server } from 'lucide-react'
+import { ThemeToggle } from '../theme'
 import { api } from '../api'
 import { Toast } from './Layout'
 import ErrorBoundary from '../ErrorBoundary'
@@ -57,6 +58,7 @@ export default function AdminLayout() {
           <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700"><ShieldCheck size={13} /> Admin mode</span>
           <div className="ml-auto flex items-center gap-4">
             <span className="hidden items-center gap-1.5 text-sm sm:flex"><i className="h-2 w-2 rounded-full bg-emerald-500" /> Online</span>
+            <ThemeToggle />
             <ProfileMenu settingsTo="/admin/settings" admin />
           </div>
         </header>

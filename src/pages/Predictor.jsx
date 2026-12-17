@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ArrowRight, ArrowUp, ArrowDown, BookOpen, Bot, Brain, CheckCircle2, ChevronDown, Clock, Cpu, Download, FlaskConical, FolderOpen, Gauge, Info, LineChart as LineIcon, Link2, Loader2, RefreshCw, ShieldCheck, Sparkles, Trophy, Users, Lightbulb, CalendarDays } from 'lucide-react'
+import { AlertTriangle, ArrowRight, ArrowUp, ArrowDown, BookOpen, Brain, CheckCircle2, ChevronDown, Clock, Cpu, Download, FlaskConical, FolderOpen, Gauge, Info, LineChart as LineIcon, Link2, Loader2, RefreshCw, ShieldCheck, Sparkles, Trophy, Users, Lightbulb, CalendarDays } from 'lucide-react'
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, ReferenceArea, ReferenceDot, CartesianGrid } from 'recharts'
 import { api } from '../api'
 import NoProjects from './NoProjects'
@@ -41,9 +41,29 @@ function Ring({ score, color }) {
   )
 }
 
+// banner picture: the TeamFlow robot holding a shield
+function Robot() {
+  return (
+    <svg aria-hidden viewBox="0 0 170 130" className="absolute bottom-0 right-2 hidden h-full max-h-36 md:block">
+      <defs><linearGradient id="rbBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" /><stop offset="1" stopColor="#a5b4fc" /></linearGradient>
+        <linearGradient id="rbShield" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#67e8f9" /><stop offset="1" stopColor="#2563eb" /></linearGradient></defs>
+      <circle cx="100" cy="62" r="60" fill="#60a5fa" opacity=".18" />
+      <path d="M68 130c0-30 14-44 40-44s40 14 40 44z" fill="url(#rbBody)" /><circle cx="108" cy="110" r="8" fill="#22d3ee" />
+      <path d="M108 8v14" stroke="#c7d2fe" strokeWidth="4" /><circle cx="108" cy="8" r="5" fill="#22d3ee" />
+      <rect x="62" y="40" width="14" height="30" rx="7" fill="#3b82f6" /><rect x="140" y="40" width="14" height="30" rx="7" fill="#3b82f6" />
+      <rect x="69" y="20" width="78" height="68" rx="32" fill="url(#rbBody)" /><rect x="79" y="34" width="58" height="40" rx="19" fill="#0b1230" />
+      <path d="M90 53q7-10 14 0M113 53q7-10 14 0" stroke="#22d3ee" strokeWidth="4" fill="none" strokeLinecap="round" /><path d="M101 63q7 6 14 0" stroke="#22d3ee" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <path d="M38 52l28 10v22c0 20-12 32-28 40-16-8-28-20-28-40V62z" fill="url(#rbShield)" stroke="#e0f2fe" strokeWidth="3" />
+      <path d="M26 88l9 9 17-19" stroke="#fff" strokeWidth="6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="66" cy="100" r="9" fill="url(#rbBody)" />
+    </svg>
+  )
+}
+
 export default function Predictor() {
   const [projects, setProjects] = useState([]); const [id, setId] = useState(''); const [loaded, setLoaded] = useState(false)
   const [r, setR] = useState(null); const [months, setMonths] = useState(3); const [add, setAdd] = useState(0); const [days, setDays] = useState(0); const [pick, setPick] = useState(0)
+  const [thisMonth, setThisMonth] = useState(false)
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [more, setMore] = useState(false); const [act, setAct] = useState(false); const [ranAt, setRanAt] = useState(null)
   const fail = (e) => setErr(e.response?.data?.message || 'Something went wrong')
 
@@ -73,7 +93,10 @@ export default function Predictor() {
   const pts = r?.trend.filter((p) => p.score !== null) || []
   const hist = r?.history
   const lowConf = r && r.confidence.level !== 'High' && r.score !== null
-  const mid = pts[Math.floor((pts.length - 1) / 2)]
+  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+  const chart = thisMonth ? pts.filter((p) => new Date(p.date) >= monthStart) : pts
+  const range = (v) => { setThisMonth(false); setMonths(v) }
+  const mid = chart[Math.floor((chart.length - 1) / 2)]
   return (
     <div className="space-y-4">
       {/* banner */}
@@ -81,9 +104,9 @@ export default function Predictor() {
         <div className="relative z-10 flex flex-wrap items-center gap-4">
           <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-sky-400 to-blue-600 shadow-lg shadow-blue-900/40"><ShieldCheck size={30} /></span>
           <div className="mr-auto min-w-0"><h1 className="text-2xl font-bold md:text-3xl">Risk Predictor</h1><p className="text-sm text-indigo-100">Predict project risks with AI and stay ahead of challenges</p></div>
-          <span className="hidden items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm sm:flex md:mr-28"><Sparkles size={15} className="text-amber-300" />Powered by TeamFlow AI</span>
+          <span className="hidden items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm sm:flex md:mr-40"><Sparkles size={15} className="text-amber-300" />Powered by TeamFlow AI</span>
         </div>
-        <Bot aria-hidden size={120} className="absolute -bottom-4 right-4 hidden text-sky-300/25 md:block" />
+        <Robot />
       </div>
 
       {/* controls */}
@@ -91,7 +114,7 @@ export default function Predictor() {
         <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 shadow-sm"><FolderOpen size={17} className="shrink-0 text-slate-500" /><span className="shrink-0 text-sm text-slate-600">Select Project</span>
           <span className="relative min-w-0 flex-1"><select aria-label="Project" className={select} value={id} onChange={(e) => setId(e.target.value)}>{projects.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}</select><ChevronDown size={15} className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 text-slate-500" /></span></label>
         <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 shadow-sm"><CalendarDays size={17} className="shrink-0 text-slate-500" /><span className="shrink-0 text-sm text-slate-600">Analysis Period</span>
-          <span className="relative min-w-0 flex-1"><select aria-label="Analysis period" className={select} value={months} onChange={(e) => setMonths(+e.target.value)}>{periods.map(([v, , l]) => <option key={v} value={v}>{l}</option>)}</select><ChevronDown size={15} className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 text-slate-500" /></span></label>
+          <span className="relative min-w-0 flex-1"><select aria-label="Analysis period" className={select} value={months} onChange={(e) => range(+e.target.value)}>{periods.map(([v, , l]) => <option key={v} value={v}>{l}</option>)}</select><ChevronDown size={15} className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 text-slate-500" /></span></label>
         <div className="flex gap-2">
           <button onClick={run} disabled={busy} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/30 hover:bg-blue-700 disabled:opacity-60 md:flex-none">{busy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}{busy ? 'Analysing…' : 'Run Risk Analysis'}</button>
           {r && <button onClick={report} aria-label="Export report" title="Export report" className="grid w-11 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm hover:bg-slate-50"><Download size={16} /></button>}
@@ -145,10 +168,12 @@ export default function Predictor() {
           {/* trend: only saved risk records */}
           <div className={box}>
             <div className="mb-2 flex flex-wrap items-center gap-2"><h2 className="mr-auto flex items-center gap-2 font-semibold text-slate-800"><LineIcon size={18} className="text-indigo-600" />Risk Trend Analysis</h2>
-              <div className="flex gap-1">{periods.map(([v, l]) => <button key={v} onClick={() => setMonths(v)} aria-pressed={months === v} className={`rounded-lg px-3 py-1 text-sm font-medium ${months === v ? 'bg-blue-100 text-blue-700 ring-1 ring-blue-300' : 'text-slate-500 hover:bg-slate-100'}`}>{l}</button>)}</div></div>
+              <div className="flex gap-1">{periods.map(([v, l]) => <button key={v} onClick={() => range(v)} aria-pressed={!thisMonth && months === v} className={`rounded-lg px-3 py-1 text-sm font-medium ${!thisMonth && months === v ? 'bg-blue-100 text-blue-700 ring-1 ring-blue-300' : 'text-slate-500 hover:bg-slate-100'}`}>{l}</button>)}</div>
+              <select aria-label="Chart range" className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-sm text-slate-700" value={thisMonth ? 'month' : months} onChange={(e) => { if (e.target.value === 'month') { setThisMonth(true); setMonths(1) } else range(+e.target.value) }}><option value="month">This Month</option>{periods.map(([v, , l]) => <option key={v} value={v}>{l}</option>)}</select>
+              <button onClick={() => range(12)} title="All saved records (up to 12 months)" className="flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline">View All <ArrowRight size={14} /></button></div>
             <div className="mb-1 flex items-center justify-center gap-4 text-xs text-slate-500"><span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-blue-600" />Risk Score</span><span className="flex items-center gap-1.5"><i className="h-2.5 w-4 rounded bg-emerald-200" />Safe Range (under 30)</span></div>
-            {pts.length === 0 ? <p className="grid h-56 place-items-center text-center text-sm text-slate-500">No saved risk records in this period yet.<br />A record is saved automatically every day.</p> : (
-              <div className="h-56"><ResponsiveContainer><AreaChart data={pts} margin={{ top: 22, right: 24, left: 0, bottom: 0 }}>
+            {chart.length === 0 ? <p className="grid h-56 place-items-center text-center text-sm text-slate-500">No saved risk records in this period yet.<br />A record is saved automatically every day.</p> : (
+              <div className="h-56"><ResponsiveContainer><AreaChart data={chart} margin={{ top: 22, right: 24, left: 0, bottom: 0 }}>
                 <defs><linearGradient id="riskFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#3b82f6" stopOpacity={0.3} /><stop offset="100%" stopColor="#3b82f6" stopOpacity={0.02} /></linearGradient></defs>
                 <CartesianGrid vertical={false} stroke="#e2e8f0" />
                 <ReferenceArea y1={0} y2={30} fill="#10b981" fillOpacity={0.1} />
@@ -156,9 +181,9 @@ export default function Predictor() {
                 <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(v) => `${v}%`} width={38} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
                 <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} labelFormatter={date} formatter={(v) => [`${v}%`, 'Saved risk score']} />
                 <Area dataKey="score" stroke="#2563eb" strokeWidth={2.5} fill="url(#riskFill)" dot={{ r: 3, fill: '#2563eb', strokeWidth: 0 }} activeDot={{ r: 5 }} isAnimationActive={false} />
-                {[pts[0], pts.length > 2 && mid, pts.length > 1 && pts.at(-1)].filter(Boolean).map((p, i, all) => <ReferenceDot key={p.date} x={p.date} y={p.score} r={5} fill={i === all.length - 1 ? t.ring : '#2563eb'} stroke="#fff" strokeWidth={2} label={{ value: `${p.score}%`, position: 'top', fontSize: 11, fontWeight: 600, fill: i === all.length - 1 ? t.ring : '#1d4ed8' }} />)}
+                {[chart[0], chart.length > 2 && mid, chart.length > 1 && chart.at(-1)].filter(Boolean).map((p, i, all) => <ReferenceDot key={p.date} x={p.date} y={p.score} r={5} fill={i === all.length - 1 ? t.ring : '#2563eb'} stroke="#fff" strokeWidth={2} label={{ value: `${p.score}%`, position: 'top', fontSize: 11, fontWeight: 600, fill: i === all.length - 1 ? t.ring : '#1d4ed8' }} />)}
               </AreaChart></ResponsiveContainer></div>)}
-            <p className="mt-1 text-xs text-slate-500">{pts.length < 2 ? `Only ${pts.length} saved record so far: the trend line appears after 2 saved days.` : `Every point is a risk score saved in the database on that day (${pts.length} record${pts.length === 1 ? '' : 's'} in this period). Days without a saved record are left empty, never estimated.`}</p>
+            <p className="mt-1 text-xs text-slate-500">{chart.length < 2 ? `Only ${chart.length} saved record so far: the trend line appears after 2 saved days.` : `Every point is a risk score saved in the database on that day (${chart.length} record${chart.length === 1 ? '' : 's'} in this period). Days without a saved record are left empty, never estimated.`}</p>
           </div>
 
           {/* top risk factors */}

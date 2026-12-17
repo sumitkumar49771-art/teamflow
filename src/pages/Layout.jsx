@@ -2,6 +2,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { Cpu, LayoutDashboard, FolderKanban, CheckSquare, Users, MessageSquare, Bell, BarChart3, Settings, Plus, Menu, X, CheckCircle2, AlertCircle, Brain, Activity, Zap, ClipboardList } from 'lucide-react'
+import { ThemeToggle } from '../theme'
 import { useMe, clearToast, clearNotice } from '../store'
 import { PageLoader, useLeaving } from '../ui'
 import CommandPalette from './CommandPalette'
@@ -71,6 +72,7 @@ export default function Layout() {
           <HeaderSearch />
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-4">
             <span className="hidden sm:flex items-center gap-1.5 text-sm"><i className="h-2 w-2 rounded-full bg-emerald-500" /> Online</span>
+            <ThemeToggle />
             <NotificationBell />
             <button onClick={() => nav('/projects?new=1')} aria-label="New project" className="flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-2 text-sm text-white shadow-sm shadow-indigo-500/30 active:scale-95 sm:px-3"><Plus size={16} /><span className="hidden sm:inline">New Project</span></button>
             <ProfileMenu settingsTo="/settings" />

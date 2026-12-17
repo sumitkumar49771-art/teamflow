@@ -211,3 +211,8 @@ textarea { resize: none }
   .stack-table td { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.25rem 0; max-width: none; white-space: normal; text-align: right; overflow-wrap: anywhere; }
   .stack-table td[data-label]::before { content: attr(data-label); flex: none; font-size: 0.75rem; color: #64748b; text-align: left; }
 }
+
+/* dark mode: flip the page, then flip back what is already dark or is a picture */
+html.dark { filter: invert(.92) hue-rotate(180deg); background: #fff }
+html.dark :is(img, video, aside, .bg-gradient-to-r.text-white) { filter: invert(1) hue-rotate(180deg) }
+html.dark :is(aside, .bg-gradient-to-r.text-white) img { filter: none }
