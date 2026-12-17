@@ -39,11 +39,11 @@ async function diffOf(model, before, body = {}) {
 }
 
 // Writing the log must never break the thing the person was doing, so errors are only printed.
-async function log(req, { action, module, details = '', user = req.user, name, project = null, projectName = '', changes = [] }) {
+async function log(req, { action, module, details = '', user = req.user, name, project = null, projectName = '', changes = [], ms = null }) {
   try {
     await AuditLog.create({
       user: user?._id || null, userName: clip(name ?? user?.name, 120), role: user?.role || null,
-      action: clip(action, 80), module: clip(module, 40), details: clip(details), ip: req.auditIp || req.ip,
+      action: clip(action, 80), module: clip(module, 40), details: clip(details), ip: req.auditIp || req.ip, ms,
       project: project || null, projectName: clip(projectName, 120),
       changes: changes.map((c) => ({ field: clip(c.field, 40), from: clip(c.from, 120), to: clip(c.to, 120) })),
     })
@@ -64,7 +64,7 @@ async function projectOf(model, before, made, name) {
 // being changed before it is gone (a deleted project has no name afterwards). `detail(req, name)` builds the text.
 // For tasks, projects and users the row also keeps what changed: field, old value, new value.
 const audited = (action, module, { model, field = 'name', detail, skip } = {}) => async (req, res, next) => {
-  req.auditIp = req.ip // read now: after the reply is sent the connection may be gone
+  const t0 = Date.now(); req.auditIp = req.ip // read now: after the reply is sent the connection may be gone
   let name = '', before = null
   if (model && /^[a-f\d]{24}$/i.test(String(req.params.id || ''))) {
     try {
@@ -74,11 +74,12 @@ const audited = (action, module, { model, field = 'name', detail, skip } = {}) =
   }
   const send = res.json.bind(res); res.json = (b) => { res.locals.made = b; return send(b) } // a created task or project is only known from the answer
   res.on('finish', () => {
+    const took = Date.now() - t0
     if (res.statusCode >= 400 || !req.user || skip?.(req, before)) return
     ;(async () => {
       let extra = {}
       try { extra = { ...(await projectOf(model, before, res.locals.made, name)), changes: await diffOf(model, before, req.body) } } catch { /* the row is still written without the extras */ }
-      await log(req, { action, module, details: detail ? detail(req, name) : name, ...extra })
+      await log(req, { action, module, details: detail ? detail(req, name) : name, ms: took, ...extra })
     })()
   })
   next()

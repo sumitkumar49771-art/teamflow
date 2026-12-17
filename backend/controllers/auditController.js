@@ -61,12 +61,13 @@ exports.list = h(async (req, res) => {
   const cur = period(scope, since), prev = period(scope, before, since)
   const withUser = (p) => ({ $and: [...p.$and, { user: { $ne: null } }] }), withProject = (p) => ({ $and: [...p.$and, { project: { $ne: null } }] })
   const sec = (p) => ({ $and: [...p.$and, { action: { $in: SECURITY } }] })
-  const [total, rows, all, pAll, users, pUsers, projects, pProjects, security, pSecurity, userIds, actions, projectList] = await Promise.all([
+  const [total, rows, all, pAll, users, pUsers, projects, pProjects, security, pSecurity, avgRow, userIds, actions, projectList] = await Promise.all([
     AuditLog.countDocuments(f), AuditLog.find(f).sort({ at: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     AuditLog.countDocuments(cur), AuditLog.countDocuments(prev),
     AuditLog.distinct('user', withUser(cur)), AuditLog.distinct('user', withUser(prev)),
     AuditLog.distinct('project', withProject(cur)), AuditLog.distinct('project', withProject(prev)),
     AuditLog.countDocuments(sec(cur)), AuditLog.countDocuments(sec(prev)),
+    AuditLog.aggregate([{ $match: { $and: [...cur.$and, { ms: { $ne: null } }] } }, { $group: { _id: null, avg: { $avg: '$ms' } } }]),
     AuditLog.distinct('user', withUser(cur)), AuditLog.distinct('action', cur),
     AuditLog.aggregate([{ $match: withProject(cur) }, { $group: { _id: '$project', name: { $last: '$projectName' } } }, { $sort: { name: 1 } }, { $limit: 200 }]),
   ])
@@ -78,6 +79,7 @@ exports.list = h(async (req, res) => {
     stats: {
       total: { value: all, change: pct(all, pAll) }, activeUsers: { value: users.length, change: pct(users.length, pUsers.length) },
       projects: { value: projects.length, change: pct(projects.length, pProjects.length) }, security: { value: security, change: pct(security, pSecurity) },
+      avgMs: avgRow[0]?.avg ?? null,
     },
     options: { users: people.map((u) => ({ id: String(u._id), name: u.name })), actions: actions.sort(), projects: projectList.map((p) => ({ id: String(p._id), name: p.name || 'Deleted project' })) },
   })

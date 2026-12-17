@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Activity, AlertTriangle, ArrowDown, ArrowUp, BarChart3, Calendar, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, FolderKanban, KeyRound, LayoutGrid, Loader2, Lock, LogIn, MessageSquare, MoreVertical, Pencil, Plus, Search, Settings2, ShieldAlert, ShieldCheck, Star, Trash2, Upload, Users, Zap, ListFilter, X } from 'lucide-react'
+import { Activity, AlertTriangle, ArrowDown, ArrowUp, BarChart3, Calendar, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Clock, Download, FileSpreadsheet, FileText, FolderKanban, KeyRound, LayoutGrid, Loader2, Lock, LogIn, MessageSquare, MoreVertical, Pencil, Plus, Search, Settings2, ShieldAlert, ShieldCheck, Star, Trash2, Upload, Users, Zap, ListFilter, X } from 'lucide-react'
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
 import { api } from '../api'
 import { Avatar, Modal } from '../ui'
@@ -25,7 +25,38 @@ const kinds = [
 const kindOf = (a) => kinds.find(([rx]) => rx.test(a)) || [null, 'bg-slate-100 text-slate-700 ring-slate-200', Settings2]
 const verb = (a) => (/^Login blocked/.test(a) ? 'Blocked' : a.split(' ')[0])
 const resIcon = { Task: CheckSquare, Project: FolderKanban, Document: FileText, User: Users, Security: ShieldCheck, Automation: Zap, Chat: MessageSquare, Settings: Settings2 }
+const chartRanges = [[1, 'Today'], [7, 'This Week'], [30, 'This Month'], [90, 'Last 3 Months'], [365, 'This Year']]
+const secs = (ms) => (ms === null || ms === undefined ? '—' : `${(ms / 1000).toFixed(1)}s`)
 const barColors = ['#3b82f6', '#10b981', '#a855f7', '#f59e0b', '#94a3b8']
+
+// banner artwork: the shield-with-clock tile icon and the document + shield picture on the right
+function ShieldClock({ size = 46 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 2.6 4.6 5.4v5.9c0 4.5 3.1 8.2 7.4 9.9 4.3-1.7 7.4-5.4 7.4-9.9V5.4z" />
+      <circle cx="12" cy="11.6" r="3.9" /><path d="M12 9.4v2.4l1.7 1.1" />
+    </svg>
+  )
+}
+function BannerArt() {
+  return (
+    <svg aria-hidden viewBox="0 0 220 130" className="absolute bottom-0 right-6 top-0 my-auto hidden h-[112px] w-auto lg:block">
+      <defs>
+        <linearGradient id="bnShield" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#60a5fa" /><stop offset="1" stopColor="#2563eb" /></linearGradient>
+        <linearGradient id="bnDoc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#93c5fd" stopOpacity=".42" /><stop offset="1" stopColor="#6366f1" stopOpacity=".28" /></linearGradient>
+      </defs>
+      <rect x="14" y="14" width="112" height="104" rx="11" fill="url(#bnDoc)" stroke="#bfdbfe" strokeOpacity=".55" />
+      {[0, 1, 2, 3].map((i) => <g key={i}>
+        <rect x="27" y={30 + i * 22} width="11" height="11" rx="3" fill="none" stroke="#dbeafe" strokeOpacity=".85" strokeWidth="1.6" />
+        <rect x="46" y={33 + i * 22} width={i % 2 ? 50 : 62} height="5" rx="2.5" fill="#dbeafe" fillOpacity=".75" />
+      </g>)}
+      <path d="M158 22 196 35v31c0 22-16 38-38 46-22-8-38-24-38-46V35z" fill="url(#bnShield)" stroke="#fff" strokeOpacity=".75" strokeWidth="2.5" />
+      <path d="m139 67 13 13 24-27" fill="none" stroke="#fff" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M200 10v10M195 15h10" stroke="#bfdbfe" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="108" cy="8" r="2" fill="#bfdbfe" /><circle cx="210" cy="92" r="2.5" fill="#93c5fd" />
+    </svg>
+  )
+}
 
 function Pill({ r }) {
   const [, tone, Icon] = kindOf(r.action)
@@ -113,18 +144,21 @@ export default function AuditTrail() {
     ['Active Users', s.activeUsers, 'bg-emerald-50 border-emerald-200', 'bg-emerald-100 text-emerald-600', Users],
     ['Projects Tracked', s.projects, 'bg-violet-50 border-violet-200', 'bg-violet-100 text-violet-600', FolderKanban],
     ['Security Events', s.security, 'bg-orange-50 border-orange-200', 'bg-orange-100 text-orange-600', ShieldAlert, true],
+    ['Avg. Action Time', { value: s.avgMs ?? null }, 'bg-teal-50 border-teal-200', 'bg-teal-100 text-teal-600', Clock],
   ]
   return (
     <div className="space-y-4">
       {/* banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#1b1f3b] via-indigo-900 to-blue-700 p-5 text-white shadow-lg md:p-6">
-        <div className="relative z-10 flex flex-wrap items-center gap-4">
-          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-sky-400 to-blue-600 shadow-lg shadow-blue-900/40"><ShieldCheck size={30} /></span>
-          <div className="mr-auto min-w-0"><h1 className="text-2xl font-bold md:text-3xl">Audit Trail</h1><p className="text-sm text-indigo-100">Track every action, maintain transparency and ensure accountability</p></div>
-          <button type="button" onClick={() => setLive(!live)} aria-pressed={live} title={live ? 'Refreshing every 30 seconds. Click to pause.' : 'Paused. Click to refresh automatically.'} className="flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm hover:bg-white/15 md:mr-24">
-            <span className={`h-2.5 w-2.5 rounded-full ${live ? 'animate-pulse bg-emerald-400' : 'bg-slate-400'}`} />{live ? 'Real-Time Logs' : 'Paused'}</button>
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0a1248] via-[#13298f] to-[#1d4ed8] px-5 py-5 text-white shadow-lg ring-1 ring-white/10 md:px-8 md:py-6">
+        <span aria-hidden className="pointer-events-none absolute -left-10 -top-16 h-56 w-72 rounded-full bg-indigo-500/25 blur-3xl" />
+        <span aria-hidden className="pointer-events-none absolute -right-8 -bottom-20 h-64 w-96 rounded-full bg-sky-400/25 blur-3xl" />
+        <div className="relative z-10 flex flex-wrap items-center gap-4 md:gap-6">
+          <span className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-[20px] border border-white/25 bg-gradient-to-br from-blue-500 to-violet-600 shadow-xl shadow-indigo-950/50 ring-4 ring-white/5"><ShieldClock /></span>
+          <div className="mr-auto min-w-0"><h1 className="text-3xl font-bold tracking-tight md:text-4xl">Audit Trail</h1><p className="mt-1 text-sm text-blue-100 md:text-lg">Track every action, maintain transparency and ensure accountability</p></div>
+          <button type="button" onClick={() => setLive(!live)} aria-pressed={live} title={live ? 'Refreshing every 30 seconds. Click to pause.' : 'Paused. Click to refresh automatically.'} className="flex items-center gap-2.5 rounded-full border border-white/20 bg-[#0b1650]/60 px-5 py-2.5 text-sm font-medium backdrop-blur hover:bg-[#0b1650]/80 lg:mr-60">
+            <span className={`h-3 w-3 rounded-full ${live ? 'animate-pulse bg-emerald-400 shadow-[0_0_10px_2px_rgba(52,211,153,.7)]' : 'bg-slate-400'}`} />{live ? 'Real-Time Logs' : 'Paused'}</button>
         </div>
-        <FileText aria-hidden size={110} className="absolute -bottom-3 right-4 hidden text-sky-300/25 md:block" />
+        <BannerArt />
       </div>
 
       {/* filters */}
@@ -145,12 +179,12 @@ export default function AuditTrail() {
       {d && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500"><span className="flex items-center gap-1.5"><Lock size={12} />{d.scope.label}</span>{updated && <span>Updated {time(updated)}</span>}</p>}
 
       {/* cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {!cards && [0, 1, 2, 3].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-slate-100" />)}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        {!cards && [0, 1, 2, 3, 4].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-slate-100" />)}
         {cards?.map(([label, v, tone, icon, Icon, badUp]) => {
           const inner = <>
             <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl ${icon}`}><Icon size={24} /></span>
-            <div className="min-w-0"><p className="text-sm font-medium text-slate-700">{label}</p><p className="flex items-baseline gap-2 text-2xl font-bold text-slate-800">{v.value.toLocaleString()}<Change v={v.change} badUp={badUp} /></p></div></>
+            <div className="min-w-0"><p className="text-sm font-medium text-slate-700">{label}</p><p className="flex items-baseline gap-2 text-2xl font-bold text-slate-800">{label === 'Avg. Action Time' ? secs(v.value) : <>{v.value.toLocaleString()}<Change v={v.change} badUp={badUp} /></>}</p></div></>
           return badUp
             ? <button key={label} type="button" onClick={() => setShowSec(!showSec)} aria-expanded={showSec} className={`flex items-center gap-3 rounded-2xl border p-4 text-left ${tone} ring-offset-2 hover:shadow-md focus-visible:ring-2 focus-visible:ring-orange-400`}>{inner}</button>
             : <div key={label} className={`flex items-center gap-3 rounded-2xl border p-4 ${tone}`}>{inner}</div>
@@ -206,7 +240,7 @@ export default function AuditTrail() {
         <div className="space-y-4">
           {/* activity overview */}
           <div className={box}>
-            <h2 className="mb-2 flex items-center gap-2 font-semibold text-slate-800"><BarChart3 size={18} className="text-indigo-600" />Activity Overview<span className="ml-auto text-xs font-normal text-slate-500">{periods.find(([v]) => v === f.days)?.[1]}</span></h2>
+            <h2 className="mb-2 flex items-center gap-2 font-semibold text-slate-800"><BarChart3 size={18} className="text-indigo-600" />Activity Overview<span className="relative ml-auto"><select aria-label="Activity range" value={f.days} onChange={(e) => set('days')(Number(e.target.value))} className="appearance-none rounded-lg border border-slate-200 bg-white py-1 pl-3 pr-7 text-xs font-semibold text-slate-700 shadow-sm outline-none">{chartRanges.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select><ChevronDown size={13} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-500" /></span></h2>
             {!ov ? <div className="h-44 animate-pulse rounded-xl bg-slate-100" /> : ov.total === 0 ? <p className="grid h-44 place-items-center text-sm text-slate-500">No activity in this period.</p> : (
               <div className="h-44"><ResponsiveContainer><AreaChart data={ov.series} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
                 <defs><linearGradient id="auditFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#8b5cf6" stopOpacity={0.35} /><stop offset="100%" stopColor="#8b5cf6" stopOpacity={0.02} /></linearGradient></defs>
@@ -219,7 +253,7 @@ export default function AuditTrail() {
           </div>
           {/* top actions */}
           <div className={box}>
-            <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-800"><Star size={18} className="text-amber-500" />Top Actions<span className="ml-auto text-xs font-normal text-slate-500">Click to filter</span></h2>
+            <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-800"><Star size={18} className="text-amber-500" />Top Actions<button type="button" onClick={() => set('action')('')} className="ml-auto flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline">View All<ChevronRight size={14} /></button></h2>
             {ov?.top.length ? <ul className="space-y-2.5">{ov.top.map((t, i) => (
               <li key={t.action}><button type="button" onClick={() => set('action')(f.action === t.action ? '' : t.action)} aria-pressed={f.action === t.action} className="flex w-full items-center gap-3 rounded-lg px-1 py-0.5 text-left hover:bg-slate-50">
                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold text-white" style={{ background: barColors[i] }}>{i + 1}</span>

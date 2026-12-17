@@ -11,6 +11,7 @@ const schema = new Schema({
   module: { type: String, required: true, index: true },
   details: { type: String, default: '' },
   ip: String,
+  ms: { type: Number, default: null }, // how long the action took to complete, in milliseconds ("Avg. Action Time")
   project: { type: Schema.Types.ObjectId, ref: 'Project', default: null }, // the project the action belongs to: managers see the rows of the projects they own
   projectName: { type: String, default: '' }, // kept as text, so the row still reads right after the project is deleted
   changes: [{ _id: false, field: String, from: String, to: String }], // old value -> new value
