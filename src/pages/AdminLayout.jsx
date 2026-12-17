@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useSelector } from 'react-redux'
-import { LayoutDashboard, Users, FolderKanban, CheckSquare, BarChart3, MessageSquare, Settings, Menu, ShieldCheck, Zap, History, Brain, Activity, ClipboardList, Server } from 'lucide-react'
+import { Cpu, LayoutDashboard, Users, FolderKanban, CheckSquare, BarChart3, MessageSquare, Settings, Menu, ShieldCheck, Zap, History, Brain, Activity, ClipboardList, Server } from 'lucide-react'
 import { api } from '../api'
 import { Toast } from './Layout'
 import ErrorBoundary from '../ErrorBoundary'
@@ -12,7 +12,7 @@ import { ProfileMenu, SidebarAccount } from './accountUi'
 const groups = [
   ['Overview', [['/admin', 'Dashboard', LayoutDashboard], ['/admin/analytics', 'Analytics', BarChart3]]],
   ['Work', [['/admin/projects', 'Projects', FolderKanban], ['/admin/tasks', 'Tasks', CheckSquare], ['/admin/chat', 'Chat', MessageSquare]]],
-  ['Tools', [['/admin/brain', 'Company Brain', Brain], ['/admin/predictor', 'Project Predictor', Activity], ['/admin/workflows', 'Automation', Zap]]],
+  ['Tools', [['/admin/brain', 'Company Brain', Brain], ['/admin/predictor', 'Project Predictor', Activity], ['/admin/impact', 'AI Impact Analyzer', Cpu], ['/admin/workflows', 'Automation', Zap]]],
   ['People and security', [['/admin/users', 'Users', Users], ['/admin/logins', 'Login history', History], ['/admin/security', 'Security', ShieldCheck], ['/admin/audit', 'Audit trail', ClipboardList]]],
   ['System', [['/admin/system', 'Testing & deployment', Server], ['/admin/settings', 'Settings', Settings]]],
 ]

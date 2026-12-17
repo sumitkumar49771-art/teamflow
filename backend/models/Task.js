@@ -10,6 +10,7 @@ const schema = new Schema({
   status: { type: String, enum: ['To Do', 'In Progress', 'Review', 'Done'], default: 'To Do' },
   dueDate: Date,
   completedAt: Date,
+  dependsOn: [{ type: Schema.Types.ObjectId, ref: 'Task' }], // tasks that must finish first
   automated: [{ type: Schema.Types.ObjectId }], // automations that already ran for this task
   attachments: [{ url: String, publicId: String, name: String }],
 }, { timestamps: true })

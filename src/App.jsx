@@ -26,6 +26,7 @@ const Notifications = named(() => import('./pages/Insights'), 'Notifications')
 const Analytics = named(() => import('./pages/Insights'), 'Analytics')
 const Brain = lazy(() => import('./pages/Brain'))
 const Predictor = lazy(() => import('./pages/Predictor'))
+const Impact = lazy(() => import('./pages/Impact'))
 const Workflows = lazy(() => import('./pages/Workflows'))
 const Settings = lazy(() => import('./pages/Settings'))
 
@@ -78,6 +79,7 @@ function Routing({ me, pathname }) {
         <Route path="chat" element={<AdminChat />} />
         <Route path="brain" element={<Brain />} />
         <Route path="predictor" element={<Predictor />} />
+        <Route path="impact" element={<Impact />} />
         <Route path="workflows" element={<Workflows />} />
         <Route path="settings" element={<Settings />} />
       </Route>
@@ -96,6 +98,7 @@ function Routing({ me, pathname }) {
         <Route path="analytics" element={<Analytics />} />
         <Route path="brain" element={<Brain />} />
         <Route path="predictor" element={<Predictor />} />
+        <Route path="impact" element={<Impact />} />
         <Route path="workflows" element={<Workflows />} />
         <Route path="settings" element={<Settings />} />
       </Route>

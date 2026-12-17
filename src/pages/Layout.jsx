@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import { LayoutDashboard, FolderKanban, CheckSquare, Users, MessageSquare, Bell, BarChart3, Settings, Plus, Menu, X, CheckCircle2, AlertCircle, Brain, Activity, Zap } from 'lucide-react'
+import { Cpu, LayoutDashboard, FolderKanban, CheckSquare, Users, MessageSquare, Bell, BarChart3, Settings, Plus, Menu, X, CheckCircle2, AlertCircle, Brain, Activity, Zap } from 'lucide-react'
 import { useMe, clearToast, clearNotice } from '../store'
 import { PageLoader, useLeaving } from '../ui'
 import CommandPalette from './CommandPalette'
@@ -41,11 +41,11 @@ export default function Layout() {
   const unread = useSelector((s) => s.notifications.items.filter((n) => !n.read).length)
   const chatNew = useSelector((s) => s.notifications.items.filter((n) => !n.read && (n.link || '').startsWith('/chat')).length)
   const links = [
-    ['/', 'Dashboard', LayoutDashboard], ['/projects', 'Projects', FolderKanban], ['/brain', 'Company Brain', Brain], ['/predictor', 'Project Predictor', Activity], ['/workflows', 'Automation', Zap], ['/tasks', 'My Tasks', CheckSquare, mine],
+    ['/', 'Dashboard', LayoutDashboard], ['/projects', 'Projects', FolderKanban], ['/brain', 'Company Brain', Brain], ['/predictor', 'Project Predictor', Activity], ['/impact', 'AI Impact Analyzer', Cpu], ['/workflows', 'Automation', Zap], ['/tasks', 'My Tasks', CheckSquare, mine],
     ['/team', 'Team', Users], ['/chat', 'Chat', MessageSquare, chatNew], ['/notifications', 'Notifications', Bell, unread],
     ['/analytics', 'Analytics', BarChart3], ['/settings', 'Settings', Settings],
   ]
-  const tabs = [links[0], links[1], links[5], links[7]]
+  const tabs = [links[0], links[1], links[6], links[8]]
   const pageName = links.find(([to]) => to === pathname)?.[1]
   useEffect(() => { document.title = pageName ? `${pageName} · TeamFlow` : 'TeamFlow' }, [pageName])
   useEffect(() => () => { document.title = 'TeamFlow' }, [])
