@@ -4,12 +4,15 @@ const Workflow = require('../models/Workflow')
 const WorkflowJob = require('../models/WorkflowJob')
 const engine = require('./engine')
 const G = require('../utils/graph')
+const snapshots = require('../utils/riskSnapshots')
 
-let busy = false, timer = null
+let busy = false, timer = null, snappedAt = 0
 async function tick() {
   if (busy) return; busy = true
   try {
     const now = new Date()
+    // save today's risk scores (refreshed hourly); a failure here must not stop the automations
+    if (now - snappedAt >= 3600e3) await snapshots.recordAll().then(() => { snappedAt = +now }).catch((e) => console.error('Saving risk scores failed:', e.message))
     for (const wf of await Workflow.find({ enabled: true, triggerType: 'schedule', nextRunAt: { $lte: now } }).limit(50)) {
       const cfg = G.graphOf(wf).nodes.find((n) => n.type === 'schedule')?.config || {}
       // claim by the old nextRunAt, so two servers never run the same schedule twice

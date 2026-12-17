@@ -9,7 +9,7 @@ const tones = { High: ['text-red-400', 'border-red-500/40 bg-red-500/10'], Mediu
 const month = (d) => new Date(d).toLocaleDateString('en-GB', { month: 'short' })
 const day = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
-// Risk over time. Each point is the normal risk score worked out again as of that week, from the tasks' own created and completed dates.
+// Risk over time. A point is the score saved on that day; days from before saving started are estimates.
 export default function RiskHistory({ projects }) {
   const [scope, setScope] = useState(''); const [months, setMonths] = useState(6); const [d, setD] = useState(null); const [err, setErr] = useState('')
   useEffect(() => {
@@ -42,9 +42,9 @@ export default function RiskHistory({ projects }) {
             <h3 className="mb-2 text-sm font-semibold text-white">Risk trend (last {d.months} months)</h3>
             <div className="h-44"><ResponsiveContainer><AreaChart data={d.points}>
               <XAxis dataKey="date" tickFormatter={month} minTickGap={32} tick={{ fontSize: 10, fill: '#94a3b8' }} /><YAxis domain={[0, 100]} width={28} tick={{ fontSize: 10, fill: '#94a3b8' }} />
-              <Tooltip contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 8, fontSize: 12 }} labelFormatter={day} formatter={(v) => [v ?? 'No data', 'Risk']} />
+              <Tooltip contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 8, fontSize: 12 }} labelFormatter={day} formatter={(v, _, item) => [v ?? 'No data', item.payload.estimated ? 'Risk (estimated)' : 'Risk']} />
               <Area dataKey="score" stroke="#818cf8" fill="#818cf833" strokeWidth={2} connectNulls={false} dot={d.points.filter((p) => p.score !== null).length < 2 ? { r: 4 } : false} /></AreaChart></ResponsiveContainer></div>
-            <p className="mt-1 text-xs text-slate-500">Worked out from the task dates that exist today. A task deleted since then is not counted, so older weeks are an estimate.</p>
+            <p className="mt-1 text-xs text-slate-500">{d.points.some((p) => p.estimated) ? 'Some points are estimates: no score was saved then, so they are worked out from the tasks that exist today.' : 'Every past point is a score saved at that time.'}</p>
           </div>
           <div className={box}>
             <h3 className="mb-2 text-sm font-semibold text-white">Risk factors</h3>

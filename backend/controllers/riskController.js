@@ -2,6 +2,7 @@ const Project = require('../models/Project')
 const Task = require('../models/Task')
 const ai = require('../services/ai')
 const { assess, fixPlan } = require('../utils/risk')
+const snapshots = require('../utils/riskSnapshots')
 const { asyncHandler: h, httpError } = require('../utils/http')
 
 async function load(req) {
@@ -16,14 +17,18 @@ const num = (v, max) => Math.min(max, Math.max(0, Math.floor(Number(v) || 0)))
 exports.get = h(async (req, res) => {
   const [p, tasks] = await load(req)
   const now = Date.now()
-  const trend = [15, 12, 9, 6, 3, 0].map((d) => ({ date: new Date(now - d * 864e5).toISOString().slice(5, 10), score: assess(p, tasks, { now: now - d * 864e5 }).score }))
+  await snapshots.record([p], { [p._id]: tasks }, now)
+  const saved = (await snapshots.load([p._id], now - 22 * 864e5)).get(String(p._id))
+  const trend = [15, 12, 9, 6, 3, 0].map((d) => {
+    const at = now - d * 864e5, past = d ? snapshots.on(saved, at) : null
+    return { date: new Date(at).toISOString().slice(5, 10), score: past ? past.score : assess(p, tasks, { now: at }).score, estimated: !!d && !past }
+  })
   const addPeople = num(req.query.add, 20), addDays = num(req.query.days, 365)
   res.json({ ...assess(p, tasks, { now }), fixes: fixPlan(p, tasks, { now }), trend, simulated: addPeople || addDays ? assess(p, tasks, { now, addPeople, addDays }) : null })
 })
 
-// Risk over time, for one project or for all the projects this person can see. Every point is the same explainable score,
-// worked out again as of that day from the tasks' created / completed dates, so it needs no stored snapshots.
-// (A task that was deleted since then is not counted, so older points are an estimate.)
+// Risk over time, for one project or for all the projects this person can see. Past points use the score saved on that day
+// (utils/riskSnapshots). Days with nothing saved are worked out from today's task data and marked "estimated".
 exports.history = h(async (req, res) => {
   const u = req.user
   const months = Math.min(12, Math.max(1, Math.floor(Number(req.query.months) || 6)))
@@ -32,13 +37,20 @@ exports.history = h(async (req, res) => {
   const byProject = {}
   for (const t of await Task.find({ project: { $in: projects.map((p) => p._id) } }).lean()) (byProject[t.project] ||= []).push(t)
   const DAYMS = 864e5, now = Date.now(), steps = Math.ceil((months * 30) / 7)
+  await snapshots.record(projects, byProject, now)
+  const saved = await snapshots.load(projects.map((p) => p._id), now - (steps + 1) * 7 * DAYMS)
   // the company score is the average of the projects that still had open work on that day (a finished project is not "safe", it is just not at stake)
   const scoreAt = (at) => {
-    const live = projects.filter((p) => +p.createdAt <= at).map((p) => ({ p, a: assess(p, byProject[p._id] || [], { now: at }) })).filter(({ a }) => a.score !== null && a.progress < 100)
-    return { score: live.length ? Math.round(live.reduce((s, x) => s + x.a.score, 0) / live.length) : null, live }
+    let estimated = false
+    const live = projects.filter((p) => +p.createdAt <= at).map((p) => {
+      const past = at < now ? snapshots.on(saved.get(String(p._id)), at) : null
+      if (!past && at < now) estimated = true
+      return { p, a: past || assess(p, byProject[p._id] || [], { now: at }) }
+    }).filter(({ a }) => a.score !== null && a.progress < 100)
+    return { score: live.length ? Math.round(live.reduce((s, x) => s + x.a.score, 0) / live.length) : null, estimated, live }
   }
   const points = []
-  for (let i = steps; i >= 0; i--) { const at = i ? now - i * 7 * DAYMS : now; points.push({ date: new Date(at).toISOString().slice(0, 10), score: scoreAt(at).score }) }
+  for (let i = steps; i >= 0; i--) { const at = i ? now - i * 7 * DAYMS : now; const { score, estimated } = scoreAt(at); points.push({ date: new Date(at).toISOString().slice(0, 10), score, estimated }) }
   const { score, live } = scoreAt(now)
   const before = scoreAt(now - 30 * DAYMS).score
   const level = score === null ? 'Not enough data' : score >= 60 ? 'High' : score >= 30 ? 'Medium' : 'Low'
