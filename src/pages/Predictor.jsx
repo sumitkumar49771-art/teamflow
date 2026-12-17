@@ -1,101 +1,229 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, CheckCircle2, Download, FlaskConical, HeartPulse, Lightbulb, TrendingUp } from 'lucide-react'
-import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, PieChart, Pie, Cell } from 'recharts'
+import { Link } from 'react-router-dom'
+import { AlertTriangle, ArrowRight, ArrowUp, ArrowDown, BookOpen, Bot, Brain, CheckCircle2, ChevronDown, Clock, Cpu, Download, FlaskConical, FolderOpen, Gauge, Info, LineChart as LineIcon, Link2, Loader2, RefreshCw, ShieldCheck, Sparkles, Trophy, Users, Lightbulb, CalendarDays } from 'lucide-react'
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, ReferenceArea, ReferenceDot, CartesianGrid } from 'recharts'
 import { api } from '../api'
 import NoProjects from './NoProjects'
-import RiskHistory from './RiskHistory'
 
-const colors = ['#f43f5e', '#fbbf24', '#3b82f6', '#a855f7']
+// Risk Predictor. Every number comes from the server (utils/risk.js); the graph is made only of risk records saved in MongoDB.
+const box = 'rounded-2xl border border-slate-200 bg-white p-4 shadow-sm'
+const select = 'w-full appearance-none bg-transparent py-2.5 pr-8 text-sm font-semibold text-slate-800 outline-none'
+const tones = {
+  High: { text: 'text-red-600', card: 'border-red-200 bg-gradient-to-br from-red-50 to-rose-50', ring: '#ef4444', chip: 'bg-red-100 text-red-700' },
+  Medium: { text: 'text-amber-600', card: 'border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50', ring: '#f59e0b', chip: 'bg-amber-100 text-amber-700' },
+  Low: { text: 'text-emerald-600', card: 'border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50', ring: '#10b981', chip: 'bg-emerald-100 text-emerald-700' },
+}
+const none = { text: 'text-slate-500', card: 'border-slate-200 bg-slate-50', ring: '#94a3b8', chip: 'bg-slate-100 text-slate-600' }
+const factorUi = { deadline: [Clock, '#ef4444', 'bg-red-50 text-red-500'], resource: [Users, '#3b82f6', 'bg-blue-50 text-blue-500'], dependencies: [Link2, '#f97316', 'bg-orange-50 text-orange-500'], scope: [RefreshCw, '#22c55e', 'bg-green-50 text-green-500'], workload: [Gauge, '#a855f7', 'bg-purple-50 text-purple-500'] }
+const periods = [[1, '1M', 'Last month'], [3, '3M', 'Last 3 months'], [6, '6M', 'Last 6 months'], [12, '1Y', 'Last 12 months']]
 const scenarios = [['Add 1 person', 1, 0], ['Add 2 people', 2, 0], ['Extend deadline by 7 days', 0, 7], ['Add 2 people and 7 days', 2, 7]]
-const box = 'rounded-2xl border border-indigo-400/20 bg-slate-900/80 p-4 text-slate-100 shadow-lg'
-const head = 'mb-3 flex items-center gap-2 text-sm font-semibold text-white'
-const field = 'w-full rounded-lg border border-white/10 bg-slate-800 px-3 py-2 text-sm text-white'
-const tones = { High: 'text-red-400', Medium: 'text-amber-400', Low: 'text-emerald-400' }
 const date = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not enough data')
+const short = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+const delta = (v, unit = ' pts') => (v === null || v === undefined ? null : { up: v > 0, text: v === 0 ? 'No change' : `${v > 0 ? '+' : '−'}${Math.abs(v)}${unit}` })
+
+function Spark({ data, color }) {
+  if (data.length < 2) return null
+  return <div className="hidden h-14 w-20 shrink-0 2xl:block"><ResponsiveContainer><AreaChart data={data}><Area dataKey="v" stroke={color} fill={color} fillOpacity={0.15} strokeWidth={2} dot={false} isAnimationActive={false} /></AreaChart></ResponsiveContainer></div>
+}
+function Change({ d, since, goodWhenUp }) {
+  if (!d) return <p className="text-xs text-slate-400">Needs 2 saved days</p>
+  const bad = d.up !== !!goodWhenUp && d.text !== 'No change'
+  return <p className={`flex items-center gap-1 text-xs font-medium ${d.text === 'No change' ? 'text-slate-500' : bad ? 'text-red-600' : 'text-emerald-600'}`}>{d.text !== 'No change' && (d.up ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}{d.text}<span className="font-normal text-slate-400">since {short(since)}</span></p>
+}
+function Ring({ score, color }) {
+  const c = 2 * Math.PI * 38
+  return (
+    <svg viewBox="0 0 100 100" className="h-24 w-24 shrink-0 -rotate-90" role="img" aria-label={`Risk score ${score ?? 'not available'}`}>
+      <circle cx="50" cy="50" r="38" fill="none" stroke="#e2e8f0" strokeWidth="10" />
+      {score !== null && <circle cx="50" cy="50" r="38" fill="none" stroke={color} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${c * score / 100} ${c}`} />}
+      <text x="50" y="50" textAnchor="middle" dominantBaseline="central" transform="rotate(90 50 50)" className="fill-slate-800 text-[22px] font-bold">{score === null ? '–' : `${score}%`}</text>
+    </svg>
+  )
+}
 
 export default function Predictor() {
   const [projects, setProjects] = useState([]); const [id, setId] = useState(''); const [loaded, setLoaded] = useState(false)
-  const [r, setR] = useState(null); const [add, setAdd] = useState(0); const [days, setDays] = useState(0)
-  const [pick, setPick] = useState(1); const [advice, setAdvice] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
+  const [r, setR] = useState(null); const [months, setMonths] = useState(3); const [add, setAdd] = useState(0); const [days, setDays] = useState(0); const [pick, setPick] = useState(0)
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [more, setMore] = useState(false); const [act, setAct] = useState(false); const [ranAt, setRanAt] = useState(null)
   const fail = (e) => setErr(e.response?.data?.message || 'Something went wrong')
 
   useEffect(() => { api.get('/brain').then(({ data }) => { setProjects(data.projects); setId(data.projects[0]?._id || '') }).catch(fail).finally(() => setLoaded(true)) }, [])
-  useEffect(() => { setAdd(0); setDays(0); setAdvice(''); setR(null) }, [id])
+  useEffect(() => { setAdd(0); setDays(0); setR(null); setMore(false); setAct(false); setRanAt(null) }, [id])
   useEffect(() => {
     if (!id) return
     let live = true
     setErr('')
-    api.get(`/projects/${id}/risk`, { params: { add, days } }).then((x) => live && setR(x.data)).catch(fail)
+    api.get(`/projects/${id}/risk`, { params: { months, add, days } }).then((x) => live && setR((old) => (ranAt && old?.ai ? { ...x.data, analysis: old.analysis, ai: true } : x.data))).catch(fail)
     return () => { live = false }
-  }, [id, add, days])
+  }, [id, months, add, days]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const coach = async () => { setBusy(true); setErr(''); try { setAdvice((await api.post(`/projects/${id}/risk/advice`)).data.answer) } catch (e) { fail(e) } setBusy(false) }
+  const run = async () => {
+    setBusy(true); setErr('')
+    try { setR((await api.post(`/projects/${id}/risk/analyze`, null, { params: { months } })).data); setRanAt(new Date()) } catch (e) { fail(e) }
+    setBusy(false)
+  }
   const report = () => {
     const name = projects.find((p) => p._id === id)?.name
-    const text = [`Risk report: ${name}`, date(new Date()), `Risk: ${r.score ?? '-'} / 100 (${r.level})`, `Predicted completion: ${date(r.finish)}`, `Progress: ${r.progress}%`, '', 'Reasons:', ...r.reasons, '', 'Actions:', ...r.actions].join('\n')
+    const text = [`Risk report: ${name}`, date(new Date()), `Risk: ${r.score ?? '-'} / 100 (${r.level})`, `On-time chance: ${r.success ?? '-'}%`, `Predicted completion: ${date(r.finish)}`, `Progress: ${r.progress}%`, `Prediction confidence: ${r.confidence.level}`, ...r.confidence.reasons, '', 'Analysis:', r.analysis, '', 'Reasons:', ...r.reasons, '', 'Actions:', ...r.actions].join('\n')
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = `${name}-risk.txt`; a.click(); URL.revokeObjectURL(a.href)
   }
 
-  if (!loaded || !projects.length) return <NoProjects title="Project Failure Predictor" loading={!loaded} error={err} />
-  const tone = tones[r?.level] || 'text-slate-400'
-  const parts = r?.breakdown.filter((b) => b.value) || []
+  if (!loaded || !projects.length) return <NoProjects title="Risk Predictor" loading={!loaded} error={err} />
+  const t = tones[r?.level] || none
+  const pts = r?.trend.filter((p) => p.score !== null) || []
+  const hist = r?.history
+  const lowConf = r && r.confidence.level !== 'High' && r.score !== null
+  const mid = pts[Math.floor((pts.length - 1) / 2)]
   return (
-    <div className="space-y-4 rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-950 p-4 text-slate-100 md:p-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="mr-auto"><h1 className="text-2xl font-bold text-white">Project Failure Predictor</h1><p className="text-sm text-indigo-200">Risk analysis from your live tasks</p></div>
-        <select aria-label="Project" className="rounded-lg border border-white/10 bg-slate-800 px-3 py-2 text-sm text-white" value={id} onChange={(e) => setId(e.target.value)}>{projects.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}</select>
-        {r && <button onClick={report} className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white hover:bg-white/10"><Download size={15} />Export report</button>}
+    <div className="space-y-4">
+      {/* banner */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#1b1f3b] via-indigo-900 to-blue-700 p-5 text-white shadow-lg md:p-6">
+        <div className="relative z-10 flex flex-wrap items-center gap-4">
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-sky-400 to-blue-600 shadow-lg shadow-blue-900/40"><ShieldCheck size={30} /></span>
+          <div className="mr-auto min-w-0"><h1 className="text-2xl font-bold md:text-3xl">Risk Predictor</h1><p className="text-sm text-indigo-100">Predict project risks with AI and stay ahead of challenges</p></div>
+          <span className="hidden items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm sm:flex md:mr-28"><Sparkles size={15} className="text-amber-300" />Powered by TeamFlow AI</span>
+        </div>
+        <Bot aria-hidden size={120} className="absolute -bottom-4 right-4 hidden text-sky-300/25 md:block" />
       </div>
-      <RiskHistory projects={projects} />
-      {err && <p role="alert" className="text-sm text-red-400">{err}</p>}
-      {!r && !err && <p role="status" className="text-sm text-slate-400">Calculating risk…</p>}
+
+      {/* controls */}
+      <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+        <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 shadow-sm"><FolderOpen size={17} className="shrink-0 text-slate-500" /><span className="shrink-0 text-sm text-slate-600">Select Project</span>
+          <span className="relative min-w-0 flex-1"><select aria-label="Project" className={select} value={id} onChange={(e) => setId(e.target.value)}>{projects.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}</select><ChevronDown size={15} className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 text-slate-500" /></span></label>
+        <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 shadow-sm"><CalendarDays size={17} className="shrink-0 text-slate-500" /><span className="shrink-0 text-sm text-slate-600">Analysis Period</span>
+          <span className="relative min-w-0 flex-1"><select aria-label="Analysis period" className={select} value={months} onChange={(e) => setMonths(+e.target.value)}>{periods.map(([v, , l]) => <option key={v} value={v}>{l}</option>)}</select><ChevronDown size={15} className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 text-slate-500" /></span></label>
+        <div className="flex gap-2">
+          <button onClick={run} disabled={busy} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/30 hover:bg-blue-700 disabled:opacity-60 md:flex-none">{busy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}{busy ? 'Analysing…' : 'Run Risk Analysis'}</button>
+          {r && <button onClick={report} aria-label="Export report" title="Export report" className="grid w-11 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm hover:bg-slate-50"><Download size={16} /></button>}
+        </div>
+      </div>
+      {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
+      {!r && !err && <p role="status" className="text-sm text-slate-500">Calculating risk…</p>}
+
       {r && <>
-        <div className="grid gap-4 xl:grid-cols-3">
-          {r.fixes?.length > 0 && <div className={`${box} col-span-full`}>
-            <h2 className={head}>Fix first</h2>
-            <p className="mb-3 text-xs text-indigo-200">What the risk score would become if you take one of these steps.</p>
-            <ol className="space-y-2">{r.fixes.map((f, i) => (
-              <li key={f.label} className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm">
-                <span className="grid h-6 w-6 place-items-center rounded-full bg-indigo-500/40 text-xs font-bold">{i + 1}</span>
-                <span className="min-w-0 flex-1">{f.label}</span>
-                <span className="tabular-nums">{r.score} → <b className="text-emerald-300">{f.score}</b></span>
-              </li>))}</ol>
-          </div>}
-          <div className={`rounded-2xl border p-5 shadow-lg ${r.level === 'High' ? 'border-red-500/50 bg-gradient-to-br from-red-950 to-slate-900 shadow-red-900/40' : 'border-indigo-400/20 bg-slate-900/80'}`}>
-            <div className="flex items-center gap-4"><AlertTriangle size={52} className={tone} />
-              <div><p className="text-sm text-slate-300">Overall risk score</p><p className={`text-5xl font-bold ${tone}`}>{r.score ?? '–'}<span className="text-base text-slate-400"> / 100</span></p></div></div>
-            <p className={`mt-3 inline-block rounded-full bg-white/10 px-3 py-1 text-sm font-semibold ${tone}`}>{r.level}{r.score !== null && ' risk'}</p>
-            <p className="mt-4 text-sm text-slate-400">Predicted completion</p><p className="font-semibold">{date(r.finish)}{r.delay > 0 && <span className="ml-3 text-red-400">{r.delay} day(s) delay</span>}</p></div>
-          <div className={box}><h2 className={head}><TrendingUp size={16} />Risk trend (estimate)</h2>
-            <div className="h-44"><ResponsiveContainer><AreaChart data={r.trend}><XAxis dataKey="date" tick={{ fontSize: 10, fill: '#94a3b8' }} /><YAxis domain={[0, 100]} width={28} tick={{ fontSize: 10, fill: '#94a3b8' }} /><Tooltip contentStyle={{ color: '#0f172a' }} /><Area dataKey="score" stroke="#f43f5e" strokeWidth={3} fill="#f43f5e33" dot={{ r: 3 }} /></AreaChart></ResponsiveContainer></div></div>
-          <div className={box}><h2 className={head}>Risk breakdown</h2>
-            <div className="flex items-center gap-3">
-              <div className="relative h-36 w-36 shrink-0"><ResponsiveContainer><PieChart><Pie data={parts.length ? parts : [{ value: 1 }]} dataKey="value" innerRadius={46} outerRadius={68} stroke="none">{(parts.length ? parts : [null]).map((b, i) => <Cell key={i} fill={b ? colors[r.breakdown.indexOf(b)] : '#334155'} />)}</Pie></PieChart></ResponsiveContainer>
-                <p className="absolute inset-0 flex items-center justify-center text-2xl font-bold">{r.score ?? '–'}</p></div>
-              <div className="flex-1 space-y-2 text-xs">{r.breakdown.map((b, i) => <p key={b.name} className="flex items-center gap-2"><span className="h-3 w-3 rounded" style={{ background: colors[i] }} /><span className="mr-auto">{b.name}</span><b>{b.value}/{b.max}</b></p>)}</div>
-            </div></div>
+        {/* low-confidence warning */}
+        {lowConf && (
+          <div role="status" className={`flex gap-3 rounded-2xl border p-4 text-sm ${r.confidence.level === 'Low' ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-sky-200 bg-sky-50 text-sky-900'}`}>
+            <Info size={20} className="mt-0.5 shrink-0" />
+            <div><p className="font-semibold">Prediction confidence: {r.confidence.level}{r.confidence.level === 'Low' && ' — treat this as a rough guide, not a promise'}</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">{r.confidence.reasons.map((x) => <li key={x}>{x}</li>)}</ul></div>
+          </div>)}
+
+        {/* 4 summary cards */}
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className={`flex items-center gap-3 rounded-2xl border p-4 ${t.card}`}>
+            <span className={`grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white/70 ${t.text}`}><AlertTriangle size={28} /></span>
+            <div className="min-w-0 flex-1"><p className="text-sm font-medium text-slate-700">Overall Risk Level</p>
+              <p className={`text-3xl font-bold ${t.text}`}>{r.score === null ? 'No data' : r.level}</p>
+              <Change d={delta(hist.scoreChange)} since={hist.since} /></div>
+            <Spark data={pts.map((p) => ({ v: p.score }))} color={t.ring} />
+          </div>
+          <div className={`flex items-center gap-3 rounded-2xl border p-4 ${t.card}`}>
+            <Ring score={r.score} color={t.ring} />
+            <div className="min-w-0"><p className="text-sm font-medium text-slate-700">Risk Score</p>
+              <p className={`flex items-center gap-1 text-2xl font-bold ${t.text}`}>{r.score === null ? '–' : r.level}<span title="0 = no risk signals, 100 = every signal at its worst. 30 and above is Medium, 60 and above is High."><Info size={15} /></span></p>
+              <p className="text-xs text-slate-500">(0-100)</p></div>
+          </div>
+          <div className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-4">
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white/70 text-emerald-600"><Trophy size={28} /></span>
+            <div className="min-w-0 flex-1"><p className="text-sm font-medium text-slate-700">On-Time Success Chance</p>
+              <p className="text-3xl font-bold text-slate-800">{r.success === null ? '–' : `${r.success}%`}</p>
+              {r.success === null ? <p className="text-xs text-slate-500">{r.finish === null && r.stats.open ? 'No finished task in 14 days' : 'Needs a deadline and tasks'}</p> : <Change d={delta(hist.successChange, '%')} since={hist.since} goodWhenUp />}</div>
+            <Spark data={pts.filter((p) => p.success !== null).map((p) => ({ v: p.success }))} color="#10b981" />
+          </div>
+          <div className="flex items-center gap-3 rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 to-indigo-50 p-4">
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white/70 text-violet-600"><Clock size={28} /></span>
+            <div className="min-w-0"><p className="text-sm font-medium text-slate-700">Predicted Delay</p>
+              {r.delayRange ? <>
+                <p className="text-2xl font-bold text-slate-800">{r.delay > 0 ? `~ ${r.delayRange[0]}–${r.delayRange[1]} days` : 'On schedule'}</p>
+                <p className="text-xs text-slate-500">(± {r.spread} days{r.delay > 0 && ` · best guess ${r.delay}`})</p></> : <>
+                <p className="text-2xl font-bold text-slate-800">Can’t predict</p><p className="text-xs text-slate-500">{r.score === null ? 'Not enough data' : 'Needs a deadline and finished tasks'}</p></>}</div>
+          </div>
         </div>
+
+        <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+          {/* trend: only saved risk records */}
+          <div className={box}>
+            <div className="mb-2 flex flex-wrap items-center gap-2"><h2 className="mr-auto flex items-center gap-2 font-semibold text-slate-800"><LineIcon size={18} className="text-indigo-600" />Risk Trend Analysis</h2>
+              <div className="flex gap-1">{periods.map(([v, l]) => <button key={v} onClick={() => setMonths(v)} aria-pressed={months === v} className={`rounded-lg px-3 py-1 text-sm font-medium ${months === v ? 'bg-blue-100 text-blue-700 ring-1 ring-blue-300' : 'text-slate-500 hover:bg-slate-100'}`}>{l}</button>)}</div></div>
+            <div className="mb-1 flex items-center justify-center gap-4 text-xs text-slate-500"><span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-blue-600" />Risk Score</span><span className="flex items-center gap-1.5"><i className="h-2.5 w-4 rounded bg-emerald-200" />Safe Range (under 30)</span></div>
+            {pts.length === 0 ? <p className="grid h-56 place-items-center text-center text-sm text-slate-500">No saved risk records in this period yet.<br />A record is saved automatically every day.</p> : (
+              <div className="h-56"><ResponsiveContainer><AreaChart data={pts} margin={{ top: 22, right: 24, left: 0, bottom: 0 }}>
+                <defs><linearGradient id="riskFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#3b82f6" stopOpacity={0.3} /><stop offset="100%" stopColor="#3b82f6" stopOpacity={0.02} /></linearGradient></defs>
+                <CartesianGrid vertical={false} stroke="#e2e8f0" />
+                <ReferenceArea y1={0} y2={30} fill="#10b981" fillOpacity={0.1} />
+                <XAxis dataKey="date" tickFormatter={short} minTickGap={40} padding={{ left: 16, right: 16 }} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(v) => `${v}%`} width={38} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} labelFormatter={date} formatter={(v) => [`${v}%`, 'Saved risk score']} />
+                <Area dataKey="score" stroke="#2563eb" strokeWidth={2.5} fill="url(#riskFill)" dot={{ r: 3, fill: '#2563eb', strokeWidth: 0 }} activeDot={{ r: 5 }} isAnimationActive={false} />
+                {[pts[0], pts.length > 2 && mid, pts.length > 1 && pts.at(-1)].filter(Boolean).map((p, i, all) => <ReferenceDot key={p.date} x={p.date} y={p.score} r={5} fill={i === all.length - 1 ? t.ring : '#2563eb'} stroke="#fff" strokeWidth={2} label={{ value: `${p.score}%`, position: 'top', fontSize: 11, fontWeight: 600, fill: i === all.length - 1 ? t.ring : '#1d4ed8' }} />)}
+              </AreaChart></ResponsiveContainer></div>)}
+            <p className="mt-1 text-xs text-slate-500">{pts.length < 2 ? `Only ${pts.length} saved record so far: the trend line appears after 2 saved days.` : `Every point is a risk score saved in the database on that day (${pts.length} record${pts.length === 1 ? '' : 's'} in this period). Days without a saved record are left empty, never estimated.`}</p>
+          </div>
+
+          {/* top risk factors */}
+          <div className={box}>
+            <div className="mb-3 flex items-center gap-2"><h2 className="mr-auto flex items-center gap-2 font-semibold text-slate-800"><AlertTriangle size={18} className="text-orange-500" />Top Risk Factors</h2>
+              <button onClick={() => setMore(!more)} aria-expanded={more} className="flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline">View Details <ArrowRight size={14} className={more ? 'rotate-90' : ''} /></button></div>
+            {!r.factors.length && <p className="text-sm text-slate-500">Not enough task data to measure risk factors yet.</p>}
+            <div className="space-y-3">{r.factors.map((f) => { const [Icon, color, tint] = factorUi[f.key]; return (
+              <div key={f.key}><div className="flex items-center gap-3"><span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${tint}`}><Icon size={17} /></span>
+                <span className="w-36 shrink-0 text-sm font-medium text-slate-700">{f.name}</span>
+                <div className="h-2 flex-1 rounded-full bg-slate-100" role="meter" aria-label={f.name} aria-valuenow={f.value} aria-valuemin={0} aria-valuemax={100}><div className="h-2 rounded-full" style={{ width: `${f.value}%`, background: color }} /></div>
+                <b className="w-10 text-right text-sm tabular-nums text-slate-800">{f.value}%</b></div>
+                {more && <p className="ml-12 mt-1 text-xs text-slate-500">{f.detail}</p>}</div>) })}</div>
+          </div>
+        </div>
+
+        <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+          {/* details */}
+          <div className={`${box} bg-gradient-to-br from-white to-indigo-50/40`}>
+            <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-800"><Sparkles size={18} className="text-indigo-600" />Risk Prediction Details</h2>
+            <div className="grid gap-4 md:grid-cols-[1.2fr_1fr]">
+              <div className="flex gap-3 rounded-xl bg-indigo-100/60 p-4"><Brain size={44} className="shrink-0 text-indigo-500" />
+                <div className="min-w-0"><p className="flex flex-wrap items-center gap-2 font-semibold text-slate-800">AI Analysis Result<span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${r.ai ? 'bg-indigo-600 text-white' : 'bg-white text-slate-500'}`}>{r.ai ? 'Written by AI' : 'Rule-based'}</span><span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${r.confidence.level === 'Low' ? 'bg-amber-100 text-amber-800' : r.confidence.level === 'Medium' ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-700'}`}>Confidence: {r.confidence.level}</span></p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{r.analysis}</p>
+                  {!r.ai && r.score !== null && <p className="mt-2 text-xs text-slate-500">Press “Run Risk Analysis” for a written AI analysis{ranAt ? ' (AI is not configured, so the rule-based text is shown)' : ''}.</p>}</div></div>
+              <div><p className="mb-2 font-semibold text-slate-800">Key Insights:</p>
+                <ul className="space-y-2">{r.insights.map((x) => <li key={x} className="flex items-start gap-2 text-sm text-slate-700"><CheckCircle2 size={17} className="mt-0.5 shrink-0 text-emerald-500" />{x}</li>)}</ul>
+                {r.reasons.length > 0 && <ul className="mt-3 space-y-1 border-t border-slate-200 pt-2 text-xs text-slate-500">{r.reasons.map((x) => <li key={x}>• {x}</li>)}</ul>}</div>
+            </div>
+          </div>
+
+          {/* actions */}
+          <div className={`${box} bg-gradient-to-br from-white to-violet-50/60`}>
+            <div className="mb-3 flex items-center gap-2"><h2 className="mr-auto flex items-center gap-2 font-semibold text-slate-800"><Lightbulb size={18} className="text-amber-500" />Recommended Actions</h2>
+              <button onClick={() => setAct(!act)} aria-expanded={act} className="flex items-center gap-1.5 rounded-full bg-blue-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-blue-700">Take Action <ArrowRight size={14} /></button></div>
+            {!r.actions.length && <p className="text-sm text-slate-500">No actions needed right now.</p>}
+            <ul className="space-y-2.5">{r.actions.map((x) => <li key={x} className="flex items-center gap-2.5 text-sm text-slate-700"><CheckCircle2 size={18} className="shrink-0 text-emerald-500" />{x}</li>)}</ul>
+          </div>
+        </div>
+
+        {/* Take Action: fix first + what-if */}
+        {act && <div className="grid gap-4 xl:grid-cols-2">
+          <div className={box}><h2 className="mb-1 font-semibold text-slate-800">Fix first</h2><p className="mb-3 text-xs text-slate-500">What the risk score would become after one of these steps (calculated, not guessed).</p>
+            {!r.fixes.length && <p className="text-sm text-slate-500">No single step lowers the score right now.</p>}
+            <ol className="space-y-2">{r.fixes.map((f, i) => <li key={f.label} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"><span className="grid h-6 w-6 place-items-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700">{i + 1}</span><span className="min-w-0 flex-1">{f.label}</span><span className="tabular-nums">{r.score} → <b className="text-emerald-600">{f.score}</b></span></li>)}</ol></div>
+          <div className={box}><h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-800"><FlaskConical size={16} className="text-purple-500" />What-if simulator</h2>
+            <select aria-label="Scenario" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" value={pick} onChange={(e) => { setPick(+e.target.value); setAdd(0); setDays(0) }}>{scenarios.map(([n], i) => <option key={n} value={i}>{n}</option>)}</select>
+            <button onClick={() => { setAdd(scenarios[pick][1]); setDays(scenarios[pick][2]) }} className="mt-2 w-full rounded-lg bg-indigo-600 py-2 text-sm font-medium text-white hover:bg-indigo-700">Simulate</button>
+            {r.simulated && <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Risk {r.score ?? '–'} → {r.simulated.score ?? '–'} ({r.simulated.level})<br />On-time chance: {r.success ?? '–'}% → {r.simulated.success ?? '–'}%<br />Completion: {date(r.simulated.finish)}</div>}
+            <p className="mt-2 text-xs text-slate-500">An estimate. It does not change your project or the saved records.</p></div>
+        </div>}
+
+        {/* connected: Company Brain + AI Impact Analyzer */}
         <div className="grid gap-4 xl:grid-cols-2">
-          <div className={box}><h2 className={head}><AlertTriangle size={16} className="text-red-400" />Risk analysis</h2>
-            {r.reasons.length ? <div className="space-y-1 rounded-xl border border-red-500/30 bg-red-500/10 p-3">{r.reasons.map((x) => <p key={x} className="text-sm">• {x}</p>)}</div> : <p className="text-sm">No risk signals right now.</p>}</div>
-          <div className={box}><h2 className={head}><Lightbulb size={16} className="text-amber-300" />Recommended actions</h2>
-            {r.actions.map((x) => <p key={x} className="mb-2 flex items-center gap-2 rounded-lg bg-white/5 px-3 py-2 text-sm"><CheckCircle2 size={16} className="shrink-0 text-indigo-400" />{x}</p>)}
-            <button disabled={busy} onClick={coach} className="mt-1 rounded-lg bg-indigo-500 px-3 py-2 text-sm text-white disabled:opacity-50">{busy ? 'Thinking…' : 'Ask AI for advice'}</button>
-            {advice && <p className="mt-2 whitespace-pre-wrap text-sm text-indigo-200">{advice.replace(/\*\*/g, '')}</p>}</div>
-        </div>
-        <div className="grid gap-4 xl:grid-cols-3">
-          <div className={box}><h2 className={head}><FlaskConical size={16} className="text-purple-400" />What-if simulator</h2>
-            <select aria-label="Scenario" className={field} value={pick} onChange={(e) => { setPick(+e.target.value); setAdd(0); setDays(0) }}>{scenarios.map(([name], i) => <option key={name} value={i}>{name}</option>)}</select>
-            <button onClick={() => { setAdd(scenarios[pick][1]); setDays(scenarios[pick][2]) }} className="mt-2 w-full rounded-lg bg-indigo-500 py-2 text-sm font-medium text-white hover:bg-indigo-400">Simulate</button>
-            {r.simulated && <div className="mt-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">Risk {r.score ?? '–'} → {r.simulated.score ?? '–'} ({r.simulated.level})<br />Completion: {date(r.simulated.finish)}</div>}
-            <p className="mt-2 text-xs text-slate-400">An estimate. It does not change your project.</p></div>
-          <div className={box}><h2 className={head}><AlertTriangle size={16} className="text-red-400" />Critical tasks</h2>{!r.critical.length && <p className="text-sm text-slate-400">None.</p>}{r.critical.map((t, i) => (
-            <div key={i} className="flex items-center gap-2 border-t border-white/10 py-2 text-sm"><span className="mr-auto truncate">{t.title}<span className="block text-xs text-slate-400">{t.assignee}</span></span><span className={`rounded-full px-2 py-0.5 text-xs ${t.overdue ? 'bg-red-500/20 text-red-300' : 'bg-amber-500/20 text-amber-300'}`}>{t.overdue ? 'Overdue' : 'High'}</span></div>))}</div>
-          <div className={box}><h2 className={head}><HeartPulse size={16} className="text-emerald-400" />Project health</h2>
-            <p className={`text-sm font-semibold ${tone}`}>{{ High: 'At risk', Medium: 'Needs attention', Low: 'Healthy' }[r.level] || 'Not enough data'}</p>
-            {[['Complete', r.progress, 'bg-emerald-400'], ['Busiest member load', r.load, 'bg-rose-400']].map(([name, v, c]) => (
-              <div key={name} className="mt-4 text-xs"><p className="flex justify-between"><span>{name}</span><b>{v}%</b></p><div className="mt-1 h-2 rounded bg-white/10"><div className={`h-2 rounded ${c}`} style={{ width: `${v}%` }} /></div></div>))}
-            <p className="mt-2 text-xs text-slate-400">100% load means 6 or more open tasks.</p></div>
+          <div className={box}>
+            <div className="mb-3 flex items-center gap-2"><h2 className="mr-auto flex items-center gap-2 font-semibold text-slate-800"><BookOpen size={18} className="text-indigo-600" />Possible solutions from Company Brain</h2><Link to="../brain" relative="path" className="text-sm font-medium text-blue-600 hover:underline">Open <ArrowRight size={13} className="inline" /></Link></div>
+            {r.brain.length ? <ul className="space-y-3">{r.brain.map((n) => <li key={n.id} className="rounded-xl border border-slate-200 p-3"><p className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-800">{n.title}<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-normal text-slate-600">{n.kind}</span><span className="rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-normal text-orange-700">for {n.factorName}</span></p><p className="mt-1 text-xs text-slate-500">{n.snippet}</p></li>)}</ul>
+              : <p className="text-sm text-slate-500">{r.score === null ? 'Add tasks first.' : 'No approved note in Company Brain matches the top risks yet. Add a decision or lesson learned about them, and it will show up here next time.'}</p>}
+          </div>
+          <div className={box}>
+            <div className="mb-3 flex items-center gap-2"><h2 className="mr-auto flex items-center gap-2 font-semibold text-slate-800"><Cpu size={18} className="text-violet-600" />If a critical task slips (AI Impact Analyzer)</h2><Link to="../impact" relative="path" className="text-sm font-medium text-blue-600 hover:underline">Open <ArrowRight size={13} className="inline" /></Link></div>
+            {r.impact.length ? <ul className="space-y-3">{r.impact.map((x) => <li key={x.taskId} className="rounded-xl border border-slate-200 p-3 text-sm"><p className="flex flex-wrap items-center gap-2 font-medium text-slate-800">{x.title}<span className={`rounded-full px-2 py-0.5 text-[11px] font-normal ${x.overdue ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>{x.overdue ? 'Overdue' : 'High priority'}</span></p>
+              <p className="mt-1 text-xs text-slate-600">If it slips {x.slip} days: the project is {x.projectDelay > 0 ? `about ${x.projectDelay} day(s) late` : 'not late'}, {x.affected} other task(s) move{x.affected === 1 ? 's' : ''}, risk {x.riskBefore ?? '–'} → <b>{x.riskAfter ?? '–'}</b>.</p></li>)}</ul>
+              : <p className="text-sm text-slate-500">No overdue or high-priority open task to analyse.</p>}
+          </div>
         </div>
       </>}
     </div>

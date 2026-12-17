@@ -47,7 +47,7 @@ test('saved risk history does not change when tasks are deleted', async () => {
   assert.equal(await RiskSnapshot.countDocuments({ day: { $lt: new Date(Date.now() - 864e5) } }), 1)
   const pick = (r) => r.points.at(-2)
   const before = pick(await call('GET', '/analytics/risk-history'))
-  assert.equal(before.estimated, false)
+  assert.ok(!('estimated' in before)) // only saved rows, nothing is worked out
   assert.ok(before.score > 0)
   await Task.deleteMany({})
   assert.deepEqual(pick(await call('GET', '/analytics/risk-history')), before)
