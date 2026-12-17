@@ -18,6 +18,7 @@ const matrix = [
   { feature: 'Company Brain: approve, delete approved', admin: ['full', ''], member: ['none', ''] },
   { feature: 'Automations: edit', admin: ['full', 'Any project'], member: ['own', 'Only projects they own'] },
   { feature: 'Chat: read all conversations', admin: ['full', ''], member: ['none', 'Only their own chats'] },
-  { feature: 'Login history, Audit trail, Security, System status', admin: ['full', ''], member: ['none', ''] },
+  { feature: 'Audit trail', admin: ['full', 'The whole system'], member: ['own', 'Their own activity, plus everything in projects they own'] },
+  { feature: 'Login history, Security, System status', admin: ['full', ''], member: ['none', ''] },
 ]
 module.exports = { roles, matrix }

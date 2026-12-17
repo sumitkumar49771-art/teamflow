@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import { Cpu, LayoutDashboard, FolderKanban, CheckSquare, Users, MessageSquare, Bell, BarChart3, Settings, Plus, Menu, X, CheckCircle2, AlertCircle, Brain, Activity, Zap } from 'lucide-react'
+import { Cpu, LayoutDashboard, FolderKanban, CheckSquare, Users, MessageSquare, Bell, BarChart3, Settings, Plus, Menu, X, CheckCircle2, AlertCircle, Brain, Activity, Zap, ClipboardList } from 'lucide-react'
 import { useMe, clearToast, clearNotice } from '../store'
 import { PageLoader, useLeaving } from '../ui'
 import CommandPalette from './CommandPalette'
@@ -43,7 +43,7 @@ export default function Layout() {
   const links = [
     ['/', 'Dashboard', LayoutDashboard], ['/projects', 'Projects', FolderKanban], ['/brain', 'Company Brain', Brain], ['/predictor', 'Risk Predictor', Activity], ['/impact', 'AI Impact Analyzer', Cpu], ['/workflows', 'Automation', Zap], ['/tasks', 'My Tasks', CheckSquare, mine],
     ['/team', 'Team', Users], ['/chat', 'Chat', MessageSquare, chatNew], ['/notifications', 'Notifications', Bell, unread],
-    ['/analytics', 'Analytics', BarChart3], ['/settings', 'Settings', Settings],
+    ['/analytics', 'Analytics', BarChart3], ['/audit', 'Audit Trail', ClipboardList], ['/settings', 'Settings', Settings],
   ]
   const tabs = [links[0], links[1], links[6], links[8]]
   const pageName = links.find(([to]) => to === pathname)?.[1]

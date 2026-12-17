@@ -55,8 +55,7 @@ exports.audit = h(async (req, res) => {
   })
 })
 
-// a cell that starts with = + - @ would run as a formula when the file is opened in Excel: a single quote in front stops that
-const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"` }
+const { cell } = require('../utils/csv')
 exports.auditCsv = h(async (req, res) => {
   const rows = await AuditLog.find(filterOf(req.query)).sort({ at: -1 }).limit(5000).lean()
   const head = ['Time (UTC)', 'User', 'Role', 'Action', 'Module', 'Details', 'IP address']

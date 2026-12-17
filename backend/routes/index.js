@@ -125,6 +125,10 @@ const formR = r(); formR.get('/:token', hooks.formPage); formR.post('/:token', e
 // everything the Security, Audit trail and System status pages read. Admins only.
 const adminR = r(); adminR.use(protect, authorize('admin'))
 adminR.get('/audit', adminC.audit); adminR.get('/audit/export', adminC.auditCsv)
+// Audit Trail for every role: the controller narrows what a person sees (admin: all, project owner: their projects, others: themselves)
+const auditC = require('../controllers/auditController')
+const auditR = r(); auditR.use(protect)
+auditR.get('/', auditC.list); auditR.get('/overview', auditC.overview); auditR.get('/security', auditC.security); auditR.get('/export', auditC.export)
 adminR.get('/security', adminC.security); adminR.get('/system', adminC.system)
 
-module.exports = { adminR, hookR, formR, brainR, authR, userR, projR, taskR, notifR, chatR, anaR, aiR }
+module.exports = { auditR, adminR, hookR, formR, brainR, authR, userR, projR, taskR, notifR, chatR, anaR, aiR }

@@ -1,7 +1,7 @@
 const crypto = require('crypto')
 const User = require('../models/User')
 const LoginLog = require('../models/LoginLog')
-const { log: audit } = require('../utils/audit')
+const { log: audit, safeEmail } = require('../utils/audit')
 const { asyncHandler, httpError, signToken, setSession, clearSession, CSRF_HEADER, CSRF_VALUE } = require('../utils/http')
 
 // brute-force protection: 10 failed attempts / 15 min. Admin portal: per IP. Member login: per IP + email,
@@ -26,8 +26,8 @@ const record = async (req, user, kind = 'login') => {
   } catch (e) { console.error('login log failed:', e.message) }
 }
 // nobody is signed in on a failed attempt, so the row carries the e-mail that was tried instead of a user
-const failed = (req, email, how) => audit(req, { user: null, name: String(email || ''), action: 'Failed login', module: 'Security', details: how })
-const blocked = (req, email) => audit(req, { user: null, name: String(email || ''), action: 'Login blocked', module: 'Security', details: 'Too many failed attempts' })
+const failed = (req, email, how) => audit(req, { user: null, name: safeEmail(email), action: 'Failed login', module: 'Security', details: how })
+const blocked = (req, email) => audit(req, { user: null, name: safeEmail(email), action: 'Login blocked', module: 'Security', details: 'Too many failed attempts' })
 // the browser keeps the login in an httpOnly cookie. The token is also in the answer for scripts and tests; our website ignores it
 const send = (res, user, status = 200) => { const token = signToken(user.id, user.tokenVersion); setSession(res, token); res.status(status).json({ token, user }) }
 

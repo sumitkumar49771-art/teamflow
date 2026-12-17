@@ -20,7 +20,7 @@ const AdminProjects = named(() => import('./pages/AdminPages'), 'AdminProjects')
 const AdminTasks = named(() => import('./pages/AdminPages'), 'AdminTasks')
 const AdminLogins = named(() => import('./pages/AdminPages'), 'AdminLogins')
 const AdminSecurity = named(() => import('./pages/AdminSecurity'), 'AdminSecurity')
-const AdminAudit = named(() => import('./pages/AdminSecurity'), 'AdminAudit')
+const AuditTrail = lazy(() => import('./pages/AuditTrail'))
 const AdminSystem = named(() => import('./pages/AdminSecurity'), 'AdminSystem')
 const Notifications = named(() => import('./pages/Insights'), 'Notifications')
 const Analytics = named(() => import('./pages/Insights'), 'Analytics')
@@ -71,7 +71,7 @@ function Routing({ me, pathname }) {
         <Route path="users" element={<AdminUsers />} />
         <Route path="logins" element={<AdminLogins />} />
         <Route path="security" element={<AdminSecurity />} />
-        <Route path="audit" element={<AdminAudit />} />
+        <Route path="audit" element={<AuditTrail />} />
         <Route path="system" element={<AdminSystem />} />
         <Route path="projects" element={<AdminProjects />} />
         <Route path="tasks" element={<AdminTasks />} />
@@ -100,6 +100,7 @@ function Routing({ me, pathname }) {
         <Route path="predictor" element={<Predictor />} />
         <Route path="impact" element={<Impact />} />
         <Route path="workflows" element={<Workflows />} />
+        <Route path="audit" element={<AuditTrail />} />
         <Route path="settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
