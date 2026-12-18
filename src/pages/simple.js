@@ -18,20 +18,12 @@ export const TRIGGER_INIT = {
 // [type, label, needs a task]
 export const ACTIONS = [
   ['notify', 'Send Notification', false], ['assign', 'Assign Task', true], ['task', 'Create Task', false], ['task_status', 'Change Task Status', true],
-<<<<<<< HEAD
-  ['project_status', 'Update Project Status', false], ['email', 'Send Email', false], ['http', 'Call a Web Address (webhook)', false],
-=======
   ['project_status', 'Update Project Status', false], ['email', 'Send Email', false], ['http', 'Call a Web Address (webhook)', false], ['wait', 'Wait (delay)', false],
->>>>>>> a348609 (Add preview, builder test run and wait action)
 ]
 export const ACTION_INIT = {
   notify: { message: '', user: '@lead' }, assign: { user: '@lead' }, task: { title: '', description: '', assignee: '@lead', dueDays: 3, priority: 'Medium' },
   task_status: { status: 'Review' }, project_status: { status: 'Completed' }, email: { to: '', subject: '', body: '' },
-<<<<<<< HEAD
-  http: { method: 'POST', url: '', headers: '', body: '{"automation": "{{automation.name}}"}' },
-=======
   http: { method: 'POST', url: '', headers: '', body: '{"automation": "{{automation.name}}"}' }, wait: { amount: 5, unit: 'minutes' },
->>>>>>> a348609 (Add preview, builder test run and wait action)
 }
 export const CONDITION_FIELDS = {
   'task.priority': { label: 'Priority', options: ['High', 'Medium', 'Low'] },
@@ -94,11 +86,7 @@ const TRIGGER_WORDS = {
 export const triggerPill = ({ type, config: c = {} }) => (type === 'deadline_near' ? `${c.days ?? 2} Day${Number(c.days ?? 2) === 1 ? '' : 's'} Before Due` : type === 'schedule' ? (c.mode === 'daily' ? `Daily at ${c.at || '09:00'}` : `Every ${c.every || 60} min`) : TRIGGER_WORDS[type] || type)
 export const actionPill = ({ type, config: c = {} }) => ({
   notify: 'Send Notification', assign: c.user === '@lead' ? 'Assign to Lead' : 'Assign Task', task: 'Create Task', task_status: `Change Status to ${c.status || '…'}`,
-<<<<<<< HEAD
-  project_status: 'Update Project Status', email: 'Send Email', http: 'Call Web Address', database: 'Save Record', wait: 'Wait', loop: 'Loop',
-=======
   project_status: 'Update Project Status', email: 'Send Email', http: 'Call Web Address', database: 'Save Record', wait: `Wait ${c.amount || ''} ${c.unit || ''}`.trim(), loop: 'Loop',
->>>>>>> a348609 (Add preview, builder test run and wait action)
 }[type] || type)
 const lineOf = (r) => {
   const nodes = r.nodes || [], trigger = nodes.find((n) => ALL_TRIGGERS.has(n.type)); const rest = nodes.filter((n) => n !== trigger)
@@ -120,11 +108,7 @@ const THEN = (n, people) => {
   return ({
     notify: `notify ${roleWord(c.user, people)}`, assign: `assign the task to ${roleWord(c.user, people)}`, task: `create the task “${c.title || '…'}”`,
     task_status: `move the task to ${c.status || '…'}`, project_status: `set the project to ${c.status || '…'}`, email: 'send an email', http: 'call a web address',
-<<<<<<< HEAD
-    database: 'save a record', wait: 'wait', loop: 'repeat some steps',
-=======
     database: 'save a record', wait: `wait ${c.amount || '…'} ${c.unit || ''}`.trim(), loop: 'repeat some steps',
->>>>>>> a348609 (Add preview, builder test run and wait action)
   })[n.type] || n.type
 }
 // "When a task moves to Review, notify the project lead."

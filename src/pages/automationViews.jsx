@@ -1,11 +1,7 @@
 // The look of the "Workflow Automation" screen: banner, builder panel, rule rows, templates, execution history, settings, details.
 // All state and API calls live in Workflows.jsx; these pieces only draw and report clicks.
 import { useCallback, useEffect, useRef, useState } from 'react'
-<<<<<<< HEAD
-import { AlertTriangle, ArrowDown, Bell, Check, CheckCircle2, ClipboardPlus, Columns3, Copy, ExternalLink, Globe, Mail, MoreVertical, Pencil, Play, Plus, PlusSquare, RefreshCw, Share2, X, Zap } from 'lucide-react'
-=======
 import { AlertTriangle, ArrowDown, Bell, Check, CheckCircle2, ClipboardPlus, Columns3, Copy, ExternalLink, Eye, Globe, Mail, MoreVertical, Pencil, Play, Plus, PlusSquare, RefreshCw, Share2, Timer, X, Zap } from 'lucide-react'
->>>>>>> a348609 (Add preview, builder test run and wait action)
 import { api, API_URL } from '../api'
 import { Modal } from '../ui'
 import { ROLES, SPEC, TASK_TRIGGERS, problemOf } from './flowParts'
@@ -34,11 +30,7 @@ export const addressOf = (type, token) => `${apiBase()}/${type === 'form' ? 'for
 const BADGE = { success: 'bg-emerald-100 text-emerald-700', failed: 'bg-red-100 text-red-700', waiting: 'bg-amber-100 text-amber-700', running: 'bg-blue-100 text-blue-700' }
 const ACTION_ICON = {
   assign: [PlusSquare, 'bg-emerald-100 text-emerald-600'], notify: [Bell, 'bg-orange-100 text-orange-500'], project_status: [Columns3, 'bg-emerald-100 text-emerald-600'],
-<<<<<<< HEAD
-  task_status: [Check, 'bg-violet-100 text-violet-600'], task: [ClipboardPlus, 'bg-blue-100 text-blue-600'], email: [Mail, 'bg-sky-100 text-sky-600'], http: [Globe, 'bg-sky-100 text-sky-600'],
-=======
   task_status: [Check, 'bg-violet-100 text-violet-600'], wait: [Timer, 'bg-slate-100 text-slate-600'], task: [ClipboardPlus, 'bg-blue-100 text-blue-600'], email: [Mail, 'bg-sky-100 text-sky-600'], http: [Globe, 'bg-sky-100 text-sky-600'],
->>>>>>> a348609 (Add preview, builder test run and wait action)
 }
 export const iconFor = (type) => ACTION_ICON[type] || [Zap, 'bg-blue-100 text-blue-600']
 const TONES = {
@@ -172,11 +164,7 @@ const Select = ({ icon: Icon, children, ...p }) => (
     <select {...p} className={`${control} appearance-none ${Icon ? 'pl-9' : ''}`}>{children}</select></div>
 )
 
-<<<<<<< HEAD
-export function Builder({ draft, setDraft, people, canEdit, saving, tried, nameRef, onSave, onCancel, onAdvanced, onCopy }) {
-=======
 export function Builder({ draft, setDraft, people, canEdit, saving, tried, nameRef, onSave, onCancel, onAdvanced, onCopy, onPreview, onTest, acting, result, sample, onSample, onCloseResult }) {
->>>>>>> a348609 (Add preview, builder test run and wait action)
   const hasTask = TASK_TRIGGERS.includes(draft.trigger.type); const t = draft.trigger
   const patch = (p) => setDraft({ ...draft, ...p })
   // a trigger without a task cannot offer task blocks, task conditions or "the task assignee": drop or fix what no longer fits
@@ -251,14 +239,11 @@ export function Builder({ draft, setDraft, people, canEdit, saving, tried, nameR
         <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-sm text-slate-700"><span>Turn on right away</span>
           <Switch on={draft.enabled} onClick={() => patch({ enabled: !draft.enabled })} label="Turn on right away" /></div>
         <div className="mt-3 grid grid-cols-2 gap-2">
-<<<<<<< HEAD
-=======
           <button type="button" onClick={onPreview} disabled={!!acting} title="See what it would do, without saving or changing anything" className={quiet}><Eye size={15} />{acting === 'preview' ? 'Checking…' : 'Preview'}</button>
           <button type="button" onClick={onTest} disabled={!!acting} title="Saves a draft, then really runs it once with sample data" className={quiet}><Play size={15} />{acting === 'test' ? 'Running…' : 'Test run'}</button>
         </div>
         {result && <ResultPanel r={result} sample={sample} onSample={onSample} onClose={onCloseResult} />}
         <div className="mt-3 grid grid-cols-2 gap-2">
->>>>>>> a348609 (Add preview, builder test run and wait action)
           <button type="button" onClick={onCancel} className={quiet}>Cancel</button>
           <button type="button" onClick={onSave} disabled={saving} className={primary}>{saving ? 'Saving…' : 'Save Automation'}</button>
         </div>
@@ -268,8 +253,6 @@ export function Builder({ draft, setDraft, people, canEdit, saving, tried, nameR
   )
 }
 
-<<<<<<< HEAD
-=======
 // ---- preview / test result ---------------------------------------------------------------------------------------------------------
 const MARK = { ok: ['✓', 'text-emerald-600'], warn: ['!', 'text-amber-600'], failed: ['✗', 'text-red-600'] }
 export function ResultPanel({ r, sample, onSample, onClose }) {
@@ -289,7 +272,6 @@ export function ResultPanel({ r, sample, onSample, onClose }) {
   )
 }
 
->>>>>>> a348609 (Add preview, builder test run and wait action)
 // ---- details -------------------------------------------------------------------------------------------------------------------
 export function DetailsModal({ r, people, projectId, canEdit, onClose, onEdit, onTest, onHistory }) {
   const [runs, setRuns] = useState(null)
