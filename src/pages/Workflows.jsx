@@ -19,6 +19,10 @@ export default function Workflows() {
   const [tab, setTab] = useState('mine'); const [draft, setDraft] = useState(S.blankDraft); const [tried, setTried] = useState(false); const [saving, setSaving] = useState(false)
   const [q, setQ] = useState(''); const [msg, setMsg] = useState(null); const [canvas, setCanvas] = useState(null); const [detail, setDetail] = useState(null)
   const [busyId, setBusyId] = useState(''); const [bulk, setBulk] = useState(false); const [runsKey, setRunsKey] = useState(0); const [histRule, setHistRule] = useState('')
+<<<<<<< HEAD
+=======
+  const [result, setResult] = useState(null); const [sample, setSample] = useState('High'); const [acting, setActing] = useState('')
+>>>>>>> a348609 (Add preview, builder test run and wait action)
   const nameRef = useRef(null); const builderRef = useRef(null)
   const { rules, people, canEdit } = data; const url = `/projects/${id}/workflows`
 
@@ -31,12 +35,21 @@ export default function Workflows() {
   useEffect(() => { if (id) { setDraft(S.blankDraft()); setTried(false); setCanvas(null); load(id) } }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const toBuilder = () => setTimeout(() => { builderRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); nameRef.current?.focus?.({ preventScroll: true }) }, 60)
+<<<<<<< HEAD
   const newDraft = () => { setDraft(S.blankDraft()); setTried(false); setTab('mine'); toBuilder() }
   const useTemplate = (t) => { setDraft(S.draftFromTemplate(t)); setTried(false); setTab('mine'); note('Template loaded. Check the details, then press Save Automation.'); toBuilder() }
   const edit = (r) => {
     const d = S.fromRule(r)
     if (!d) { note('This automation has branches, loops or waits, so it opens in the advanced editor.'); return setCanvas({ ruleId: r._id }) }
     setDraft(d); setTried(false); setTab('mine'); toBuilder()
+=======
+  const newDraft = () => { setResult(null); setDraft(S.blankDraft()); setTried(false); setTab('mine'); toBuilder() }
+  const useTemplate = (t) => { setResult(null); setDraft(S.draftFromTemplate(t)); setTried(false); setTab('mine'); note('Template loaded. Check the details, then press Save Automation.'); toBuilder() }
+  const edit = (r) => {
+    const d = S.fromRule(r)
+    if (!d) { note('This automation has branches, loops or waits, so it opens in the advanced editor.'); return setCanvas({ ruleId: r._id }) }
+    setResult(null); setDraft(d); setTried(false); setTab('mine'); toBuilder()
+>>>>>>> a348609 (Add preview, builder test run and wait action)
   }
 
   const save = async () => {
@@ -48,7 +61,11 @@ export default function Workflows() {
       const { nodes, edges } = S.toGraph(draft, tz())
       const r = await api.post(url, { _id: draft._id, name: draft.name.trim(), enabled: draft.enabled, nodes, edges })
       // webhook and form automations stay open: their secret address only exists after the first save
+<<<<<<< HEAD
       setDraft(['webhook', 'form'].includes(draft.trigger.type) ? S.fromRule(r.data) : S.blankDraft()); setTried(false)
+=======
+      setResult(null); setDraft(['webhook', 'form'].includes(draft.trigger.type) ? S.fromRule(r.data) : S.blankDraft()); setTried(false)
+>>>>>>> a348609 (Add preview, builder test run and wait action)
       note(`“${r.data.name}” saved${r.data.enabled ? ' and running.' : ' as a draft.'}`)
       await load()
     } catch (e) { fail(e) } finally { setSaving(false) }
@@ -58,6 +75,54 @@ export default function Workflows() {
     if (!draft.name.trim()) { setTried(true); return note('Give the rule a name first. It is saved as a draft, then opens in the advanced editor.', 'error') }
     try { const { nodes, edges } = S.toGraph(draft, tz()); setCanvas({ ruleId: (await api.post(url, { name: draft.name.trim(), enabled: false, nodes, edges })).data._id }) } catch (e) { fail(e) }
   }
+
+<<<<<<< HEAD
+  const post = (r, patch) => api.post(url, { _id: r._id, name: r.name, enabled: r.enabled, nodes: r.nodes, edges: r.edges, ...patch })
+  const toggle = async (r) => {
+    setBusyId(r._id); setData((d) => ({ ...d, rules: d.rules.map((x) => (x._id === r._id ? { ...x, enabled: !x.enabled } : x)) }))
+    try { await post(r, { enabled: !r.enabled }); note(`“${r.name}” is ${r.enabled ? 'paused' : 'on'}.`) } catch (e) { fail(e) } finally { setBusyId(''); load() }
+  }
+  const bulkSet = async (enabled) => {
+    setBulk(true); let done = 0; const skipped = []
+    for (const r of rules.filter((x) => x.enabled !== enabled)) { try { await post(r, { enabled }); done++ } catch (e) { skipped.push(`${r.name} (${e.response?.data?.message || 'error'})`) } }
+    setBulk(false); await load()
+    note(`${done} automation${done === 1 ? '' : 's'} ${enabled ? 'turned on' : 'paused'}.${skipped.length ? ` Skipped: ${skipped.join('; ')}` : ''}`, skipped.length ? 'error' : 'ok')
+  }
+  const duplicate = async (r) => { try { await api.post(url, { name: `Copy of ${r.name}`.slice(0, 100), enabled: false, nodes: r.nodes, edges: r.edges }); note(`Copied as a draft. Turn it on when it is ready.`); load() } catch (e) { fail(e) } }
+  const remove = async (r) => {
+    if (!await ask(`Delete “${r.name}”, its run history and saved records?`, { title: 'Delete automation', confirmLabel: 'Delete' })) return
+    try { await api.delete(url, { params: { rule: r._id } }); if (draft._id === r._id) setDraft(S.blankDraft()); note(`“${r.name}” deleted.`); load() } catch (e) { fail(e) }
+  }
+  const test = async (r) => {
+    if (!await ask('This runs the steps for real, once, with sample data: notifications are sent, tasks are created, the project status changes and web addresses are called. Continue?', { title: 'Test run', confirmLabel: 'Run test', danger: false })) return
+    try {
+=======
+  // Preview: what the blocks would do with a sample task. Nothing is saved or changed, so it works before saving.
+  const preview = async (priority = sample) => {
+    setActing('preview')
+    try {
+      const { nodes, edges } = S.toGraph(draft, tz()); const r = (await api.post(`${url}/preview`, { nodes, edges, sample: { priority } })).data
+      setResult({ kind: 'preview', ...r })
+    } catch (e) { fail(e) } finally { setActing('') }
+  }
+  // Test run from the builder: saves what you have (as a draft when it is new), then really runs it once with sample data.
+  const testDraft = async () => {
+    setTried(true)
+    const issue = [!draft.name.trim() && 'Give the rule a name', ...[draft.trigger, ...draft.actions].map((b) => problemOf(b))].find(Boolean)
+    if (issue) return note(`${issue} before a test run.`, 'error')
+    if (!await ask('This saves the automation (as a draft if it is new), then runs the steps for real, once, with sample data: notifications are sent, tasks are created, the project status changes and web addresses are called. Continue?', { title: 'Test run', confirmLabel: 'Run test', danger: false })) return
+    setActing('test')
+    try {
+      const { nodes, edges } = S.toGraph(draft, tz())
+      const saved = (await api.post(url, { _id: draft._id, name: draft.name.trim(), enabled: draft._id ? draft.enabled : false, nodes, edges })).data
+      setDraft((d) => ({ ...d, _id: saved._id, hookToken: saved.hookToken }))
+      const run = (await api.post(`${url}/${saved._id}/run`)).data.run
+      setResult({ kind: 'run', status: run.status, steps: run.steps.map((s) => ({ status: s.status, label: s.label, message: s.message })) })
+      note(draft._id ? 'Test run finished.' : 'Saved as a draft for the test. Press Save Automation to turn it on.', run.status === 'failed' ? 'error' : 'ok')
+      setRunsKey((k) => k + 1); load()
+    } catch (e) { fail(e) } finally { setActing('') }
+  }
+  const changeDraft = (d) => { setResult(null); setDraft(d) }
 
   const post = (r, patch) => api.post(url, { _id: r._id, name: r.name, enabled: r.enabled, nodes: r.nodes, edges: r.edges, ...patch })
   const toggle = async (r) => {
@@ -78,6 +143,7 @@ export default function Workflows() {
   const test = async (r) => {
     if (!await ask('This runs the steps for real, once, with sample data: notifications are sent, tasks are created, the project status changes and web addresses are called. Continue?', { title: 'Test run', confirmLabel: 'Run test', danger: false })) return
     try {
+>>>>>>> a348609 (Add preview, builder test run and wait action)
       const x = (await api.post(`${url}/${r._id}/run`)).data.run
       note(x.status === 'failed' ? 'The test run had a problem. Open Execution History to see which step.' : 'Test run finished. See Execution History for each step.', x.status === 'failed' ? 'error' : 'ok')
       setRunsKey((k) => k + 1); load()
@@ -138,7 +204,12 @@ export default function Workflows() {
             </section>
           </div>
           <div ref={builderRef}>
+<<<<<<< HEAD
             <Builder draft={draft} setDraft={setDraft} people={people} canEdit={canEdit} saving={saving} tried={tried} nameRef={nameRef} onSave={save} onCancel={() => { setDraft(S.blankDraft()); setTried(false) }} onAdvanced={advanced} onCopy={copy} />
+=======
+            <Builder draft={draft} setDraft={changeDraft} people={people} canEdit={canEdit} saving={saving} tried={tried} nameRef={nameRef} onSave={save} onCancel={() => { setResult(null); setDraft(S.blankDraft()); setTried(false) }} onAdvanced={advanced} onCopy={copy}
+              onPreview={() => preview()} onTest={testDraft} acting={acting} result={result} sample={sample} onSample={(p) => { setSample(p); preview(p) }} onCloseResult={() => setResult(null)} />
+>>>>>>> a348609 (Add preview, builder test run and wait action)
           </div>
         </div>)}
 

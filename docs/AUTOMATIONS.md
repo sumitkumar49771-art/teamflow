@@ -2,7 +2,7 @@
 
 Open **Workflow Automation** in the sidebar. The main screen has **My Automations** (rules, templates and a simple builder: trigger, conditions, actions), **Templates**, **Execution History** and **Settings**. Pick **Advanced editor** from a rule's menu for the block canvas described below. Every automation is one **trigger** followed by connected blocks.
 Click a block in the left list to add it under the selected one, or drag from a dot to connect blocks yourself.
-Use **Test run** to run the blocks once for real with sample data, and the **Runs** tab to see what every block did.
+In the simple builder, **Preview** shows what the blocks would do with a sample task (nothing is saved, sent or changed), and you can switch the sample task's priority to see an If / else go the other way. **Test run** saves a draft if the automation is new, then runs the blocks once for real with sample data, and the **Runs** tab to see what every block did.
 
 ## Blocks
 

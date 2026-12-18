@@ -6,6 +6,7 @@ const WorkflowRecord = require('../models/WorkflowRecord')
 const Project = require('../models/Project')
 const engine = require('../services/engine')
 const email = require('../services/email')
+const { preview } = require('../services/preview')
 const G = require('../utils/graph')
 const { asyncHandler: h, httpError } = require('../utils/http')
 
@@ -92,6 +93,14 @@ exports.remove = h(async (req, res) => {
   res.json({ ok: true })
 })
 
+// "Preview": what the blocks would do with sample data. Changes nothing, works on an unsaved automation.
+exports.preview = h(async (req, res) => {
+  const { p, people } = await access(req, true)
+  const { nodes, edges } = G.normalize(req.body.nodes, req.body.edges)
+  const me = { id: String(req.user._id), name: req.user.name, email: req.user.email }
+  const s = req.body.sample || {}, pick = (v, list) => (list.includes(v) ? v : undefined)
+  res.json(preview({ nodes, edges }, { project: { name: p.name, status: p.status, ownerName: p.owner?.name || 'the owner' }, people, me, emailReady: email.configured(), sample: { priority: pick(s.priority, G.PRIORITIES), status: pick(s.status, G.TASK_STATUSES) } }))
+})
 // "Test run": really runs the blocks once, with sample data, even while the automation is still a draft
 exports.run = h(async (req, res) => {
   const { wf } = await ownRule(req)

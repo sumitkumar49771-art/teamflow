@@ -134,6 +134,37 @@ describe('test run of role-based rules', () => {
   })
 })
 
+<<<<<<< HEAD
+=======
+describe('preview', () => {
+  const prev = (url, body, token = owner) => call(token, 'POST', `${url}/preview`, body, token)
+  it('says what each block would do, follows If / else with the sample, and changes nothing', async () => {
+    const { p, url } = await newProject('Preview')
+    const flow = g([['t', 'task_review'], ['c', 'if', { field: 'task.priority', op: 'eq', value: 'High' }], ['n', 'notify', { message: 'Check {{task.title}}', user: '@lead' }], ['s', 'project_status', { status: 'Completed' }], ['w', 'wait', { amount: 2, unit: 'hours' }], ['k', 'task', { title: 'Follow up {{task.title}}', assignee: '@assignee', dueDays: 3 }]],
+      [['t', 'out', 'c'], ['c', 'yes', 'n'], ['n', 'out', 's'], ['s', 'out', 'w'], ['w', 'out', 'k']])
+    const r = await prev(url, flow); assert.equal(r.code, 200, JSON.stringify(r.data))
+    assert.equal(r.data.ready, true); assert.deepEqual(r.data.steps.map((s) => s.type), ['task_review', 'if', 'notify', 'project_status', 'wait', 'task'])
+    const text = r.data.steps.map((s) => s.message).join('\n')
+    assert.match(text, /task\.priority \(“High” in this sample\) is High: yes/); assert.match(text, /notify the project lead \(owner\): “Check Sample task”/)
+    assert.match(text, /from Planning to Completed/); assert.match(text, /pause this path for 2 hours/); assert.match(text, /task “Follow up Sample task” for the task assignee/)
+    // a Low priority sample stops at the condition
+    const low = (await prev(url, { ...flow, sample: { priority: 'Low' } })).data; assert.deepEqual(low.steps.map((s) => s.type), ['task_review', 'if']); assert.match(low.steps[1].message, /no, stops/)
+    // nothing happened
+    assert.equal(await M('Task').countDocuments({ project: p._id }), 0); assert.equal((await M('Project').findById(p._id)).status, 'Planning')
+    assert.equal(await M('Notification').countDocuments({ text: /Check Sample task/ }), 0); assert.equal(await M('WorkflowRun').countDocuments({ project: p._id }), 0); assert.equal(await M('Workflow').countDocuments({ project: p._id }), 0)
+    assert.equal(await M('WorkflowJob').countDocuments({ project: p._id }), 0)
+  })
+  it('flags unfinished blocks, shows loops once, and refuses members and bad graphs', async () => {
+    const { url } = await newProject('Preview 2')
+    const bad = (await prev(url, g([['t', 'task_created'], ['n', 'notify', { message: '', user: '' }]], [['t', 'out', 'n']]))).data
+    assert.equal(bad.ready, false); assert.match(bad.problem, /write a message/); assert.equal(bad.steps[1].status, 'warn')
+    const loop = (await prev(url, g([['t', 'webhook'], ['l', 'loop', { mode: 'list', source: 'trigger.body.items' }], ['d', 'database', { table: 'x', data: '{\"i\":\"{{item}}\"}' }]], [['t', 'out', 'l'], ['l', 'each', 'd']]))).data
+    assert.match(loop.steps[1].message, /repeat 3 time/); assert.equal(loop.steps.length, 3)
+    assert.equal((await prev(url, g([['t', 'webhook']]), member)).code, 403); assert.equal((await prev(url, g([['a', 'notify']]))).code, 400)
+  })
+})
+
+>>>>>>> a348609 (Add preview, builder test run and wait action)
 describe('execution history', () => {
   it('lists the runs of the whole project for editors, with names, counts and filters', async () => {
     const { p, url } = await newProject('History')
