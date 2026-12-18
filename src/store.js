@@ -13,6 +13,7 @@ const nProject = (p) => ({ id: p._id, name: p.name, desc: p.description || '', s
 const nTask = (t) => ({
   id: t._id, title: t.title, project: t.project?._id || t.project || '', assignee: t.assignee?._id || t.assignee || '',
   priority: t.priority, col: t.status, due: day(t.dueDate), doneAt: day(t.completedAt) || undefined,
+  created: t.createdAt || '', updated: t.updatedAt || '', createdBy: t.createdBy?._id || t.createdBy || '',
 })
 const nNotif = (n) => ({ id: n._id, text: n.text, time: n.createdAt, read: n.read, link: n.link || '' })
 const toTask = (f) => ({ description: f.desc || undefined, title: f.title, project: f.project || null, assignee: f.assignee || null, priority: f.priority, status: f.col, dueDate: f.due || null })

@@ -1,120 +1,430 @@
-import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import { DndContext, useDraggable, useDroppable, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
-import { Plus, GripVertical, Pencil, Trash2, CircleCheck, Calendar } from 'lucide-react'
-import { COLS, useMe, addTask, updateTask, moveTask, removeTask, stamped } from '../store'
-import { Modal, Field, ask, inputCls, btn, fmt, today, Avatar } from '../ui'
+import {
+  Plus, Pencil, Trash2, Eye, MoreVertical, Search, ChevronDown, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, Flame, Calendar, CheckCheck, CheckSquare,
+  PlayCircle, Clock, AlertCircle, Zap, FolderOpen, Activity, ArrowRight, X,
+} from 'lucide-react'
+import { COLS, useMe, addTask, updateTask, moveTask, removeTask } from '../store'
+import { api } from '../api'
+import { Modal, Field, ask, btn, fmt, today, dayKey, Avatar, inputCls, Num } from '../ui'
+import { colorOf, dkInput, ago, everyone, fmtLong } from './projectParts'
 
-const prio = { High: 'bg-red-50 text-red-500', Medium: 'bg-amber-50 text-amber-600', Low: 'bg-emerald-50 text-emerald-600' }
-const tone = { 'To Do': 'bg-slate-100', 'In Progress': 'bg-sky-50', Review: 'bg-purple-50', Done: 'bg-emerald-50' }
+// ---------------- shared vocab ----------------
+const prio = { High: 'bg-red-500/15 text-red-400', Medium: 'bg-amber-500/15 text-amber-400', Low: 'bg-emerald-500/15 text-emerald-400' }
+const PrioIcon = { High: ArrowUp, Medium: Flame, Low: ArrowDown }
+const badge = { 'To Do': 'bg-slate-500/25 text-slate-200', 'In Progress': 'bg-blue-600 text-white', Review: 'bg-purple-600 text-white', Done: 'bg-emerald-600 text-white', Overdue: 'bg-red-600 text-white' }
+const RANK = { High: 0, Medium: 1, Low: 2 }
+const PER_PAGE = 6
 
-export function TaskModal({ task, onClose }) {
+const isLate = (t) => t.col !== 'Done' && !!t.due && t.due < today()
+const shown = (t) => (isLate(t) ? 'Overdue' : t.col) // the status the person sees: a missed deadline outranks the column
+const parse = (d) => { const [y, m, x] = d.split('-').map(Number); return new Date(y, m - 1, x) }
+const daysTo = (d) => Math.round((parse(d) - parse(today())) / 864e5)
+const dueText = (t) => {
+  if (!t.due) return 'No deadline'
+  if (t.col === 'Done') return 'Completed'
+  const n = daysTo(t.due)
+  if (n === 0) return 'Due today'
+  if (n === 1) return 'Due tomorrow'
+  return n > 0 ? `Due in ${n} days` : `${-n} day${n === -1 ? '' : 's'} overdue`
+}
+
+// the task as the person may change it: the server enforces the same rules (creator, assignee, project owner, admin)
+function useRights() {
+  const me = useMe(); const projects = useSelector((s) => s.projects)
+  return {
+    change: (t) => me.access === 'admin' || t.assignee === me.id || t.createdBy === me.id || projects.find((p) => p.id === t.project)?.owner === me.id,
+    remove: (t) => me.access === 'admin' || t.createdBy === me.id,
+  }
+}
+
+// ---------------- Task form (also used by Project Details and Admin) ----------------
+export function TaskModal({ task, onClose, dark = false }) {
   const dispatch = useDispatch(); const me = useMe()
   const team = useSelector((s) => s.team)
   // only projects you may put work into: your own, ones you were added to (admins: all). Others would be refused by the server.
   const projects = useSelector((s) => s.projects).filter((p) => me.access === 'admin' || p.owner === me.id || p.members.some((m) => m.id === me.id) || p.id === task?.project)
-  const [f, setF] = useState({ title: '', project: projects[0]?.id || '', assignee: me.id, priority: 'Medium', due: today(), col: 'To Do', ...task })
+  const [f, setF] = useState({ title: '', desc: '', project: projects[0]?.id || '', assignee: me.id, priority: 'Medium', due: today(), col: 'To Do', ...task })
+  const [busy, setBusy] = useState(false)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
-  const submit = (e) => {
-    e.preventDefault(); if (!f.title.trim()) return
-    dispatch(f.id ? updateTask({ ...f, title: f.title.trim() }) : addTask({ ...f, title: f.title.trim() })); onClose()
+  const cls = dark ? dkInput : inputCls
+  const submit = async (e) => {
+    e.preventDefault(); if (!f.title.trim() || busy) return
+    setBusy(true); const r = await dispatch(f.id ? updateTask({ ...f, title: f.title.trim() }) : addTask({ ...f, title: f.title.trim() }))
+    setBusy(false); if (!r.error) onClose()
   }
   return (
-    <Modal title={f.id ? 'Edit task' : 'New task'} onClose={onClose}>
+    <Modal title={f.id ? 'Edit task' : 'New task'} onClose={onClose} dark={dark}>
       <form onSubmit={submit}>
-        <Field label="Title"><input autoFocus className={inputCls} value={f.title} onChange={set('title')} /></Field>
-        <Field label="Project"><select className={inputCls} value={f.project} onChange={set('project')}>
+        <Field label="Title"><input autoFocus className={cls} value={f.title} onChange={set('title')} /></Field>
+        <Field label="Description"><textarea rows={2} className={`${cls} resize-none`} value={f.desc || ''} onChange={set('desc')} placeholder="Optional" /></Field>
+        <Field label="Project"><select className={cls} value={f.project} onChange={set('project')}>
           <option value="">No project</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
-        <Field label="Assigned to"><select className={inputCls} value={f.assignee} onChange={set('assignee')}>
+        <Field label="Assigned to"><select className={cls} value={f.assignee} onChange={set('assignee')}>
           <option value="">Unassigned</option>{team.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Priority"><select className={inputCls} value={f.priority} onChange={set('priority')}>{Object.keys(prio).map((p) => <option key={p}>{p}</option>)}</select></Field>
-          <Field label="Status"><select className={inputCls} value={f.col} onChange={set('col')}>{COLS.map((c) => <option key={c}>{c}</option>)}</select></Field>
+          <Field label="Priority"><select className={cls} value={f.priority} onChange={set('priority')}>{Object.keys(prio).map((p) => <option key={p}>{p}</option>)}</select></Field>
+          <Field label="Status"><select className={cls} value={f.col} onChange={set('col')}>{COLS.map((c) => <option key={c}>{c}</option>)}</select></Field>
         </div>
-        <Field label="Due date"><input type="date" className={inputCls} value={f.due} onChange={set('due')} /></Field>
-        <button className={`${btn} w-full justify-center`}>{f.id ? 'Save changes' : 'Add task'}</button>
+        <Field label="Due date"><input type="date" className={cls} value={f.due} onChange={set('due')} /></Field>
+        <button disabled={busy} className={`${btn} w-full justify-center`}>{f.id ? 'Save changes' : 'Add task'}</button>
       </form>
     </Modal>
   )
 }
 
-function Card({ t, onEdit }) {
-  const dispatch = useDispatch()
-  const project = useSelector((s) => s.projects.find((p) => p.id === t.project))
-  const who = useSelector((s) => s.team.find((m) => m.id === t.assignee))
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: t.id })
-  const done = t.col === 'Done'; const late = !done && t.due && t.due < today()
-  const fresh = done && Date.now() - (stamped.get(t.id) || 0) < 1600
+// ---------------- View details ----------------
+function DetailsModal({ task, onClose, onEdit, canEdit }) {
+  const project = useSelector((s) => s.projects.find((p) => p.id === task.project))
+  const who = useSelector((s) => s.team.find((m) => m.id === task.assignee))
+  const by = useSelector((s) => s.team.find((m) => m.id === task.createdBy))
+  const [full, setFull] = useState(null); const [comments, setComments] = useState(null)
+  useEffect(() => { // the list leaves out the long text; it is fetched only when a task is opened
+    let live = true
+    api.get(`/tasks/${task.id}`).then((r) => live && setFull(r.data.task)).catch(() => live && setFull({}))
+    api.get(`/tasks/${task.id}/comments`).then((r) => live && setComments(r.data.comments)).catch(() => live && setComments([]))
+    return () => { live = false }
+  }, [task.id])
+  const row = (k, v) => <div className="flex items-center justify-between gap-4 border-t border-white/10 py-2.5 text-sm"><span className="text-slate-400">{k}</span><span className="text-right font-medium text-slate-100">{v}</span></div>
   return (
-    <div ref={setNodeRef} style={transform ? { transform: `translate(${transform.x}px,${transform.y}px)` } : undefined}
-      className={`anim-rise relative ${fresh ? 'done-flash' : ''} bg-white rounded-lg p-2.5 text-sm shadow-sm ring-1 ring-transparent hover:shadow-md hover:ring-indigo-100 ${isDragging ? 'relative z-50 rotate-2 scale-[1.03] opacity-90 shadow-xl ring-indigo-200' : 'transition-[box-shadow,transform] duration-200'}`}>
-      {fresh && (
-        <svg className="done-stamp" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23" pathLength="1" /><path d="M15 27l8 8 15-17" pathLength="1" /></svg>
-      )}
-      <div className="flex items-start gap-1.5">
-        <button {...listeners} {...attributes} aria-label="Drag task" className="mt-0.5 cursor-grab touch-none text-slate-300 hover:text-slate-500 active:cursor-grabbing"><GripVertical size={14} /></button>
-        <div className="flex-1 min-w-0">
-          <p className={`font-medium flex items-center gap-1.5 ${done ? 'text-slate-500 line-through' : ''}`}>{done && <CircleCheck size={14} className="text-emerald-500 shrink-0" />}{t.title}</p>
-          {project && <p className="text-xs text-slate-400 truncate">{project.name}</p>}
+    <Modal title="Task details" onClose={onClose} dark wide>
+      <h3 className="text-lg font-semibold text-white">{task.title}</h3>
+      <p className="mb-3 mt-1 whitespace-pre-wrap text-sm text-slate-300">{full === null ? 'Loading…' : full.description || 'No description added.'}</p>
+      {row('Status', <span className={`rounded-full px-2.5 py-0.5 text-xs ${badge[shown(task)]}`}>{shown(task)}</span>)}
+      {row('Priority', <span className={`rounded-md px-2 py-0.5 text-xs ${prio[task.priority]}`}>{task.priority}</span>)}
+      {row('Project', project?.name || 'No project')}
+      {row('Due date', task.due ? `${fmtLong(task.due)} · ${dueText(task)}` : 'No deadline')}
+      {row('Assigned to', who ? <span className="flex items-center gap-2"><Avatar name={who.name} size={22} />{who.name}</span> : 'Unassigned')}
+      {row('Created by', by?.name || '—')}
+      <div className="border-t border-white/10 pt-3">
+        <p className="mb-2 text-sm font-semibold text-slate-200">Comments {comments && <span className="font-normal text-slate-400">({comments.length})</span>}</p>
+        {comments === null ? <p className="text-xs text-slate-400">Loading…</p> : comments.length === 0 ? <p className="text-xs text-slate-400">No comments yet.</p> : (
+          <ul className="flex max-h-40 flex-col gap-2 overflow-y-auto">{comments.map((c) => <li key={c._id} className="rounded-lg bg-white/5 px-3 py-2 text-sm"><b className="text-xs text-indigo-300">{c.author?.name}</b><p className="text-slate-200">{c.text}</p></li>)}</ul>)}
+      </div>
+      {canEdit && <button type="button" onClick={onEdit} className={`${btn} mt-4 w-full justify-center`}><Pencil size={14} /> Edit task</button>}
+    </Modal>
+  )
+}
+
+// ---------------- the "more" menu: change status / priority / assignee, delete ----------------
+function RowMenu({ t, anchor, onClose, rights }) {
+  const dispatch = useDispatch(); const team = useSelector((s) => s.team); const project = useSelector((s) => s.projects.find((p) => p.id === t.project))
+  const ref = useRef(null)
+  const r = anchor.getBoundingClientRect()
+  const people = project ? team.filter((m) => everyone(project).some((x) => x.id === m.id)) : team
+  const can = rights.change(t)
+  useEffect(() => {
+    const down = (e) => { if (!ref.current?.contains(e.target) && !anchor.contains(e.target)) onClose() }
+    const key = (e) => e.key === 'Escape' && onClose()
+    document.addEventListener('mousedown', down); document.addEventListener('keydown', key); window.addEventListener('scroll', onClose, true); window.addEventListener('resize', onClose)
+    return () => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', key); window.removeEventListener('scroll', onClose, true); window.removeEventListener('resize', onClose) }
+  }, [anchor, onClose])
+  const left = Math.max(8, Math.min(r.right - 240, window.innerWidth - 248)); const flip = r.bottom + 360 > window.innerHeight
+  const chip = (on, label, fn) => <button key={label} type="button" onClick={fn} className={`rounded-md px-2 py-1 text-xs ${on ? 'bg-indigo-500 text-white' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}>{label}</button>
+  const head = (x) => <p className="mb-1.5 mt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400 first:mt-0">{x}</p>
+  return createPortal(
+    <div ref={ref} role="menu" style={{ left, ...(flip ? { bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 }) }}
+      className="menu-pop fixed z-50 max-h-[70vh] w-60 overflow-y-auto rounded-xl border border-indigo-400/25 bg-[#12184a] p-3 text-slate-100 shadow-2xl shadow-black/50">
+      {can ? (<>
+        {head('Change status')}
+        <div className="flex flex-wrap gap-1.5">{COLS.map((c) => chip(t.col === c, c, () => { onClose(); if (c !== t.col) dispatch(moveTask({ id: t.id, col: c })) }))}</div>
+        {head('Change priority')}
+        <div className="flex flex-wrap gap-1.5">{Object.keys(prio).map((p) => chip(t.priority === p, p, () => { onClose(); if (p !== t.priority) dispatch(updateTask({ ...t, priority: p })) }))}</div>
+        {head('Assign member')}
+        <div className="max-h-36 overflow-y-auto">{people.map((m) => (
+          <button key={m.id} type="button" onClick={() => { onClose(); if (m.id !== t.assignee) dispatch(updateTask({ ...t, assignee: m.id })) }}
+            className={`flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-white/10 ${m.id === t.assignee ? 'text-indigo-300' : ''}`}><Avatar name={m.name} size={20} /><span className="flex-1 truncate">{m.name}</span>{m.id === t.assignee && <CheckCheck size={13} />}</button>))}</div>
+      </>) : <p className="text-xs text-slate-400">Only the task creator, assignee, project owner or an admin can change this task.</p>}
+      {rights.remove(t) && (
+        <button type="button" onClick={async () => { onClose(); if (await ask(`"${t.title}" will be permanently deleted.`, { title: 'Delete task?', confirmLabel: 'Delete task' })) dispatch(removeTask(t.id)) }}
+          className="mt-3 flex w-full items-center gap-2 border-t border-white/10 pt-2.5 text-sm text-red-400 hover:text-red-300"><Trash2 size={14} /> Delete task</button>)}
+    </div>, document.body)
+}
+
+// ---------------- one row ----------------
+function Row({ t, picked, onPick, onView, onEdit, showWho, rights }) {
+  const project = useSelector((s) => s.projects.find((p) => p.id === t.project)); const who = useSelector((s) => s.team.find((m) => m.id === t.assignee))
+  const [menu, setMenu] = useState(null); const s = shown(t); const P = PrioIcon[t.priority]; const [c1, c2] = project ? colorOf(project.id) : ['#475569', '#64748b']
+  const done = t.col === 'Done'
+  return (
+    <tr className="row-in border-t border-white/[.07] transition-colors hover:bg-white/[.03]">
+      <td className="w-10 py-3 pl-4"><input type="checkbox" aria-label={`Select ${t.title}`} checked={picked} onChange={onPick} className="h-4 w-4 accent-indigo-500" /></td>
+      <td className="min-w-0 max-w-[16rem] py-3 pr-3">
+        <button type="button" onClick={onView} className="block max-w-full text-left">
+          <span className={`flex items-center gap-2 text-sm font-semibold ${done ? 'text-slate-400 line-through' : 'text-white'}`}>{showWho && who && <Avatar name={who.name} size={18} />}<span className="truncate">{t.title}</span></span>
+          <span className={`block truncate text-xs ${isLate(t) ? 'text-red-400' : 'text-slate-400'}`}>{dueText(t)}</span>
+        </button>
+      </td>
+      <td className="py-3 pr-3"><span style={{ background: `linear-gradient(135deg, ${c1}55, ${c2}33)`, borderColor: c2 }} className="inline-block max-w-[9.5rem] truncate rounded-full border px-3 py-1 align-middle text-xs font-medium text-white">{project?.name || 'No project'}</span></td>
+      <td className="py-3 pr-3"><span className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${prio[t.priority]}`}><P size={12} />{t.priority}</span></td>
+      <td className="whitespace-nowrap py-3 pr-3 text-sm text-slate-200"><span className="inline-flex items-center gap-2"><Calendar size={14} className="text-slate-400" />{t.due ? fmtLong(t.due) : '—'}</span></td>
+      <td className="py-3 pr-3"><span className={`inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${badge[s]}`}>{s}</span></td>
+      <td className="py-3 pr-4">
+        <div className="flex items-center gap-1.5 text-slate-300">
+          <button type="button" onClick={onView} aria-label="View details" title="View details" className="grid h-8 w-8 place-items-center rounded-lg hover:bg-white/10 hover:text-white"><Eye size={16} /></button>
+          {rights.change(t) && <button type="button" onClick={onEdit} aria-label="Edit task" title="Edit task" className="grid h-8 w-8 place-items-center rounded-lg hover:bg-white/10 hover:text-white"><Pencil size={15} /></button>}
+          <button type="button" onClick={(e) => setMenu(menu ? null : e.currentTarget)} aria-label="More actions" aria-haspopup="menu" title="More" className="grid h-8 w-8 place-items-center rounded-lg hover:bg-white/10 hover:text-white"><MoreVertical size={16} /></button>
+          {menu && <RowMenu t={t} anchor={menu} onClose={() => setMenu(null)} rights={rights} />}
         </div>
-        <button onClick={() => onEdit(t)} aria-label="Edit task" title="Edit" className="text-slate-400 hover:text-indigo-600"><Pencil size={13} /></button>
-        <button onClick={async () => (await ask(`"${t.title}" will be permanently deleted.`, { title: 'Delete task?', confirmLabel: 'Delete task' })) && dispatch(removeTask(t.id))} aria-label="Delete task" title="Delete" className="text-slate-400 hover:text-red-500"><Trash2 size={13} /></button>
+      </td>
+    </tr>
+  )
+}
+
+// ---------------- side widgets ----------------
+function Calendar30({ tasks, picked, onPick }) {
+  const now = new Date(); const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() })
+  const first = new Date(ym.y, ym.m, 1); const start = new Date(ym.y, ym.m, 1 - first.getDay())
+  const by = useMemo(() => { const o = {}; tasks.forEach((t) => { if (t.due) (o[t.due] ||= []).push(t) }); return o }, [tasks])
+  const days = Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i))
+  const go = (n) => setYm(({ y, m }) => { const d = new Date(y, m + n, 1); return { y: d.getFullYear(), m: d.getMonth() } })
+  return (
+    <section className="rounded-2xl border border-indigo-400/20 bg-[#0f1538]/80 p-4">
+      <div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 font-semibold text-white"><Calendar size={17} className="text-violet-400" />My Calendar</h2>
+        <button type="button" onClick={() => { setYm({ y: now.getFullYear(), m: now.getMonth() }); onPick('') }} className="flex items-center gap-1 text-xs text-indigo-300 hover:text-white">Today <ArrowRight size={12} /></button></div>
+      <div className="mb-2 flex items-center justify-between text-slate-200">
+        <button type="button" onClick={() => go(-1)} aria-label="Previous month" className="grid h-7 w-7 place-items-center rounded-md hover:bg-white/10"><ChevronLeft size={16} /></button>
+        <span className="text-sm font-semibold">{first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span>
+        <button type="button" onClick={() => go(1)} aria-label="Next month" className="grid h-7 w-7 place-items-center rounded-md hover:bg-white/10"><ChevronRight size={16} /></button>
       </div>
-      <div className="flex items-center justify-between mt-2 text-xs">
-        <span className={`flex items-center gap-1 ${late ? 'text-red-500' : 'text-slate-500'}`}><Calendar size={11} />{fmt(t.due)}</span>
-        <span className="flex items-center gap-1.5">{who && <Avatar name={who.name} size={18} />}<span className={`rounded px-1.5 ${prio[t.priority]}`}>{t.priority}</span></span>
+      <div className="grid grid-cols-7 gap-y-1 text-center text-xs">
+        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => <span key={d} className="py-1 text-[11px] text-slate-400">{d}</span>)}
+        {days.map((d) => {
+          const k = dayKey(d); const list = by[k] || []; const out = d.getMonth() !== ym.m; const isToday = k === today(); const sel = picked === k
+          const late = list.some((t) => isLate(t)); const open = list.some((t) => t.col !== 'Done')
+          return (
+            <button key={k} type="button" onClick={() => onPick(sel ? '' : k)} title={list.length ? `${list.length} task${list.length > 1 ? 's' : ''} due` : undefined} aria-pressed={sel}
+              className={`relative mx-auto grid h-8 w-8 place-items-center rounded-lg text-[13px] ${sel ? 'bg-indigo-500 text-white' : isToday ? 'bg-violet-600 text-white ring-2 ring-violet-400/50' : out ? 'text-slate-600 hover:bg-white/5' : 'text-slate-200 hover:bg-white/10'}`}>
+              {d.getDate()}
+              {list.length > 0 && <i className={`absolute bottom-0.5 h-1 w-1 rounded-full ${late ? 'bg-red-400' : open ? 'bg-amber-400' : 'bg-emerald-400'}`} />}
+            </button>)
+        })}
       </div>
+      {picked && <p className="mt-3 flex items-center justify-between rounded-lg bg-indigo-500/15 px-3 py-1.5 text-xs text-indigo-200">Showing tasks due {fmtLong(picked)}<button type="button" onClick={() => onPick('')} aria-label="Clear date" className="hover:text-white"><X size={13} /></button></p>}
+    </section>
+  )
+}
+
+function Donut({ done, prog, pend }) {
+  const total = done + prog + pend; const R = 40; const C = 2 * Math.PI * R; let off = 0
+  const seg = (n, color) => { const len = total ? (n / total) * C : 0; const el = n > 0 && <circle key={color} cx="50" cy="50" r={R} fill="none" stroke={color} strokeWidth="11" strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-off} transform="rotate(-90 50 50)" />; off += len; return el }
+  return (
+    <div className="relative h-32 w-32 shrink-0">
+      <svg viewBox="0 0 100 100" className="h-full w-full" role="img" aria-label={`${total ? Math.round((100 * done) / total) : 0}% of tasks completed`}>
+        <circle cx="50" cy="50" r={R} fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="11" />
+        {seg(done, '#10b981')}{seg(prog, '#3b82f6')}{seg(pend, '#f59e0b')}
+      </svg>
+      <span className="absolute inset-0 grid place-items-center text-2xl font-bold text-white">{total ? Math.round((100 * done) / total) : 0}%</span>
     </div>
   )
 }
 
-const PAGE = 50
-
-function Column({ name, list, onAdd, onEdit }) {
-  const { setNodeRef, isOver } = useDroppable({ id: name })
-  const [limit, setLimit] = useState(PAGE) // thousands of cards at once would freeze the page
+function Progress({ done, prog, pend }) {
+  const L = [['Completed', done, 'bg-emerald-500'], ['In Progress', prog, 'bg-blue-500'], ['Pending', pend, 'bg-amber-500']]
   return (
-    <div ref={setNodeRef} className={`min-h-44 w-[84%] shrink-0 snap-center rounded-xl p-2.5 transition-[background-color,box-shadow,transform] duration-200 sm:w-auto sm:shrink sm:min-h-40 sm:rounded-lg sm:p-2 ${tone[name]} ${isOver ? 'scale-[1.01] shadow-inner ring-2 ring-indigo-300' : ''}`}>
-      <p className="text-xs font-semibold mb-2">{name} <span className="text-slate-400 ml-1">{list.length}</span></p>
-      <div className="flex flex-col gap-2">{list.length === 0 && <p className="rounded-lg border border-dashed border-slate-300/70 py-4 text-center text-[11px] text-slate-400">Drop a task here</p>}{list.slice(0, limit).map((t) => <Card key={t.id} t={t} onEdit={onEdit} />)}
-        {list.length > limit && <button type="button" onClick={() => setLimit(limit + PAGE)} className="rounded-md py-1.5 text-xs font-medium text-indigo-600 hover:bg-white/70">Show more ({list.length - limit})</button>}</div>
-      <button onClick={() => onAdd(name)} className="mt-2 flex w-full items-center gap-1 rounded-md px-1.5 py-1 text-xs text-indigo-600 hover:bg-white/70"><Plus size={12} /> Add Task</button>
-    </div>
+    <section className="rounded-2xl border border-indigo-400/20 bg-[#0f1538]/80 p-4">
+      <h2 className="mb-3 flex items-center gap-2 font-semibold text-white"><CheckSquare size={17} className="text-violet-400" />Task Progress</h2>
+      <div className="flex items-center gap-5">
+        <Donut done={done} prog={prog} pend={pend} />
+        <ul className="flex-1 space-y-2 text-sm">{L.map(([k, n, c]) => <li key={k} className="flex items-center gap-2 text-slate-200"><i className={`h-2.5 w-2.5 rounded-full ${c}`} /><span className="flex-1">{k}</span><b className="text-white">{n}</b></li>)}</ul>
+      </div>
+    </section>
   )
 }
 
-export function Board({ filter = () => true }) {
-  const dispatch = useDispatch(); const tasks = useSelector((s) => s.tasks); const [modal, setModal] = useState(null)
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
-  const list = tasks.filter(filter)
+const Card = ({ icon: Icon, title, action, children, className = '' }) => (
+  <section className={`rounded-2xl border border-indigo-400/20 bg-[#0f1538]/80 p-4 ${className}`}>
+    <div className="mb-3 flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 font-semibold text-white"><Icon size={17} className="text-violet-400" />{title}</h2>{action}</div>{children}
+  </section>
+)
+
+function RecentActivity({ sig }) {
+  const [rows, setRows] = useState(null)
+  useEffect(() => {
+    let live = true
+    api.get('/audit', { params: { days: 30, limit: 30 } }).then((r) => live && setRows((r.data.rows || []).filter((x) => /task/i.test(x.action)).slice(0, 4))).catch(() => live && setRows([]))
+    return () => { live = false }
+  }, [sig])
   return (
-    <>
-      <DndContext sensors={sensors} onDragEnd={({ active, over }) => over && dispatch(moveTask({ id: active.id, col: over.id }))}>
-        <div className="snap-board -mx-3 flex gap-3 overflow-x-auto px-3 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-4">
-          {COLS.map((c) => <Column key={c} name={c} list={list.filter((t) => t.col === c)} onAdd={(col) => setModal({ col })} onEdit={setModal} />)}
-        </div>
-      </DndContext>
-      {modal && <TaskModal task={modal} onClose={() => setModal(null)} />}
-    </>
+    <Card icon={Activity} title="Recent Activity" className="md:col-span-1">
+      {rows === null ? <p className="text-sm text-slate-400">Loading…</p> : rows.length === 0 ? <p className="text-sm text-slate-400">Nothing yet. Task updates will show up here.</p> : (
+        <ul className="space-y-3">{rows.map((r) => (
+          <li key={r.id} className="flex items-start gap-3"><Avatar name={r.user} size={30} />
+            <div className="min-w-0 flex-1 text-sm"><p className="truncate text-slate-100"><b>{r.user}</b> {r.action.toLowerCase()}</p>{r.details && <p className="truncate text-xs text-slate-400">{r.details}</p>}</div>
+            <span className="shrink-0 text-[11px] text-slate-400">{ago(r.at)}</span></li>))}</ul>)}
+    </Card>
   )
+}
+
+// ---------------- the page ----------------
+const STAT = [
+  ['Total Tasks', CheckSquare, 'border-blue-500/50 bg-gradient-to-br from-blue-600/25 to-[#0f1538]', 'bg-blue-600'],
+  ['In Progress', PlayCircle, 'border-emerald-500/50 bg-gradient-to-br from-emerald-600/25 to-[#0f1538]', 'bg-emerald-600'],
+  ['Pending', Clock, 'border-amber-500/50 bg-gradient-to-br from-amber-600/25 to-[#0f1538]', 'bg-amber-500'],
+  ['Overdue', AlertCircle, 'border-red-500/50 bg-gradient-to-br from-red-600/25 to-[#0f1538]', 'bg-red-600'],
+]
+const FILTERS = ['All', 'To Do', 'In Progress', 'Completed', 'Overdue']
+const SORTS = {
+  due: ['Due Date', (a, b) => (a.due || '9999').localeCompare(b.due || '9999')],
+  priority: ['Priority', (a, b) => RANK[a.priority] - RANK[b.priority] || (a.due || '9999').localeCompare(b.due || '9999')],
+  status: ['Status', (a, b) => COLS.indexOf(a.col) - COLS.indexOf(b.col)],
+  title: ['Title A–Z', (a, b) => a.title.localeCompare(b.title)],
+  newest: ['Newest', (a, b) => String(b.created).localeCompare(String(a.created))],
+}
+const inFilter = (t, f) => f === 'All' || (f === 'To Do' ? t.col === 'To Do' && !isLate(t) : f === 'In Progress' ? (t.col === 'In Progress' || t.col === 'Review') && !isLate(t) : f === 'Completed' ? t.col === 'Done' : isLate(t))
+const weekAgo = () => new Date(Date.now() - 7 * 864e5).toISOString()
+
+function pages(cur, n) { // 1 2 3 … 9
+  if (n <= 5) return Array.from({ length: n }, (_, i) => i + 1)
+  const s = new Set([1, n, cur - 1, cur, cur + 1].filter((x) => x >= 1 && x <= n)); const out = []; let last = 0
+  ;[...s].sort((a, b) => a - b).forEach((x) => { if (x - last > 1) out.push('…'); out.push(x); last = x })
+  return out
 }
 
 export default function Tasks() {
-  const me = useMe(); const [sp] = useSearchParams(); const q = (sp.get('q') || '').toLowerCase()
-  const [mine, setMine] = useState(!sp.get('all'))
+  const me = useMe(); const nav = useNavigate(); const dispatch = useDispatch(); const rights = useRights()
+  const [sp] = useSearchParams(); const all = useSelector((s) => s.tasks)
+  const [scope, setScope] = useState('mine') // admins can switch to the whole team
+  const [filter, setFilter] = useState('All'); const [q, setQ] = useState(sp.get('q') || ''); const [sort, setSort] = useState('due')
+  const [day, setDay] = useState(''); const [page, setPage] = useState(1); const [sel, setSel] = useState(new Set())
+  const [modal, setModal] = useState(null); const [view, setView] = useState(null)
+
+  // My Tasks: only what is assigned to the signed-in person. Nobody else's work appears here unless an admin asks for the team view.
+  const team = me.access === 'admin' && scope === 'team'
+  const base = useMemo(() => all.filter((t) => team || t.assignee === me.id), [all, me.id, team])
+  const count = (f) => base.filter((t) => inFilter(t, f)).length
+  const wk = weekAgo(); const fresh = (f) => base.filter((t) => inFilter(t, f) && t.created > wk).length
+  const done = base.filter((t) => t.col === 'Done').length; const prog = base.filter((t) => t.col === 'In Progress' || t.col === 'Review').length; const pend = base.filter((t) => t.col === 'To Do').length
+  const stats = [base.length, prog, pend, count('Overdue')]; const trend = [fresh('All'), fresh('In Progress'), fresh('To Do'), fresh('Overdue')]
+
+  const list = useMemo(() => {
+    const needle = q.trim().toLowerCase()
+    return base.filter((t) => inFilter(t, filter) && (!day || t.due === day) && (!needle || t.title.toLowerCase().includes(needle))).sort(SORTS[sort][1])
+  }, [base, filter, q, sort, day])
+  const pageCount = Math.max(1, Math.ceil(list.length / PER_PAGE)); const cur = Math.min(page, pageCount)
+  const rows = list.slice((cur - 1) * PER_PAGE, cur * PER_PAGE)
+  const reset = (fn) => (v) => { fn(v); setPage(1); setSel(new Set()) }
+
+  const upcoming = useMemo(() => base.filter((t) => t.col !== 'Done' && t.due).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 3), [base])
+  const sig = useMemo(() => base.map((t) => `${t.id}${t.col}${t.priority}${t.assignee}`).join('|').length + ':' + base.length, [base])
+
+  const picked = rows.filter((t) => sel.has(t.id)); const allPicked = rows.length > 0 && picked.length === rows.length
+  const toggle = (id) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
+  const bulkDone = () => { picked.filter((t) => rights.change(t) && t.col !== 'Done').forEach((t) => dispatch(moveTask({ id: t.id, col: 'Done' }))); setSel(new Set()) }
+  const bulkDelete = async () => {
+    const ok = picked.filter(rights.remove); if (!ok.length) return
+    if (await ask(`${ok.length} task${ok.length > 1 ? 's' : ''} will be permanently deleted.`, { title: 'Delete selected tasks?', confirmLabel: 'Delete' })) { ok.forEach((t) => dispatch(removeTask(t.id))); setSel(new Set()) }
+  }
+
   return (
-    <>
-      <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-        <div><h1 className="text-xl font-bold sm:text-2xl">My Tasks</h1><p className="text-sm text-slate-500">Drag cards between columns to update status.{q && ` Search: "${q}"`}</p></div>
-        <div className="grid w-full grid-cols-2 gap-1 bg-white border border-slate-200 rounded-lg p-1 text-sm sm:flex sm:w-auto">
-          {[[true, 'Assigned to me'], [false, 'All tasks']].map(([v, l]) => (
-            <button key={l} onClick={() => setMine(v)} className={`px-3 py-1.5 rounded-md ${mine === v ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'}`}>{l}</button>))}
+    <div className="pj-page mx-auto flex max-w-[1500px] flex-col gap-4">
+      {/* header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-4">
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-lg shadow-violet-600/40 sm:h-[72px] sm:w-[72px]"><CheckCheck size={30} /></span>
+          <div><h1 className="text-2xl font-bold text-white sm:text-3xl">{team ? 'Team Tasks' : 'My Tasks'}</h1><p className="text-sm text-slate-300">{team ? 'Every task you can see across the team' : 'Track and manage your assigned tasks'}</p></div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {me.access === 'admin' && (
+            <div className="flex rounded-xl border border-indigo-400/25 bg-[#101744] p-1 text-sm" role="group" aria-label="Task scope">
+              {[['mine', 'My tasks'], ['team', 'Team tasks']].map(([v, l]) => <button key={v} type="button" onClick={() => { setScope(v); setPage(1); setSel(new Set()) }} aria-pressed={scope === v} className={`rounded-lg px-3 py-1.5 ${scope === v ? 'bg-indigo-500 text-white' : 'text-slate-300 hover:text-white'}`}>{l}</button>)}
+            </div>)}
+          <button type="button" onClick={() => setModal({ assignee: me.id })} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-3 text-base font-semibold text-white shadow-lg shadow-indigo-600/40 hover:brightness-110"><Plus size={18} />Add Task</button>
         </div>
       </div>
-      <div className="rounded-2xl border border-slate-100 bg-white/90 p-3 shadow-sm backdrop-blur sm:p-4">
-        <Board filter={(t) => (!mine || t.assignee === me.id) && t.title.toLowerCase().includes(q)} />
+
+      {/* counters */}
+      <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {STAT.map(([label, Icon, tone, dot], i) => (
+          <button key={label} type="button" onClick={() => reset(setFilter)(['All', 'In Progress', 'To Do', 'Overdue'][i])} className={`lift flex items-center gap-4 rounded-2xl border p-4 text-left ${tone}`}>
+            <span className={`grid h-14 w-14 shrink-0 place-items-center rounded-full text-white shadow-lg ${dot}`}><Icon size={26} /></span>
+            <span className="min-w-0 flex-1"><span className="block text-base font-medium text-slate-100">{label}</span><span className="block text-3xl font-bold text-white"><Num value={stats[i]} /></span></span>
+            {trend[i] > 0 && <span className="flex items-center gap-0.5 self-end text-xs font-medium text-emerald-400" title="Added in the last 7 days"><ArrowUp size={13} />+{trend[i]}</span>}
+          </button>))}
       </div>
-    </>
+
+      {/* filters */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-1 flex-wrap gap-2" role="tablist" aria-label="Filter by status">
+          {FILTERS.map((f) => (
+            <button key={f} role="tab" aria-selected={filter === f} type="button" onClick={() => reset(setFilter)(f)}
+              className={`rounded-full px-4 py-2 text-sm font-medium ${filter === f ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/40' : 'border border-indigo-400/20 bg-[#101744] text-slate-200 hover:bg-[#1b2461]'}`}>{f} ({count(f)})</button>))}
+        </div>
+        <label className="relative min-w-[12rem] flex-1 sm:max-w-xs"><span className="sr-only">Search tasks</span><Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-300" />
+          <input value={q} onChange={(e) => reset(setQ)(e.target.value)} placeholder="Search tasks..." className={`${dkInput} !rounded-full !py-2.5 pl-10`} /></label>
+        <label className="relative"><span className="sr-only">Sort tasks</span>
+          <select value={sort} onChange={(e) => reset(setSort)(e.target.value)} className="appearance-none rounded-full border border-indigo-400/25 bg-[#101744] py-2.5 pl-4 pr-10 text-sm text-slate-100 outline-none hover:border-indigo-400/50">
+            {Object.entries(SORTS).map(([k, [l]]) => <option key={k} value={k}>Sort: {l}</option>)}</select>
+          <ChevronDown size={14} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-300" /></label>
+      </div>
+
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+        {/* table */}
+        <section className="overflow-hidden rounded-2xl border border-indigo-400/20 bg-[#0f1538]/80">
+          {picked.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3 border-b border-white/10 bg-indigo-500/15 px-4 py-2 text-sm text-slate-100">
+              <b>{picked.length} selected</b>
+              <button type="button" onClick={bulkDone} className="rounded-lg bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-500">Mark done</button>
+              <button type="button" onClick={bulkDelete} className="rounded-lg bg-red-600 px-3 py-1 text-xs font-semibold text-white hover:bg-red-500">Delete</button>
+              <button type="button" onClick={() => setSel(new Set())} className="ml-auto text-xs text-slate-300 hover:text-white">Clear</button>
+            </div>)}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[820px] text-left">
+              <thead><tr className="text-sm text-slate-300">
+                <th className="w-10 py-3.5 pl-4 font-medium"><input type="checkbox" aria-label="Select all on this page" checked={allPicked} onChange={() => setSel(allPicked ? new Set() : new Set(rows.map((t) => t.id)))} className="h-4 w-4 accent-indigo-500" /></th>
+                {['Task Details', 'Project', 'Priority', 'Due Date', 'Status', 'Actions'].map((h) => <th key={h} className="py-3.5 pr-3 font-medium">{h}</th>)}</tr></thead>
+              <tbody>{rows.map((t) => <Row key={t.id} t={t} rights={rights} showWho={team} picked={sel.has(t.id)} onPick={() => toggle(t.id)} onView={() => setView(t)} onEdit={() => setModal(t)} />)}</tbody>
+            </table>
+          </div>
+          {rows.length === 0 && (
+            <div className="px-4 py-14 text-center">
+              <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-xl bg-indigo-500/20 text-indigo-300"><CheckSquare size={24} /></span>
+              <p className="text-sm font-semibold text-slate-100">{base.length === 0 ? (team ? 'No tasks yet' : 'No tasks assigned to you') : 'No tasks match these filters'}</p>
+              <p className="mx-auto mt-1 max-w-xs text-xs text-slate-400">{base.length === 0 ? 'Tasks assigned to you will appear here.' : 'Try another status, date or search.'}</p>
+              {base.length === 0 && <button type="button" onClick={() => setModal({ assignee: me.id })} className={`${btn} mx-auto mt-4`}><Plus size={14} />Add Task</button>}
+            </div>)}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[.07] px-4 py-3 text-sm text-slate-300">
+            <span>{list.length ? `Showing ${(cur - 1) * PER_PAGE + 1}–${Math.min(cur * PER_PAGE, list.length)} of ${list.length} tasks` : 'Showing 0 tasks'}</span>
+            <nav aria-label="Pages" className="flex items-center gap-1.5">
+              <button type="button" disabled={cur === 1} onClick={() => setPage(cur - 1)} aria-label="Previous page" className="grid h-8 w-8 place-items-center rounded-lg border border-indigo-400/25 bg-[#101744] hover:bg-[#1b2461]"><ChevronLeft size={15} /></button>
+              {pages(cur, pageCount).map((p, i) => p === '…' ? <span key={`d${i}`} className="px-1 text-slate-500">…</span> : (
+                <button key={p} type="button" onClick={() => setPage(p)} aria-current={p === cur ? 'page' : undefined} className={`grid h-8 w-8 place-items-center rounded-lg text-sm ${p === cur ? 'bg-indigo-600 text-white' : 'border border-indigo-400/25 bg-[#101744] hover:bg-[#1b2461]'}`}>{p}</button>))}
+              <button type="button" disabled={cur === pageCount} onClick={() => setPage(cur + 1)} aria-label="Next page" className="grid h-8 w-8 place-items-center rounded-lg border border-indigo-400/25 bg-[#101744] hover:bg-[#1b2461]"><ChevronRight size={15} /></button>
+            </nav>
+          </div>
+        </section>
+
+        {/* calendar + progress */}
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
+          <Calendar30 tasks={base} picked={day} onPick={reset(setDay)} />
+          <Progress done={done} prog={prog} pend={pend} />
+        </div>
+      </div>
+
+      {/* bottom row */}
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card icon={Zap} title="Quick Actions">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setModal({ assignee: me.id })} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/40 hover:bg-indigo-500"><Plus size={15} />Add Task</button>
+            <button type="button" onClick={() => nav('/projects')} className="inline-flex items-center gap-2 rounded-xl border border-indigo-400/25 bg-[#141b4d] px-4 py-2.5 text-sm text-slate-100 hover:bg-[#1b2461]"><FolderOpen size={15} />View Projects</button>
+            <button type="button" onClick={() => nav('/workflows')} className="inline-flex items-center gap-2 rounded-xl border border-indigo-400/25 bg-[#141b4d] px-4 py-2.5 text-sm text-slate-100 hover:bg-[#1b2461]"><Zap size={15} />Automation</button>
+          </div>
+        </Card>
+        <Card icon={Calendar} title="Upcoming Deadlines" action={<button type="button" onClick={() => { reset(setFilter)('All'); reset(setSort)('due'); reset(setDay)('') }} className="flex items-center gap-1 text-xs text-indigo-300 hover:text-white">View All <ArrowRight size={12} /></button>}>
+          {upcoming.length === 0 ? <p className="text-sm text-slate-400">No upcoming deadlines.</p> : (
+            <ul className="space-y-2.5">{upcoming.map((t) => { const n = daysTo(t.due); const late = n < 0; return (
+              <li key={t.id}><button type="button" onClick={() => setView(t)} className="flex w-full items-center gap-3 text-left">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-indigo-500/20 text-indigo-300"><CheckSquare size={17} /></span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{t.title}</span><span className="block truncate text-xs text-slate-400">{fmt(t.due)}</span></span>
+                <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${late ? 'bg-red-500/20 text-red-300' : n === 0 ? 'bg-red-500/20 text-red-300' : n <= 2 ? 'bg-amber-500/20 text-amber-300' : 'bg-white/10 text-slate-300'}`}>{late ? `${-n}d late` : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : `${n} days`}</span></button></li>) })}</ul>)}
+        </Card>
+        <RecentActivity sig={sig} />
+      </div>
+
+      {modal && <TaskModal task={modal} dark onClose={() => setModal(null)} />}
+      {view && <DetailsModal task={all.find((t) => t.id === view.id) || view} canEdit={rights.change(view)} onClose={() => setView(null)} onEdit={() => { const t = view; setView(null); setModal(t) }} />}
+    </div>
   )
 }

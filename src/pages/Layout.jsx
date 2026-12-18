@@ -51,7 +51,7 @@ export default function Layout() {
   useEffect(() => { document.title = pageName ? `${pageName} · TeamFlow` : 'TeamFlow' }, [pageName])
   useEffect(() => () => { document.title = 'TeamFlow' }, [])
   return (
-    <div className={`flex min-h-screen ${pathname.startsWith('/projects') ? 'pj-shell' : ''}`}>
+    <div className={`flex min-h-screen ${['/projects', '/tasks', '/team'].some((x) => pathname.startsWith(x)) ? 'pj-shell' : ''}`}>
       <aside className={`drawer aside-in ${open ? 'is-open' : ''} flex md:sticky md:top-0 md:h-screen w-64 md:w-56 shrink-0 flex-col overflow-y-auto bg-[#1b1f3b] text-slate-300 p-4 pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl md:shadow-none`}>
         <div className="mb-8 flex items-center gap-2.5 px-2"><span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-indigo-400 to-violet-500 text-xs font-bold text-white shadow-lg shadow-indigo-500/30">TF</span><span className="text-xl font-bold text-white">TeamFlow</span></div>
         <nav className="flex flex-col gap-1">
