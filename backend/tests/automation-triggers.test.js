@@ -134,8 +134,6 @@ describe('test run of role-based rules', () => {
   })
 })
 
-<<<<<<< HEAD
-=======
 describe('preview', () => {
   const prev = (url, body, token = owner) => call(token, 'POST', `${url}/preview`, body, token)
   it('says what each block would do, follows If / else with the sample, and changes nothing', async () => {
@@ -164,7 +162,6 @@ describe('preview', () => {
   })
 })
 
->>>>>>> a348609 (Add preview, builder test run and wait action)
 describe('execution history', () => {
   it('lists the runs of the whole project for editors, with names, counts and filters', async () => {
     const { p, url } = await newProject('History')

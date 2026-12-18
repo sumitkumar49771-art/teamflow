@@ -6,10 +6,7 @@
 * The block canvas (drag and drop, if/else, loops, waits, webhooks) is unchanged and opens from the menu as the **Advanced editor**.
 * New triggers: Task moved to Review, Deadline near (N days before due), All tasks done, New project.
 * New blocks: Assign task, Change task status, Update project status. People can be the **Project lead** or the **Task assignee**.
-<<<<<<< HEAD
-=======
 * **Preview** (no side effects, works before saving) and **Test run** buttons in the simple builder; **Wait (delay)** is now a simple-builder action. New `POST /projects/:id/workflows/preview`.
->>>>>>> a348609 (Add preview, builder test run and wait action)
 * New `GET /projects/:id/workflow-runs` (history of the whole project). Automations remember who created them.
 
 ## Unreleased

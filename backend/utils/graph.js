@@ -202,8 +202,4 @@ function legacyToGraph(r) {
 }
 const graphOf = (wf) => (wf.nodes && wf.nodes.length ? { nodes: wf.nodes, edges: wf.edges || [] } : legacyToGraph(wf))
 
-<<<<<<< HEAD
-module.exports = { TRIGGERS, TASK_TRIGGERS, TASK_STATUSES, PROJECT_STATUSES, LEAD, ASSIGNEE, isWho, ACTIONS, LOGIC, LABELS, LIMITS, OPS, OP_TEXT, HANDLES, handlesOf, isTrigger, isId, newToken, slug, esc, get, show, render, deep, parseObject, test, waitMs, human, nextRun, formFields, emailList, EMAIL, clean, problem, firstProblem, normalize, nextIds, legacyToGraph, graphOf }
-=======
 module.exports = { PRIORITIES, TRIGGERS, TASK_TRIGGERS, TASK_STATUSES, PROJECT_STATUSES, LEAD, ASSIGNEE, isWho, ACTIONS, LOGIC, LABELS, LIMITS, OPS, OP_TEXT, HANDLES, handlesOf, isTrigger, isId, newToken, slug, esc, get, show, render, deep, parseObject, test, waitMs, human, nextRun, formFields, emailList, EMAIL, clean, problem, firstProblem, normalize, nextIds, legacyToGraph, graphOf }
->>>>>>> a348609 (Add preview, builder test run and wait action)
