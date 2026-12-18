@@ -8,7 +8,7 @@ export const ACCESS = ['admin', 'member']
 
 // ---- backend → frontend shapes -------------------------------------------
 const day = (d) => (d ? String(d).slice(0, 10) : '')
-const nUser = (u) => ({ id: u.id || u._id, name: u.name, email: u.email, role: u.title || 'Member', access: u.role, avatar: u.avatar })
+const nUser = (u) => ({ id: u.id || u._id, name: u.name, email: u.email, role: u.title || 'Member', access: u.role, avatar: u.avatar, joined: u.createdAt || '' })
 const nProject = (p) => ({ id: p._id, name: p.name, desc: p.description || '', status: p.status, due: day(p.dueDate), created: p.createdAt || '', owner: p.owner?._id || p.owner, ownerName: p.owner?.name || '', members: (p.members || []).map((m) => ({ id: m._id || m.id, name: m.name })) })
 const nTask = (t) => ({
   id: t._id, title: t.title, project: t.project?._id || t.project || '', assignee: t.assignee?._id || t.assignee || '',
@@ -59,7 +59,8 @@ export const removeProject = T('projects/remove', async (id) => { await api.dele
 export const addTask = T('tasks/add', async (f) => nTask((await api.post('/tasks', toTask(f))).data.task))
 export const updateTask = T('tasks/update', async (f) => nTask((await api.patch(`/tasks/${f.id}`, toTask(f))).data.task))
 export const removeTask = T('tasks/remove', async (id) => { await api.delete(`/tasks/${id}`); return id })
-export const setRole = T('team/role', async ({ id, role }) => nUser((await api.patch(`/users/${id}/role`, { role })).data.user))
+export const setRole = T('team/role', async ({ id, role, title }) => nUser((await api.patch(`/users/${id}/role`, { role, title })).data.user))
+export const inviteMember = T('team/invite', async (b) => (await api.post('/users/invite', b)).data)
 export const removeMember = T('team/remove', async (id) => { await api.delete(`/users/${id}`); return id })
 export const updateProfile = T('auth/profile', async (b) => nUser((await api.patch('/users/me', b)).data.user))
 export const setPassword = T('auth/password', async (b) => {

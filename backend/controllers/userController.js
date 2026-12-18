@@ -8,6 +8,7 @@ const ChatRead = require('../models/ChatRead')
 const { asyncHandler, httpError, signToken, setSession } = require('../utils/http')
 const { upload } = require('../services/cloudinary')
 const live = require('../services/liveAccess')
+const mail = require('../services/email')
 
 // heir: who takes over the projects this person owned (otherwise those projects would be left with a deleted owner)
 const cleanup = async (id, heir) => {
@@ -33,10 +34,11 @@ exports.changePassword = asyncHandler(async (req, res) => {
   res.json({ message: 'Password changed', token })
 })
 exports.setRole = asyncHandler(async (req, res) => {
-  if (req.params.id === req.user.id) throw httpError(400, 'You cannot change your own role')
-  const u = await User.findByIdAndUpdate(req.params.id, { role: req.body.role }, { returnDocument: 'after' })
+  const { role, title } = req.body
+  if (role && req.params.id === req.user.id) throw httpError(400, 'You cannot change your own role')
+  const u = await User.findByIdAndUpdate(req.params.id, { ...(role && { role }), ...(title && { title }) }, { returnDocument: 'after' })
   if (!u) throw httpError(404, 'User not found')
-  live.roleChanged(u.id, u.role) // an open chat connection loses (or gains) the admin view at once
+  if (role) live.roleChanged(u.id, u.role) // an open chat connection loses (or gains) the admin view at once
   res.json({ user: u })
 })
 exports.remove = asyncHandler(async (req, res) => {
@@ -61,4 +63,30 @@ exports.logins = asyncHandler(async (req, res) => {
   const filter = /^[a-f\d]{24}$/i.test(String(req.query.user || '')) ? { user: req.query.user } : {}
   const rows = await LoginLog.find(filter).sort({ _id: -1 }).limit(limit).lean()
   res.json({ logins: rows.map((l) => ({ id: String(l._id), user: String(l.user), name: l.name, email: l.email, role: l.role, kind: l.kind, device: l.device, ip: l.ip, at: l.createdAt })) })
+})
+
+// Invite by email: admins, and people who own a project. The email carries a link to the sign-up page; nobody is created until they sign up.
+// When the server has no email set up, the link is handed back so the inviter can send it themselves.
+const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+exports.invite = asyncHandler(async (req, res) => {
+  const { email, name, project } = req.body
+  const owns = req.user.role === 'admin' || (await Project.exists({ owner: req.user._id }))
+  if (!owns) throw httpError(403, 'Only admins and project owners can invite people')
+  if (await User.exists({ email })) throw httpError(409, 'This person already has an account')
+  let where = ''
+  if (project) {
+    const p = await Project.findById(project).select('name owner').lean()
+    if (!p) throw httpError(404, 'Project not found')
+    if (req.user.role !== 'admin' && String(p.owner) !== req.user.id) throw httpError(403, 'Only the project owner can invite to this project')
+    where = p.name
+  }
+  const base = (process.env.CLIENT_URL || 'http://localhost:5173').split(',')[0].trim().replace(/\/$/, '')
+  const link = `${base}/register?email=${encodeURIComponent(email)}`
+  if (!mail.configured()) return res.json({ sent: false, link, message: 'Email is not set up on the server, so copy the link and send it yourself.' })
+  const hello = name ? `Hi ${esc(name)},` : 'Hi,'
+  await mail.send({
+    to: email, subject: `${req.user.name} invited you to TeamFlow`,
+    html: `<p>${hello}</p><p><b>${esc(req.user.name)}</b> invited you to join their team on TeamFlow${where ? ` (project <b>${esc(where)}</b>)` : ''}.</p><p><a href="${link}">Create your account</a></p><p style="color:#64748b;font-size:12px">If you were not expecting this, you can ignore this email.</p>`,
+  }).catch(() => { throw httpError(502, 'The invitation email could not be sent. Check the server email settings.') })
+  res.json({ sent: true, link, message: `Invitation sent to ${email}` })
 })

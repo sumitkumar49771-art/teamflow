@@ -70,6 +70,7 @@ function Routing({ me, pathname }) {
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<AdminDashboard />} />
         <Route path="users" element={<AdminUsers />} />
+        <Route path="team" element={<Team />} />
         <Route path="logins" element={<AdminLogins />} />
         <Route path="security" element={<AdminSecurity />} />
         <Route path="audit" element={<AuditTrail />} />

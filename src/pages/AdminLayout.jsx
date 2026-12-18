@@ -14,7 +14,7 @@ const groups = [
   ['Overview', [['/admin', 'Dashboard', LayoutDashboard], ['/admin/analytics', 'Analytics', BarChart3]]],
   ['Work', [['/admin/projects', 'Projects', FolderKanban], ['/admin/tasks', 'Tasks', CheckSquare], ['/admin/chat', 'Chat', MessageSquare]]],
   ['Tools', [['/admin/brain', 'Company Brain', Brain], ['/admin/predictor', 'Risk Predictor', Activity], ['/admin/impact', 'AI Impact Analyzer', Cpu], ['/admin/workflows', 'Workflow Automation', Zap]]],
-  ['People and security', [['/admin/users', 'Users', Users], ['/admin/logins', 'Login history', History], ['/admin/security', 'Security', ShieldCheck], ['/admin/audit', 'Audit trail', ClipboardList]]],
+  ['People and security', [['/admin/team', 'Team', Users], ['/admin/users', 'Users', Users], ['/admin/logins', 'Login history', History], ['/admin/security', 'Security', ShieldCheck], ['/admin/audit', 'Audit trail', ClipboardList]]],
   ['System', [['/admin/system', 'Testing & deployment', Server], ['/admin/settings', 'Settings', Settings]]],
 ]
 const links = groups.flatMap(([, items]) => items)

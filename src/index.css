@@ -214,7 +214,7 @@ textarea { resize: none }
 
 /* dark mode: flip the page, then flip back what is already dark or is a picture */
 html.dark { filter: invert(.92) hue-rotate(180deg); background: #fff }
-html.dark :is(img, video, aside, .bg-gradient-to-r.text-white) { filter: invert(1) hue-rotate(180deg) }
+html.dark :is(img, video, aside, .bg-gradient-to-r.text-white, .tm-wrap) { filter: invert(1) hue-rotate(180deg) }
 html.dark :is(aside, .bg-gradient-to-r.text-white) img { filter: none }
 
 

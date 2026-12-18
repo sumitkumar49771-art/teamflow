@@ -200,7 +200,7 @@ function Showcase({ admin }) {
 export default function Auth({ portal, mode }) {
   const admin = portal === 'admin'; const reg = mode === 'register'; const th = theme[admin ? 'admin' : 'user']
   const dispatch = useDispatch(); const error = useSelector((s) => s.auth.error)
-  const [f, setF] = useState({ name: '', email: '', password: '', confirm: '', adminCode: '' })
+  const [f, setF] = useState({ name: '', email: new URLSearchParams(window.location.search).get('email') || '', password: '', confirm: '', adminCode: '' })
   const [local, setLocal] = useState(''); const [show, setShow] = useState(false); const [showCode, setShowCode] = useState(false); const [busy, setBusy] = useState(false)
   useEffect(() => { dispatch(clearError()); setLocal('') }, [portal, mode, dispatch])
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
