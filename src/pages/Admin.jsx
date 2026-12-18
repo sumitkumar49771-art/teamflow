@@ -4,7 +4,7 @@ import { Users, FolderKanban, ListChecks, CircleCheck, Hourglass, ShieldCheck } 
 import { useMe } from '../store'
 import { Skeleton, Num } from '../ui'
 import AiAssistant from './AiPanel'
-import DevPlan from './DevPlan'
+import DevPlan from './DevPlan.jsx'
 import { useApi, Ring, TeamPerformance, AutoAnalysis, RecentDone } from './Performance'
 
 const box = 'rounded-2xl border border-slate-100 bg-white p-4 shadow-sm md:p-5'
