@@ -67,6 +67,7 @@ projR.get('/:id/workflow-runs', flow.history)
 projR.post('/:id/workflows/preview', flow.preview)
 projR.post('/:id/workflows/:wid/run', audited('Ran Automation', 'Automation', { model: Project }), flow.run); projR.get('/:id/workflows/:wid/runs', flow.runs)
 projR.get('/:id/workflows/:wid/records', flow.records); projR.post('/:id/workflows/:wid/token', flow.token)
+projR.get('/:id/files', projects.files)
 projR.post('/:id/leave', audited('Left Project', 'Projects', { model: Project }), projects.leave)
 projR.route('/:id').get(projects.get).patch(audited('Updated Project', 'Projects', { model: Project }), validate(s.projectUpdate), projects.update).delete(audited('Deleted Project', 'Projects', { model: Project }), projects.remove)
 

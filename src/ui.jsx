@@ -13,8 +13,8 @@ export const today = () => dayKey()
 export const fmt = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '')
 export const clock = (d) => new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 export const initials = (n = '?') => n.split(' ').map((x) => x[0]).join('').slice(0, 2).toUpperCase()
-export const statuses = ['Planning', 'In Progress', 'On Track', 'Review', 'Completed']
-export const statusTone = { 'In Progress': 'text-blue-600', 'On Track': 'text-emerald-600', Review: 'text-purple-600', Planning: 'text-orange-500', Completed: 'text-slate-500' }
+export const statuses = ['Planning', 'In Progress', 'On Track', 'Review', 'Completed', 'On Hold', 'Archived']
+export const statusTone = { 'In Progress': 'text-blue-600', 'On Track': 'text-emerald-600', Review: 'text-purple-600', Planning: 'text-orange-500', Completed: 'text-slate-500', 'On Hold': 'text-amber-600', Archived: 'text-slate-400' }
 const grads = ['from-blue-900 to-blue-600', 'from-purple-700 to-fuchsia-500', 'from-emerald-600 to-teal-400', 'from-indigo-900 to-blue-700', 'from-rose-600 to-orange-400']
 export const grad = (id) => grads[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % grads.length]
 

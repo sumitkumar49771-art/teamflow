@@ -94,3 +94,17 @@ exports.leave = asyncHandler(async (req, res) => {
   p.members = p.members.filter((m) => String(m._id) !== req.user.id); await p.save()
   res.json({ message: 'You left the project' })
 })
+// everything uploaded for a project: files attached to its tasks and files shared in its team chat
+exports.files = asyncHandler(async (req, res) => {
+  const p = await find(req.params.id)
+  if (!await Project.exists({ $and: [{ _id: p._id }, await projectFilter(req.user)] })) throw httpError(404, 'Project not found')
+  const [tasks, msgs] = await Promise.all([
+    Task.find({ project: p._id, 'attachments.0': { $exists: true } }).select('title attachments updatedAt').lean(),
+    Message.find({ channel: `project:${p._id}`, 'attachment.url': { $exists: true }, deletedForAll: { $ne: true }, deletedFor: { $ne: req.user._id } }).populate('sender', 'name').sort('-createdAt').limit(100).lean(),
+  ])
+  const files = [
+    ...tasks.flatMap((t) => t.attachments.map((a) => ({ name: a.name || 'File', url: a.url, source: 'task', where: t.title, by: '', at: t.updatedAt }))),
+    ...msgs.map((m) => ({ name: m.attachment.name || 'File', url: m.attachment.url, source: 'chat', where: 'Team chat', by: m.sender?.name || '', at: m.createdAt, size: m.attachment.size || null, kind: m.attachment.kind || 'file' })),
+  ].sort((a, b) => new Date(b.at) - new Date(a.at))
+  res.json({ files })
+})

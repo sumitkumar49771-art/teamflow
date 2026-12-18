@@ -9,7 +9,7 @@ export const ACCESS = ['admin', 'member']
 // ---- backend → frontend shapes -------------------------------------------
 const day = (d) => (d ? String(d).slice(0, 10) : '')
 const nUser = (u) => ({ id: u.id || u._id, name: u.name, email: u.email, role: u.title || 'Member', access: u.role, avatar: u.avatar })
-const nProject = (p) => ({ id: p._id, name: p.name, desc: p.description || '', status: p.status, due: day(p.dueDate), owner: p.owner?._id || p.owner, ownerName: p.owner?.name || '', members: (p.members || []).map((m) => ({ id: m._id || m.id, name: m.name })) })
+const nProject = (p) => ({ id: p._id, name: p.name, desc: p.description || '', status: p.status, due: day(p.dueDate), created: p.createdAt || '', owner: p.owner?._id || p.owner, ownerName: p.owner?.name || '', members: (p.members || []).map((m) => ({ id: m._id || m.id, name: m.name })) })
 const nTask = (t) => ({
   id: t._id, title: t.title, project: t.project?._id || t.project || '', assignee: t.assignee?._id || t.assignee || '',
   priority: t.priority, col: t.status, due: day(t.dueDate), doneAt: day(t.completedAt) || undefined,

@@ -15,7 +15,7 @@ const task = z.object({
 const project = z.object({
   name: z.string().trim().min(1).max(80),
   description: z.string().max(500).optional(),
-  status: z.enum(['Planning', 'In Progress', 'On Track', 'Review', 'Completed']).optional(),
+  status: z.enum(['Planning', 'In Progress', 'On Track', 'Review', 'Completed', 'On Hold', 'Archived']).optional(),
   dueDate: z.coerce.date().nullable().optional(),
   members: z.array(id).max(50).optional(),
 })

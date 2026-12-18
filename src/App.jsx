@@ -10,6 +10,7 @@ import { Splash, ConfirmHost, btn } from './ui'
 const named = (load, key) => lazy(() => load().then((m) => ({ default: m[key] })))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Projects = lazy(() => import('./pages/Projects'))
+const ProjectDetails = lazy(() => import('./pages/ProjectDetails'))
 const Tasks = lazy(() => import('./pages/Tasks'))
 const Team = lazy(() => import('./pages/Team'))
 const Chat = lazy(() => import('./pages/Chat'))
@@ -91,6 +92,7 @@ function Routing({ me, pathname }) {
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
         <Route path="projects" element={<Projects />} />
+        <Route path="projects/:id" element={<ProjectDetails />} />
         <Route path="tasks" element={<Tasks />} />
         <Route path="team" element={<Team />} />
         <Route path="chat" element={<Chat />} />

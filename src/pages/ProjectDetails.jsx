@@ -1,0 +1,240 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useDispatch, useSelector } from 'react-redux'
+import { ArrowLeft, Pencil, Trash2, Users, Plus, Calendar, CheckSquare, FileText, GitCommitHorizontal, Activity, Crown, ExternalLink, MessageSquare, Paperclip, Flag, CircleCheck, Rocket, FolderX, UserMinus } from 'lucide-react'
+import { COLS, moveTask, removeProject, removeTask, updateProject, useMe } from '../store'
+import { api } from '../api'
+import { Avatar, Bar, EmptyState, Skeleton, PageLoader, ask, btn, btn2, fmt, progressOf, today } from '../ui'
+import { TaskModal } from './Tasks'
+import { ProjectModal, MembersModal, ProjectIcon, StatusPill, canManage, isOverdue, ago, everyone } from './projectParts'
+
+const prioTone = { High: 'bg-red-50 text-red-500', Medium: 'bg-amber-50 text-amber-600', Low: 'bg-emerald-50 text-emerald-600' }
+const colTone = { 'To Do': 'text-slate-600', 'In Progress': 'text-sky-600', Review: 'text-purple-600', Done: 'text-emerald-600' }
+const panel = 'rounded-2xl border border-slate-100 bg-white/95 p-4 shadow-sm md:p-5'
+const TABS = [['tasks', 'Tasks', CheckSquare], ['members', 'Members', Users], ['files', 'Files', FileText], ['timeline', 'Timeline', GitCommitHorizontal], ['activity', 'Activity', Activity]]
+
+// loads one GET endpoint when a tab opens
+function useLoad(url, params) {
+  const [state, setState] = useState({ data: null, error: false })
+  const key = JSON.stringify(params || {})
+  useEffect(() => {
+    let live = true
+    api.get(url, { params: JSON.parse(key) }).then((r) => live && setState({ data: r.data, error: false })).catch(() => live && setState({ data: null, error: true }))
+    return () => { live = false }
+  }, [url, key])
+  return state
+}
+const Loading = () => <div className="flex flex-col gap-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-12" />)}</div>
+const Failed = () => <p className="py-8 text-center text-sm text-slate-400">Could not load this. Please try again in a moment.</p>
+
+// ---------------- Tasks ----------------
+function Tasks({ project, list, mayManage }) {
+  const dispatch = useDispatch(); const team = useSelector((s) => s.team)
+  const [col, setCol] = useState('All'); const [modal, setModal] = useState(null)
+  const shown = list.filter((t) => col === 'All' || t.col === col)
+  const who = (id) => team.find((u) => u.id === id)?.name
+  return (
+    <section className={panel}>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap gap-1.5">
+          {['All', ...COLS].map((c) => (
+            <button key={c} onClick={() => setCol(c)} className={`rounded-full px-3 py-1 text-xs font-medium ${col === c ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>{c} ({c === 'All' ? list.length : list.filter((t) => t.col === c).length})</button>))}
+        </div>
+        <button className={`${btn} ml-auto`} onClick={() => setModal({ project: project.id })}><Plus size={15} /> Add Task</button>
+      </div>
+      {shown.length === 0 && <EmptyState icon={CheckSquare} title={list.length ? `No ${col} tasks` : 'No tasks yet'} text={list.length ? 'Pick another status.' : 'Add the first task for this project.'} />}
+      <ul className="divide-y divide-slate-100">
+        {shown.map((t) => {
+          const late = t.due && t.due < today() && t.col !== 'Done'
+          return (
+            <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5">
+              {t.col === 'Done' ? <CircleCheck size={18} className="shrink-0 text-emerald-500" /> : <span className="h-[18px] w-[18px] shrink-0 rounded-full border-2 border-slate-300" />}
+              <span className={`min-w-0 flex-1 basis-40 truncate text-sm font-medium ${t.col === 'Done' ? 'text-slate-400 line-through' : ''}`}>{t.title}</span>
+              <span className={`rounded px-1.5 py-px text-[10px] font-medium ${prioTone[t.priority]}`}>{t.priority}</span>
+              <span className="flex w-28 items-center gap-1.5 text-xs text-slate-500">{t.assignee ? <><Avatar name={who(t.assignee) || '?'} size={20} /><span className="truncate">{who(t.assignee) || 'Member'}</span></> : 'Unassigned'}</span>
+              <span className={`flex w-16 items-center gap-1 text-xs ${late ? 'font-medium text-red-500' : 'text-slate-500'}`}><Calendar size={11} />{t.due ? fmt(t.due) : '—'}</span>
+              <select aria-label={`Status of ${t.title}`} value={t.col} onChange={(e) => dispatch(moveTask({ id: t.id, col: e.target.value }))} className={`rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium ${colTone[t.col]}`}>{COLS.map((c) => <option key={c}>{c}</option>)}</select>
+              <span className="flex gap-1 text-slate-400">
+                <button onClick={() => setModal(t)} aria-label={`Edit ${t.title}`} className="grid h-7 w-7 place-items-center rounded-md hover:bg-indigo-50 hover:text-indigo-600"><Pencil size={14} /></button>
+                {mayManage && <button onClick={async () => (await ask(`"${t.title}" will be permanently deleted.`, { title: 'Delete task?', confirmLabel: 'Delete task' })) && dispatch(removeTask(t.id))} aria-label={`Delete ${t.title}`} className="grid h-7 w-7 place-items-center rounded-md hover:bg-red-50 hover:text-red-500"><Trash2 size={14} /></button>}
+              </span>
+            </li>)
+        })}
+      </ul>
+      {modal && <TaskModal task={modal} onClose={() => setModal(null)} />}
+    </section>
+  )
+}
+
+// ---------------- Members ----------------
+function Members({ project, list, mayManage, onManage }) {
+  const dispatch = useDispatch(); const team = useSelector((s) => s.team); const online = useSelector((s) => s.online)
+  const people = everyone(project)
+  const drop = async (m) => (await ask(`${m.name} will lose access to "${project.name}" and its chat. Their tasks stay in the project.`, { title: 'Remove member?', confirmLabel: 'Remove' })) && dispatch(updateProject({ ...project, members: project.members.filter((x) => x.id !== m.id) }))
+  return (
+    <section className={panel}>
+      <div className="mb-3 flex items-center justify-between"><p className="text-sm text-slate-500">{people.length} {people.length === 1 ? 'person' : 'people'} on this project</p>
+        {mayManage && <button className={btn} onClick={onManage}><Users size={15} /> Manage Members</button>}</div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {people.map((m) => {
+          const u = team.find((x) => x.id === m.id); const mine = list.filter((t) => t.assignee === m.id); const done = mine.filter((t) => t.col === 'Done').length; const owner = m.id === project.owner
+          return (
+            <div key={m.id} className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/60 p-3">
+              <span className="relative"><Avatar name={m.name} size={40} />{online[m.id] && <i title="Online" className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white" />}</span>
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-1.5 truncate text-sm font-semibold">{m.name}{owner && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-1.5 py-px text-[10px] font-semibold text-amber-600"><Crown size={10} /> Owner</span>}</p>
+                <p className="truncate text-xs text-slate-500">{u?.role || 'Member'}</p>
+                <p className="text-[11px] text-slate-400">{mine.length} {mine.length === 1 ? 'task' : 'tasks'} · {done} done</p>
+              </div>
+              {mayManage && !owner && <button onClick={() => drop(m)} aria-label={`Remove ${m.name}`} title="Remove from project" className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-500"><UserMinus size={15} /></button>}
+            </div>)
+        })}
+      </div>
+    </section>
+  )
+}
+
+// ---------------- Files ----------------
+const size = (b) => (!b ? '' : b < 1048576 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1048576).toFixed(1)} MB`)
+function Files({ id }) {
+  const { data, error } = useLoad(`/projects/${id}/files`)
+  return (
+    <section className={panel}>
+      <p className="mb-3 text-sm text-slate-500">Files attached to tasks and shared in the team chat.</p>
+      {error ? <Failed /> : !data ? <Loading /> : data.files.length === 0 ? (
+        <EmptyState icon={Paperclip} title="No files yet" text="Attach a file to a task or share one in the project chat and it will show up here." />
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {data.files.map((f, i) => (
+            <li key={`${f.url}-${i}`} className="flex items-center gap-3 py-2.5">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-500">{f.source === 'chat' ? <MessageSquare size={18} /> : <FileText size={18} />}</span>
+              <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{f.name}</p>
+                <p className="truncate text-xs text-slate-500">{f.source === 'task' ? `Task: ${f.where}` : 'Team chat'}{f.by && ` · ${f.by}`}{f.size ? ` · ${size(f.size)}` : ''} · {ago(f.at)}</p></div>
+              <a href={f.url} target="_blank" rel="noopener noreferrer" className={btn2}>Open <ExternalLink size={13} /></a>
+            </li>))}
+        </ul>)}
+    </section>
+  )
+}
+
+// ---------------- Timeline ----------------
+function Timeline({ project, list }) {
+  const t0 = today()
+  const events = useMemo(() => {
+    const ev = []
+    if (project.created) ev.push({ d: project.created.slice(0, 10), icon: Rocket, tone: 'bg-indigo-500', title: 'Project created', sub: project.ownerName && `by ${project.ownerName}` })
+    list.forEach((t) => {
+      if (t.col === 'Done' && t.doneAt) ev.push({ d: t.doneAt, icon: CircleCheck, tone: 'bg-emerald-500', title: `Completed: ${t.title}` })
+      else if (t.col !== 'Done' && t.due) ev.push({ d: t.due, icon: CheckSquare, tone: t.due < t0 ? 'bg-red-500' : 'bg-sky-500', title: `${t.due < t0 ? 'Overdue' : 'Due'}: ${t.title}`, sub: t.col })
+    })
+    if (project.due) ev.push({ d: project.due, icon: Flag, tone: isOverdue(project) ? 'bg-red-500' : 'bg-amber-500', title: 'Project deadline' })
+    ev.push({ d: t0, now: true })
+    return ev.sort((a, b) => a.d.localeCompare(b.d) || (a.now ? 1 : 0) - (b.now ? 1 : 0))
+  }, [project, list, t0])
+  return (
+    <section className={panel}>
+      <ol className="relative ml-3 border-l-2 border-slate-100 pl-6">
+        {events.map((e, i) => e.now ? (
+          <li key="now" className="relative -ml-6 mb-4 flex items-center gap-2"><span className="h-px flex-1 bg-indigo-300" /><span className="rounded-full bg-indigo-600 px-3 py-0.5 text-[11px] font-semibold text-white">Today · {fmt(t0)}</span><span className="h-px flex-1 bg-indigo-300" /></li>
+        ) : (
+          <li key={i} className="relative mb-4 last:mb-0">
+            <span className={`absolute -left-[42px] grid h-7 w-7 place-items-center rounded-full text-white ring-4 ring-white ${e.tone}`}><e.icon size={14} /></span>
+            <p className="text-sm font-medium">{e.title}</p>
+            <p className="text-xs text-slate-500">{fmt(e.d)}, {e.d.slice(0, 4)}{e.sub ? ` · ${e.sub}` : ''}</p>
+          </li>))}
+      </ol>
+    </section>
+  )
+}
+
+// ---------------- Activity ----------------
+function ActivityTab({ id }) {
+  const { data, error } = useLoad('/audit', { project: id, days: 365, limit: 30 })
+  return (
+    <section className={panel}>
+      {error ? <Failed /> : !data ? <Loading /> : (<>
+        {data.scope?.level === 'employee' && <p className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">You see your own actions here. The project owner and admins see everyone&apos;s.</p>}
+        {data.rows.length === 0 ? <EmptyState icon={Activity} title="No activity yet" text="Changes to this project and its tasks will be listed here." /> : (
+          <ul className="flex flex-col gap-3.5">
+            {data.rows.map((r) => (
+              <li key={r.id} className="flex items-start gap-3">
+                <Avatar name={r.user} size={32} />
+                <div className="min-w-0 flex-1 text-sm"><p><b className="font-semibold">{r.user}</b> <span className="text-slate-600">{r.action.toLowerCase()}</span>{r.details && <span className="text-slate-500"> · {r.details}</span>}</p>
+                  {r.changes.map((c) => <p key={c.field} className="text-xs text-slate-400">{c.field}: {c.from || '—'} → {c.to || '—'}</p>)}</div>
+                <span className="shrink-0 text-[11px] text-slate-400">{ago(r.at)}</span>
+              </li>))}
+          </ul>)}
+      </>)}
+    </section>
+  )
+}
+
+// ---------------- the page ----------------
+export default function ProjectDetails() {
+  const { id } = useParams(); const nav = useNavigate(); const dispatch = useDispatch(); const me = useMe(); const [sp, setSp] = useSearchParams()
+  const project = useSelector((s) => s.projects.find((p) => p.id === id)); const tasks = useSelector((s) => s.tasks)
+  const [modal, setModal] = useState(null); const [waited, setWaited] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setWaited(true), 2500); return () => clearTimeout(t) }, [])
+  useEffect(() => { if (project) document.title = `${project.name} · TeamFlow` }, [project])
+
+  if (!project) return waited ? (
+    <EmptyState icon={FolderX} title="Project not found" text="It may have been deleted, or you do not have access to it.">
+      <Link to="/projects" className={btn}><ArrowLeft size={15} /> Back to projects</Link></EmptyState>
+  ) : <PageLoader />
+
+  const list = tasks.filter((t) => t.project === project.id)
+  const pr = progressOf(tasks, project.id); const mayManage = canManage(project, me); const over = isOverdue(project)
+  const tab = TABS.some(([k]) => k === sp.get('tab')) ? sp.get('tab') : 'tasks'
+  const lateTasks = list.filter((t) => t.due && t.due < today() && t.col !== 'Done').length
+  const remove = async () => {
+    if (await ask(`"${project.name}" with all of its tasks, automations and team chat will be permanently deleted.`, { title: 'Delete project?', confirmLabel: 'Delete project' })) { await dispatch(removeProject(project.id)); nav('/projects') }
+  }
+  const stats = [['Tasks', list.length, 'text-slate-800'], ['In progress', list.filter((t) => t.col === 'In Progress' || t.col === 'Review').length, 'text-sky-600'], ['Done', list.filter((t) => t.col === 'Done').length, 'text-emerald-600'], ['Overdue', lateTasks, lateTasks ? 'text-red-500' : 'text-slate-800'], ['Members', everyone(project).length, 'text-indigo-600']]
+
+  return (
+    <>
+      <Link to="/projects" className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-indigo-600"><ArrowLeft size={15} /> All projects</Link>
+
+      <section className={`${panel} mb-4`}>
+        <div className="flex flex-wrap items-start gap-4">
+          <ProjectIcon p={project} size={56} />
+          <div className="min-w-0 flex-1 basis-64">
+            <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{project.name}</h1><StatusPill status={project.status} /></div>
+            <p className="mt-1 text-sm text-slate-500">{project.desc || 'No description'}</p>
+            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-500">
+              <span className="flex items-center gap-1.5"><Crown size={13} className="text-amber-500" />Owner: {project.ownerName || '—'}</span>
+              <span className={`flex items-center gap-1.5 ${over ? 'font-medium text-red-500' : ''}`}><Calendar size={13} />Deadline: {project.due ? `${fmt(project.due)}, ${project.due.slice(0, 4)}` : 'not set'}{over && ' · overdue'}</span>
+            </div>
+          </div>
+          {mayManage && (
+            <div className="flex flex-wrap gap-2">
+              <button className={btn2} onClick={() => setModal('edit')}><Pencil size={14} /> Edit</button>
+              <button className={btn2} onClick={() => setModal('members')}><Users size={14} /> Members</button>
+              <button className={`${btn2} !text-red-500 hover:!bg-red-50`} onClick={remove}><Trash2 size={14} /> Delete</button>
+            </div>)}
+        </div>
+        <div className="mt-4 flex items-center gap-3"><Bar value={pr} className={pr === 100 ? 'from-emerald-400 to-emerald-500' : 'from-indigo-500 to-violet-500'} /><span className="text-sm font-bold">{pr}%</span></div>
+        <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-5">
+          {stats.map(([l, v, c]) => <div key={l} className="rounded-xl bg-slate-50 px-3 py-2 text-center"><b className={`block text-xl ${c}`}>{v}</b><span className="text-[11px] text-slate-500">{l}</span></div>)}
+        </div>
+      </section>
+
+      <div role="tablist" aria-label="Project sections" className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200/70">
+        {TABS.map(([k, label, Icon]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setSp(k === 'tasks' ? {} : { tab: k }, { replace: true })}
+            className={`-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3.5 py-2.5 text-sm font-medium ${tab === k ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-500 hover:text-slate-800'}`}><Icon size={15} />{label}</button>))}
+      </div>
+
+      <div key={tab} className="anim-rise">
+        {tab === 'tasks' && <Tasks project={project} list={list} mayManage={mayManage} />}
+        {tab === 'members' && <Members project={project} list={list} mayManage={mayManage} onManage={() => setModal('members')} />}
+        {tab === 'files' && <Files id={project.id} />}
+        {tab === 'timeline' && <Timeline project={project} list={list} />}
+        {tab === 'activity' && <ActivityTab id={project.id} />}
+      </div>
+
+      {modal === 'edit' && <ProjectModal project={project} onClose={() => setModal(null)} />}
+      {modal === 'members' && <MembersModal project={project} onClose={() => setModal(null)} />}
+    </>
+  )
+}
