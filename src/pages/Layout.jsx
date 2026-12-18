@@ -42,7 +42,7 @@ export default function Layout() {
   const unread = useSelector((s) => s.notifications.items.filter((n) => !n.read).length)
   const chatNew = useSelector((s) => s.notifications.items.filter((n) => !n.read && (n.link || '').startsWith('/chat')).length)
   const links = [
-    ['/', 'Dashboard', LayoutDashboard], ['/projects', 'Projects', FolderKanban], ['/brain', 'Company Brain', Brain], ['/predictor', 'Risk Predictor', Activity], ['/impact', 'AI Impact Analyzer', Cpu], ['/workflows', 'Automation', Zap], ['/tasks', 'My Tasks', CheckSquare, mine],
+    ['/', 'Dashboard', LayoutDashboard], ['/projects', 'Projects', FolderKanban], ['/brain', 'Company Brain', Brain], ['/predictor', 'Risk Predictor', Activity], ['/impact', 'AI Impact Analyzer', Cpu], ['/workflows', 'Workflow Automation', Zap], ['/tasks', 'My Tasks', CheckSquare, mine],
     ['/team', 'Team', Users], ['/chat', 'Chat', MessageSquare, chatNew], ['/notifications', 'Notifications', Bell, unread],
     ['/analytics', 'Analytics', BarChart3], ['/audit', 'Audit Trail', ClipboardList], ['/settings', 'Settings', Settings],
   ]

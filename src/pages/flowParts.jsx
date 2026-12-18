@@ -1,6 +1,6 @@
 // Pieces of the automation builder: block catalogue, canvas node shapes and small helpers.
 import { Handle, Position } from '@xyflow/react'
-import { AlertTriangle, Bell, CheckCircle2, ClipboardPlus, Clock, Database, FileText, GitBranch, Globe, ListPlus, Mail, Repeat, Send, Timer, UserPlus, Webhook } from 'lucide-react'
+import { AlertTriangle, ArrowRightLeft, Bell, CalendarClock, CheckCheck, CheckCircle2, ClipboardPlus, Clock, Columns3, Database, Eye, FileText, FolderPlus, GitBranch, Globe, ListPlus, Mail, Repeat, Send, Timer, UserCheck, UserPlus, Webhook } from 'lucide-react'
 
 export const TONE = {
   emerald: 'bg-emerald-500/15 text-emerald-400', amber: 'bg-amber-400/15 text-amber-300', rose: 'bg-rose-500/15 text-rose-400', blue: 'bg-blue-500/15 text-blue-400',
@@ -10,6 +10,11 @@ export const uid = (p = 'n') => p + Math.random().toString(36).slice(2, 9)
 export const OPS = [['eq', 'is'], ['ne', 'is not'], ['contains', 'contains'], ['gt', 'is greater than'], ['lt', 'is less than'], ['exists', 'has a value'], ['empty', 'is empty']]
 const opText = Object.fromEntries(OPS)
 const PRIORITY = [['High', 'High'], ['Medium', 'Medium'], ['Low', 'Low']]
+export const TASK_STATUS = [['To Do', 'To Do'], ['In Progress', 'In Progress'], ['Review', 'Review'], ['Done', 'Done']]
+export const PROJECT_STATUS = [['Planning', 'Planning'], ['In Progress', 'In Progress'], ['On Track', 'On Track'], ['Review', 'Review'], ['Completed', 'Completed']]
+// people can also be a role, looked up when the automation runs
+export const ROLES = [['@lead', 'Project lead'], ['@assignee', 'Task assignee']]
+export const TASK_TRIGGERS = ['task_done', 'task_created', 'task_review', 'deadline_near']
 
 // fields: how the settings panel is drawn. kind: text | area | json | select | person | number | time
 export const SPEC = {
@@ -24,6 +29,11 @@ export const SPEC = {
     { k: 'fields', label: 'Fields (one per line)', kind: 'area', rows: 4, hint: 'A field called "Full name" is available as {{trigger.fields.full_name}}.' }] },
   webhook: { title: 'Webhook', Icon: Webhook, tone: 'violet', trigger: true, init: {}, note: 'Runs when another app sends data to the address below. The data is available as {{trigger.body.…}}.' },
   user_signup: { title: 'User sign-up', Icon: UserPlus, tone: 'emerald', trigger: true, admin: true, init: {}, note: 'Runs when a new person registers in TeamFlow. Only admins can use this trigger.' },
+  task_review: { title: 'Moved to Review', Icon: Eye, tone: 'emerald', trigger: true, init: {}, note: 'Runs when a task in this project is moved to Review.' },
+  deadline_near: { title: 'Deadline near', Icon: CalendarClock, tone: 'emerald', trigger: true, init: { days: 2 }, note: 'Runs once per task when its due date is within this many days (checked every minute). Finished tasks are skipped. Use {{daysLeft}} in messages.', fields: [
+    { k: 'days', label: 'Days before the due date', kind: 'number', min: 0 }] },
+  all_tasks_done: { title: 'All tasks done', Icon: CheckCheck, tone: 'emerald', trigger: true, init: {}, note: 'Runs when the last open task of this project is marked Done.' },
+  project_created: { title: 'New project', Icon: FolderPlus, tone: 'emerald', trigger: true, init: {}, note: 'Runs when you create a new project. Keep this automation in one of your existing projects: its blocks then work on the NEW project, for example to add default tasks.' },
   task: { title: 'Create task', Icon: ClipboardPlus, tone: 'amber', init: { title: '', description: '', assignee: '', dueDays: 3, priority: 'Medium' }, fields: [
     { k: 'title', label: 'Task title', kind: 'text', placeholder: 'e.g. Review: {{task.title}}' },
     { k: 'description', label: 'Description', kind: 'area', rows: 2 },
@@ -33,6 +43,12 @@ export const SPEC = {
   notify: { title: 'Notify', Icon: Bell, tone: 'rose', init: { message: '', user: '' }, fields: [
     { k: 'message', label: 'Message', kind: 'text', placeholder: 'e.g. {{task.title}} is ready for review' },
     { k: 'user', label: 'Notify', kind: 'person' }] },
+  assign: { title: 'Assign task', Icon: UserCheck, tone: 'blue', init: { user: '@lead' }, note: 'Assigns the task that started this automation.', fields: [
+    { k: 'user', label: 'Assign to', kind: 'person' }] },
+  task_status: { title: 'Change task status', Icon: ArrowRightLeft, tone: 'violet', init: { status: 'Review' }, note: 'Moves the task that started this automation to another column. "Moved to Review" automations hear about it.', fields: [
+    { k: 'status', label: 'New status', kind: 'select', options: TASK_STATUS }] },
+  project_status: { title: 'Update project status', Icon: Columns3, tone: 'amber', init: { status: 'Completed' }, fields: [
+    { k: 'status', label: 'New project status', kind: 'select', options: PROJECT_STATUS }] },
   email: { title: 'Send email', Icon: Mail, tone: 'blue', init: { to: '', subject: '', body: '' }, fields: [
     { k: 'to', label: 'To (up to 5, comma separated)', kind: 'text', placeholder: 'name@example.com or {{task.assignee.email}}' },
     { k: 'subject', label: 'Subject', kind: 'text' },
@@ -63,33 +79,36 @@ export const HANDLES = { if: ['yes', 'no'], loop: ['each', 'done'] }
 // [label, icon, tone, block type, settings to start with]
 export const PALETTE = [
   ['Triggers', [['Task done', CheckCircle2, 'emerald', 'task_done'], ['Schedule', Clock, 'emerald', 'schedule'], ['Form submit', FileText, 'emerald', 'form'], ['Webhook', Webhook, 'violet', 'webhook']]],
-  ['Actions', [['Create task', ClipboardPlus, 'amber', 'task'], ['Notify', Bell, 'rose', 'notify'], ['Email', Mail, 'blue', 'email'], ['HTTP request', Globe, 'sky', 'http'], ['Database', Database, 'amber', 'database']]],
+  ['Actions', [['Create task', ClipboardPlus, 'amber', 'task'], ['Notify', Bell, 'rose', 'notify'], ['Assign task', UserCheck, 'blue', 'assign'], ['Task status', ArrowRightLeft, 'violet', 'task_status'], ['Project status', Columns3, 'amber', 'project_status'], ['Email', Mail, 'blue', 'email'], ['HTTP request', Globe, 'sky', 'http'], ['Database', Database, 'amber', 'database']]],
   ['Logic', [['If / else', GitBranch, 'blue', 'if'], ['Loop', Repeat, 'emerald', 'loop'], ['Wait', Timer, 'slate', 'wait']]],
   ['Webhooks', [['Incoming', Webhook, 'violet', 'webhook'], ['Outgoing', Send, 'emerald', 'http', { method: 'POST', body: '{"automation": "{{automation.name}}"}' }]]],
-  ['Events', [['Task created', ListPlus, 'emerald', 'task_created'], ['User sign-up', UserPlus, 'emerald', 'user_signup']]],
+  ['Events', [['Task created', ListPlus, 'emerald', 'task_created'], ['Moved to Review', Eye, 'emerald', 'task_review'], ['Deadline near', CalendarClock, 'emerald', 'deadline_near'], ['All tasks done', CheckCheck, 'emerald', 'all_tasks_done'], ['New project', FolderPlus, 'emerald', 'project_created'], ['User sign-up', UserPlus, 'emerald', 'user_signup']]],
 ]
 
 // values a block can use, depending on what starts the automation
 export const varsFor = (trigger) => {
   const t = trigger?.type; const c = trigger?.config || {}
-  const own = t === 'task_done' || t === 'task_created' ? ['task.title', 'task.priority', 'task.status', 'task.dueDate', 'task.assignee.name', 'task.assignee.email']
-    : t === 'user_signup' ? ['user.name', 'user.email']
+  const own = TASK_TRIGGERS.includes(t) ? ['task.title', 'task.priority', 'task.status', 'task.dueDate', 'task.assignee.name', 'task.assignee.email', ...(t === 'deadline_near' ? ['daysLeft'] : [])]
+    : t === 'all_tasks_done' ? ['tasks.total']
+      : t === 'user_signup' ? ['user.name', 'user.email']
       : t === 'form' ? String(c.fields || '').split('\n').map((l) => l.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')).filter(Boolean).map((k) => `trigger.fields.${k}`)
         : t === 'webhook' ? ['trigger.body', 'trigger.query'] : ['trigger.firedAt']
   return [...own, 'project.name', 'automation.name']
 }
 
 const host = (u) => { try { return new URL(u).host } catch { return u || '…' } }
-const named = (people, id) => people.find((p) => p._id === id)?.name
+export const whoName = (people, id) => ROLES.find(([v]) => v === id)?.[1] || people.find((p) => p._id === id)?.name
+const named = whoName
 export const describe = ({ type, config: c = {} }, people) => ({
-  task_done: 'When a task is Done', task_created: 'When a task is created', user_signup: 'When someone signs up', webhook: 'When called from outside',
+  task_done: 'When a task is Done', task_created: 'When a task is created', task_review: 'When a task moves to Review', deadline_near: `${c.days ?? 2} day(s) before the due date`, all_tasks_done: 'When all tasks are done', project_created: 'When a new project is created',
+  assign: `→ ${named(people, c.user) || '?'}`, task_status: `→ ${c.status || '?'}`, project_status: `→ ${c.status || '?'}`, user_signup: 'When someone signs up', webhook: 'When called from outside',
   schedule: c.mode === 'daily' ? `Every day at ${c.at || '09:00'}` : `Every ${c.every || 60} min`, form: `Form: ${c.title || 'untitled'}`,
   task: `${c.title || '…'} → ${named(people, c.assignee) || '?'}`, notify: `${c.message || '…'} → ${named(people, c.user) || '?'}`,
   email: c.to || '…', http: `${c.method || 'GET'} ${host(c.url)}`, database: `Save to ${c.table || 'records'}`,
   if: `${c.field || '…'} ${opText[c.op] || ''} ${['exists', 'empty'].includes(c.op) ? '' : c.value || ''}`.trim(),
   loop: c.mode === 'times' ? `${c.times} times` : `Each of ${c.source || '…'}`, wait: `${c.amount} ${c.unit}`,
 }[type])
-const okId = (v) => /^[a-f\d]{24}$/i.test(String(v || ''))
+const okId = (v) => /^[a-f\d]{24}$/i.test(String(v || '')) || v === '@lead' || v === '@assignee'
 const json = (t) => { try { const o = JSON.parse(t); return !!o && typeof o === 'object' && !Array.isArray(o) } catch { return false } }
 // what is still missing before the block can go live (same rules as the server)
 export const problemOf = ({ type, config: c = {} }) => ({
@@ -97,6 +116,7 @@ export const problemOf = ({ type, config: c = {} }) => ({
   form: String(c.fields || '').trim() ? '' : 'Add at least one field',
   task: !c.title?.trim() ? 'Add a task title' : !okId(c.assignee) ? 'Choose who gets the task' : '',
   notify: !c.message?.trim() ? 'Write a message' : !okId(c.user) ? 'Choose who to notify' : '',
+  assign: okId(c.user) ? '' : 'Choose who gets the task',
   email: !String(c.to || '').trim() ? 'Add a recipient' : !c.subject?.trim() ? 'Add a subject' : !c.body?.trim() ? 'Write the email' : '',
   http: !/^https?:\/\/\S+/i.test(String(c.url || '').trim()) ? 'Add a URL starting with http:// or https://' : c.headers?.trim() && !json(c.headers) ? 'Headers must be a JSON object' : '',
   database: json(c.data) ? '' : 'The record must be a JSON object',

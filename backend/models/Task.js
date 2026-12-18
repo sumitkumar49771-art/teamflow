@@ -12,6 +12,7 @@ const schema = new Schema({
   completedAt: Date,
   dependsOn: [{ type: Schema.Types.ObjectId, ref: 'Task' }], // tasks that must finish first
   automated: [{ type: Schema.Types.ObjectId }], // automations that already ran for this task
+  reminded: [{ type: Schema.Types.ObjectId }], // "deadline near" automations that already ran for this task
   attachments: [{ url: String, publicId: String, name: String }],
 }, { timestamps: true })
 schema.index({ assignee: 1, status: 1 }) // "my open tasks"

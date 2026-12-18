@@ -79,18 +79,21 @@ exports.update = asyncHandler(async (req, res) => {
   const target = moving ? await projectFor(b.project, req.user) : p // moving a task into another project needs a place on that team
   const assignee = b.assignee === undefined ? t.assignee : b.assignee // null = unassign: nobody to check
   if (assignee && (moving || (b.assignee && String(b.assignee) !== prev))) await checkAssignee(target, assignee, req.user)
+  const from = t.status
   const { status, ...rest } = b; Object.assign(t, rest)
   if (status && status !== t.status) setStatus(t, status)
+  if (t.isModified('dueDate')) t.reminded = [] // a new deadline gets its own reminders
   await t.save()
-  await automation.run(t, req.user)
+  await automation.run(t, req.user, from)
   if (b.assignee && String(b.assignee) !== prev) await notify([b.assignee], `${req.user.name} assigned you "${t.title}"`, '/tasks', req.user.id)
   res.json({ task: await load(t.id) })
 })
 exports.move = asyncHandler(async (req, res) => {
   const { t } = await forChange(req.params.id, req.user)
+  const from = t.status
   if (t.status !== req.body.status) setStatus(t, req.body.status)
   await t.save()
-  await automation.run(t, req.user)
+  await automation.run(t, req.user, from)
   if (t.status === 'Done') await notify([t.createdBy], `"${t.title}" was marked Done`, '/tasks', req.user.id)
   res.json({ task: await load(t.id) })
 })

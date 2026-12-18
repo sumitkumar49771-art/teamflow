@@ -13,6 +13,7 @@ const Message = require('../models/Message')
 const ChatRead = require('../models/ChatRead')
 const Notification = require('../models/Notification')
 const cloud = require('../services/cloudinary')
+const engine = require('../services/engine')
 
 // everything that only exists because the project does: automations (they would keep running) and the team chat
 const removeLeftovers = async (projectId) => {
@@ -60,6 +61,7 @@ exports.create = asyncHandler(async (req, res) => {
   const p = await Project.create({ ...req.body, members: await cleanMembers(req.body.members, req.user._id), owner: req.user._id })
   await notify(p.members.map(String), `You were added to the "${p.name}" team`, '/chat', req.user.id)
   await notify((await User.distinct('_id', { role: 'admin' })).map(String), `New project "${p.name}" created`, `/projects`, req.user.id)
+  await engine.onProjectCreated(p, req.user) // "New project" automations of the owner's other projects (never throws)
   res.status(201).json({ project: (await withProgress([await find(p.id)]))[0] })
 })
 exports.get = asyncHandler(async (req, res) => {

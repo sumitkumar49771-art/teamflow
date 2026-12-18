@@ -3,12 +3,14 @@
 const crypto = require('crypto')
 const { httpError } = require('./http')
 
-const TRIGGERS = ['task_done', 'task_created', 'user_signup', 'schedule', 'webhook', 'form']
-const ACTIONS = ['task', 'notify', 'email', 'http', 'database']
+const TRIGGERS = ['task_done', 'task_created', 'task_review', 'deadline_near', 'all_tasks_done', 'project_created', 'user_signup', 'schedule', 'webhook', 'form']
+const TASK_TRIGGERS = ['task_done', 'task_created', 'task_review', 'deadline_near'] // triggers that come with a task ({{task.title}} ...)
+const ACTIONS = ['task', 'notify', 'assign', 'task_status', 'project_status', 'email', 'http', 'database']
 const LOGIC = ['if', 'loop', 'wait']
 const LABELS = {
-  task_done: 'Task done', task_created: 'Task created', user_signup: 'User sign-up', schedule: 'Schedule', webhook: 'Webhook', form: 'Form submit',
-  task: 'Create task', notify: 'Notify', email: 'Send email', http: 'HTTP request', database: 'Save record', if: 'If / else', loop: 'Loop', wait: 'Wait',
+  task_done: 'Task done', task_created: 'Task created', task_review: 'Task moved to Review', deadline_near: 'Deadline near', all_tasks_done: 'All tasks done', project_created: 'New project',
+  user_signup: 'User sign-up', schedule: 'Schedule', webhook: 'Webhook', form: 'Form submit',
+  task: 'Create task', notify: 'Notify', assign: 'Assign task', task_status: 'Change task status', project_status: 'Update project status', email: 'Send email', http: 'HTTP request', database: 'Save record', if: 'If / else', loop: 'Loop', wait: 'Wait',
 }
 const HANDLES = { if: ['yes', 'no'], loop: ['each', 'done'] }
 const LIMITS = { nodes: 40, edges: 80, steps: 100, loop: 50, configBytes: 6000, waitMax: 30 * 864e5 }
@@ -16,9 +18,14 @@ const OPS = ['eq', 'ne', 'contains', 'gt', 'lt', 'exists', 'empty']
 const OP_TEXT = { eq: 'is', ne: 'is not', contains: 'contains', gt: 'is greater than', lt: 'is less than', exists: 'has a value', empty: 'is empty' }
 const UNIT_MS = { seconds: 1e3, minutes: 6e4, hours: 36e5, days: 864e5 }
 const PRIORITIES = ['High', 'Medium', 'Low']
+const TASK_STATUSES = ['To Do', 'In Progress', 'Review', 'Done']
+const PROJECT_STATUSES = ['Planning', 'In Progress', 'On Track', 'Review', 'Completed']
+// a person can be a real id, or one of two roles that are looked up when the automation runs
+const LEAD = '@lead', ASSIGNEE = '@assignee'
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 
 const isId = (v) => /^[a-f\d]{24}$/i.test(String(v || ''))
+const isWho = (v) => isId(v) || v === LEAD || v === ASSIGNEE
 const handlesOf = (type) => HANDLES[type] || ['out']
 const isTrigger = (type) => TRIGGERS.includes(type)
 const newToken = () => crypto.randomBytes(18).toString('base64url')
@@ -83,11 +90,15 @@ const S = (max) => ['s', max]
 const N = (min, max, def) => ['n', min, max, def]
 const E = (list, def) => ['e', list, def]
 const SHAPE = {
-  task_done: {}, task_created: {}, user_signup: {}, webhook: {},
+  task_done: {}, task_created: {}, task_review: {}, all_tasks_done: {}, project_created: {}, user_signup: {}, webhook: {},
+  deadline_near: { days: N(0, 30, 2) },
   schedule: { mode: E(['interval', 'daily'], 'interval'), every: N(1, 10080, 60), at: S(5), tz: N(-840, 840, 0) },
   form: { title: S(80), fields: S(700) },
   task: { title: S(200), description: S(1000), assignee: S(24), dueDays: N(0, 365, 3), priority: E(PRIORITIES, 'Medium') },
   notify: { message: S(200), user: S(24) },
+  assign: { user: S(24) },
+  task_status: { status: E(TASK_STATUSES, 'Review') },
+  project_status: { status: E(PROJECT_STATUSES, 'Completed') },
   email: { to: S(300), subject: S(150), body: S(5000) },
   http: { method: E(METHODS, 'GET'), url: S(500), headers: S(1000), body: S(3000) },
   database: { table: S(40), data: S(3000) },
@@ -113,8 +124,9 @@ function problem(n) {
   switch (n.type) {
     case 'schedule': return c.mode === 'daily' && !/^\d{1,2}:\d{2}$/.test(c.at) ? 'choose a time' : ''
     case 'form': return formFields(c).length ? '' : 'add at least one field'
-    case 'task': return !c.title?.trim() ? 'add a task title' : !isId(c.assignee) ? 'choose who gets the task' : ''
-    case 'notify': return !c.message?.trim() ? 'write a message' : !isId(c.user) ? 'choose who to notify' : ''
+    case 'task': return !c.title?.trim() ? 'add a task title' : !isWho(c.assignee) ? 'choose who gets the task' : ''
+    case 'notify': return !c.message?.trim() ? 'write a message' : !isWho(c.user) ? 'choose who to notify' : ''
+    case 'assign': return isWho(c.user) ? '' : 'choose who gets the task'
     case 'email': return !emailList(c.to).length ? 'add a recipient' : !c.subject?.trim() ? 'add a subject' : !c.body?.trim() ? 'write the email' : ''
     case 'http': return /^https?:\/\/\S+/i.test(String(c.url || '').trim()) ? (c.headers?.trim() && !isJsonObject(c.headers) ? 'headers must be a JSON object' : '') : 'add a URL starting with http:// or https://'
     case 'database': return !c.data?.trim() || !isJsonObject(c.data) ? 'data must be a JSON object' : ''
@@ -167,6 +179,12 @@ function normalize(rawNodes, rawEdges) {
 // what must be filled in before an automation may go live
 function firstProblem(nodes) {
   for (const n of nodes) { const p = problem(n); if (p) return `${LABELS[n.type]}: ${p}` }
+  // blocks that work on "the task" need a trigger that brings one
+  const hasTask = TASK_TRIGGERS.includes(nodes.find((n) => isTrigger(n.type))?.type)
+  for (const n of nodes) {
+    if (!hasTask && (n.type === 'assign' || n.type === 'task_status')) return `${LABELS[n.type]}: needs a trigger that has a task (task created, moved to Review, done, or deadline near)`
+    if (!hasTask && [n.config?.user, n.config?.assignee].includes(ASSIGNEE)) return `${LABELS[n.type]}: "Task assignee" only exists when the trigger has a task`
+  }
   return ''
 }
 
@@ -184,4 +202,4 @@ function legacyToGraph(r) {
 }
 const graphOf = (wf) => (wf.nodes && wf.nodes.length ? { nodes: wf.nodes, edges: wf.edges || [] } : legacyToGraph(wf))
 
-module.exports = { TRIGGERS, ACTIONS, LOGIC, LABELS, LIMITS, OPS, OP_TEXT, HANDLES, handlesOf, isTrigger, isId, newToken, slug, esc, get, show, render, deep, parseObject, test, waitMs, human, nextRun, formFields, emailList, EMAIL, clean, problem, firstProblem, normalize, nextIds, legacyToGraph, graphOf }
+module.exports = { TRIGGERS, TASK_TRIGGERS, TASK_STATUSES, PROJECT_STATUSES, LEAD, ASSIGNEE, isWho, ACTIONS, LOGIC, LABELS, LIMITS, OPS, OP_TEXT, HANDLES, handlesOf, isTrigger, isId, newToken, slug, esc, get, show, render, deep, parseObject, test, waitMs, human, nextRun, formFields, emailList, EMAIL, clean, problem, firstProblem, normalize, nextIds, legacyToGraph, graphOf }

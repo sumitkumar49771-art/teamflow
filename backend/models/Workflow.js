@@ -13,6 +13,7 @@ module.exports = mongoose.model('Workflow', new Schema({
   notifyUser: user,
   message: { type: String, default: '', maxlength: 200 },
   runs: { type: Number, default: 0 },
+  createdBy: user, // who made it (older automations have none)
   // builder graph (see utils/graph.js). Rules saved by the first editor have no nodes and are converted when read.
   nodes: { type: [Schema.Types.Mixed], default: [] },
   edges: { type: [Schema.Types.Mixed], default: [] },

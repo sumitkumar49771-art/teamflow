@@ -30,9 +30,11 @@ async function legacy(task, actor) {
 }
 
 // called by the task and sign-up code; none of these may ever throw
-async function run(task, actor) {
+// `from` is the status the task had before this change (the controllers pass it), so "moved to Review" fires on the move only
+async function run(task, actor, from) {
   await legacy(task, actor)
   if (task.status === 'Done') await engine.onTask('task_done', task, actor)
+  await engine.onStatus(task, from, actor)
 }
 const created = (task, actor) => engine.onTask('task_created', task, actor)
 const signup = (user) => engine.fire('user_signup', {}, { user: { id: String(user._id), name: user.name, email: user.email } })

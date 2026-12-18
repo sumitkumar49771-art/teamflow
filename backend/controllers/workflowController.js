@@ -34,7 +34,7 @@ function present(w, canEdit) {
 
 exports.list = h(async (req, res) => {
   const { p, people, canEdit } = await access(req)
-  const rules = await Workflow.find({ project: p._id }).sort('-createdAt').lean()
+  const rules = await Workflow.find({ project: p._id }).populate('createdBy', 'name').sort('-createdAt').lean()
   res.json({ canEdit, isAdmin: req.user.role === 'admin', emailReady: email.configured(), people, rules: rules.map((r) => present(r, canEdit)) })
 })
 
@@ -44,8 +44,8 @@ async function saveGraph(req, res, p, people) {
   const { nodes, edges, trigger } = G.normalize(b.nodes, b.edges)
   const enabled = !!b.enabled, team = people.map((u) => String(u._id))
   for (const n of nodes) {
-    const who = n.type === 'task' ? n.config.assignee : n.type === 'notify' ? n.config.user : ''
-    if (who && !team.includes(String(who))) throw httpError(400, 'Choose people from this project')
+    const who = n.type === 'task' ? n.config.assignee : n.type === 'notify' || n.type === 'assign' ? n.config.user : ''
+    if (who && ![G.LEAD, G.ASSIGNEE].includes(who) && !team.includes(String(who))) throw httpError(400, 'Choose people from this project')
   }
   if (trigger.type === 'user_signup' && req.user.role !== 'admin') throw httpError(403, 'Only an admin can use the sign-up trigger')
   if (enabled) {
@@ -59,7 +59,7 @@ async function saveGraph(req, res, p, people) {
       rule = await Workflow.findOneAndUpdate({ _id: b._id, project: p._id }, data, { returnDocument: 'after', runValidators: true })
       if (!rule) throw httpError(404, 'Automation not found')
       if (!rule.hookToken) { rule.hookToken = G.newToken(); await rule.save() }
-    } else rule = await Workflow.create({ ...data, hookToken: G.newToken() })
+    } else rule = await Workflow.create({ ...data, hookToken: G.newToken(), createdBy: req.user._id })
     res.json(present(rule, true))
   } catch (e) { throw e.status ? e : httpError(400, 'Please check the values') }
 }
@@ -99,7 +99,7 @@ exports.run = h(async (req, res) => {
   const me = { id: String(req.user._id), name: req.user.name, email: req.user.email }
   const fields = Object.fromEntries(G.formFields(trigger?.config || {}).map((f) => [f.key, `Sample ${f.label}`]))
   const sample = { test: true, firedAt: new Date().toISOString(), user: me, fields, body: { example: 'value', items: ['one', 'two', 'three'] }, query: {},
-    task: { id: '', title: 'Sample task', description: 'A sample task for a test run', priority: 'High', status: 'Done', dueDate: '', assignee: { name: me.name, email: me.email } } }
+    task: { id: '', title: 'Sample task', description: 'A sample task for a test run', priority: 'High', status: 'Done', dueDate: '', assignee: { id: me.id, name: me.name, email: me.email } } }
   const started = await engine.start(wf, sample, { test: true, actor: req.user })
   if (!started) throw httpError(400, 'This automation has no trigger')
   await started.done
@@ -108,6 +108,19 @@ exports.run = h(async (req, res) => {
 exports.runs = h(async (req, res) => {
   const { wf } = await ownRule(req)
   res.json({ runs: await WorkflowRun.find({ workflow: wf._id }).sort('-startedAt').limit(15).lean() })
+})
+// every run of every automation in the project, newest first (the "Execution History" tab)
+exports.history = h(async (req, res) => {
+  const { p } = await access(req, true)
+  const q = { project: p._id }
+  if (['success', 'failed', 'waiting', 'running'].includes(req.query.status)) q.status = req.query.status
+  if (mongoose.isValidObjectId(req.query.rule)) q.workflow = req.query.rule
+  const [runs, total, groups] = await Promise.all([
+    WorkflowRun.find(q).sort('-startedAt').limit(60).lean(), WorkflowRun.countDocuments(q),
+    WorkflowRun.aggregate([{ $match: { project: p._id } }, { $group: { _id: '$status', n: { $sum: 1 } } }]),
+  ])
+  const names = new Map((await Workflow.find({ _id: { $in: runs.map((r) => r.workflow) } }).select('name').lean()).map((w) => [String(w._id), w.name]))
+  res.json({ total, stats: Object.fromEntries(groups.map((x) => [x._id, x.n])), runs: runs.map((r) => ({ ...r, workflowName: names.get(String(r.workflow)) || 'Deleted automation' })) })
 })
 exports.records = h(async (req, res) => {
   const { wf } = await ownRule(req)

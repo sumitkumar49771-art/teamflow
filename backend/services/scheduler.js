@@ -6,13 +6,15 @@ const engine = require('./engine')
 const G = require('../utils/graph')
 const snapshots = require('../utils/riskSnapshots')
 
-let busy = false, timer = null, snappedAt = 0
+let busy = false, timer = null, snappedAt = 0, dueAt = 0
 async function tick() {
   if (busy) return; busy = true
   try {
     const now = new Date()
     // save today's risk scores (refreshed hourly); a failure here must not stop the automations
     if (now - snappedAt >= 3600e3) await snapshots.recordAll().then(() => { snappedAt = +now }).catch((e) => console.error('Saving risk scores failed:', e.message))
+    // tasks whose deadline came near (once a minute is plenty for "N days before")
+    if (now - dueAt >= 60e3) { dueAt = +now; await engine.dueScan(now).catch((e) => console.error('Deadline check failed:', e.message)) }
     for (const wf of await Workflow.find({ enabled: true, triggerType: 'schedule', nextRunAt: { $lte: now } }).limit(50)) {
       const cfg = G.graphOf(wf).nodes.find((n) => n.type === 'schedule')?.config || {}
       // claim by the old nextRunAt, so two servers never run the same schedule twice

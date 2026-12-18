@@ -1,5 +1,13 @@
 # Changelog
 
+## Workflow Automation screen
+
+* New **Workflow Automation** screen: banner, My Automations, Templates, Execution History, Settings, a simple Workflow Builder (trigger, conditions, actions) and per-rule details (who made it, status, last run).
+* The block canvas (drag and drop, if/else, loops, waits, webhooks) is unchanged and opens from the menu as the **Advanced editor**.
+* New triggers: Task moved to Review, Deadline near (N days before due), All tasks done, New project.
+* New blocks: Assign task, Change task status, Update project status. People can be the **Project lead** or the **Task assignee**.
+* New `GET /projects/:id/workflow-runs` (history of the whole project). Automations remember who created them.
+
 ## Unreleased
 - Admin: **Security & Permissions** page (roles, permissions matrix, live security checklist, access control, security logs).
 - Admin: **Audit trail** (who did what, search, filters, paging, CSV export). Failed logins and lock-outs are recorded too.
