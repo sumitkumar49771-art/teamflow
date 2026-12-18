@@ -216,3 +216,27 @@ textarea { resize: none }
 html.dark { filter: invert(.92) hue-rotate(180deg); background: #fff }
 html.dark :is(img, video, aside, .bg-gradient-to-r.text-white) { filter: invert(1) hue-rotate(180deg) }
 html.dark :is(aside, .bg-gradient-to-r.text-white) img { filter: none }
+
+
+/* ================= Projects pages: always dark, like the design =================
+   Layout adds .pj-shell on /projects and /projects/:id. The global dark mode is a colour filter on <html>,
+   which would flip this already-dark page back to light, so it is switched off here. */
+html.dark:has(.pj-shell) { filter: none; background: #0a0e2b }
+html.dark:has(.pj-shell) :is(img, video, aside, .bg-gradient-to-r.text-white) { filter: none }
+.pj-shell > main { background: radial-gradient(900px 480px at 75% -12%, rgba(99, 70, 255, .20), transparent 62%), radial-gradient(700px 420px at 0% 100%, rgba(37, 99, 235, .10), transparent 60%), #0a0e2b; color: #e8ebff }
+.pj-shell > main > header { border-color: rgba(255, 255, 255, .08); background: rgba(10, 14, 43, .85) }
+@media (min-width: 768px) { .pj-shell > main > header { background: transparent } }
+.pj-shell > main > header [class*="max-w-md"] { background: #101744; border-color: rgba(129, 140, 248, .3); box-shadow: none }
+.pj-shell > main > header [class*="max-w-md"] :is(input, .text-slate-800) { color: #e2e8f0 }
+.pj-shell > main > header [class*="max-w-md"] :is(kbd, .bg-slate-50) { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .12); color: #9aa3d0 }
+.pj-shell > main > header button[aria-label="New project"] { display: none } /* the page has its own New Project button */
+.pj-shell > main > header button[aria-label$="mode"] { width: 3.9rem; height: 2.6rem; border-radius: 9999px; background: #3226a6; color: #fff }
+.pj-shell > main > header button[aria-label="Notifications"] { color: #cbd5e1 }
+.pj-shell > main > header button[aria-label="Notifications"] b { --tw-ring-color: #0a0e2b }
+.pj-shell > main > header button[aria-label="Account menu"] { background: transparent; border-color: transparent }
+.pj-shell > main > header button[aria-label="Account menu"] :is(span, svg) { color: #e2e8f0 }
+.pj-shell > main > header .text-sm:not(button *):not(input) { color: #e2e8f0 }
+.pj-shell > nav[aria-label="Main"] { background: rgba(15, 21, 56, .95); border-color: rgba(255, 255, 255, .1) }
+.pj-page select option { background: #141a45; color: #e6e9ff }
+.pj-page .skeleton { background: linear-gradient(90deg, #141a45 25%, #1d2660 50%, #141a45 75%); background-size: 200% 100% }
+.pj-page ::selection { background: rgba(124, 92, 255, .45) }

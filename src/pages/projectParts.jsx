@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { X, Code2, BarChart3, ShieldCheck, Smartphone, Cloud, Layers, Rocket, Database, Crown } from 'lucide-react'
 import { addProject, updateProject, useMe } from '../store'
-import { Avatar, Modal, Field, inputCls, btn, btn2, statuses, grad, today } from '../ui'
+import { Avatar, Modal, Field, inputCls, btn, btn2, statuses, today } from '../ui'
 
 // ---- small helpers shared by the Projects list and the Project Details page ----
 export const DONE_LIKE = ['Completed', 'Archived']
@@ -19,22 +19,52 @@ export const ago = (d) => {
 }
 export const everyone = (p) => [{ id: p.owner, name: p.ownerName || 'Owner' }, ...p.members]
 
+// ---- dark design tokens (the Projects pages are always dark, like the design) ----
+export const panelCls = 'rounded-2xl border border-indigo-400/20 bg-[#0f1538]/80 p-4 shadow-lg shadow-black/20 md:p-5'
+export const dkInput = 'w-full rounded-xl border border-indigo-400/25 bg-[#101744] px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-400 hover:border-indigo-400/50 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/20'
+export const btnDark = 'inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/25 bg-[#141b4d] px-3 py-2 text-sm font-medium text-slate-100 hover:bg-[#1b2461]'
+export const fmtLong = (d) => { if (!d) return ''; const [y, m, day] = d.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, day).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) }
+
+// every project gets its own colour (icon tile, progress bar, bottom edge of its card)
+const PALETTE = [['#7c3aed', '#a78bfa'], ['#2563eb', '#60a5fa'], ['#10b981', '#34d399'], ['#f59e0b', '#fbbf24'], ['#ec4899', '#f472b6'], ['#6366f1', '#818cf8']]
+export const colorOf = (id) => PALETTE[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length]
+
 const pill = {
-  Planning: 'bg-orange-50 text-orange-600', 'In Progress': 'bg-blue-50 text-blue-600', 'On Track': 'bg-emerald-50 text-emerald-600',
-  Review: 'bg-purple-50 text-purple-600', Completed: 'bg-green-100 text-green-700', 'On Hold': 'bg-amber-50 text-amber-600', Archived: 'bg-slate-100 text-slate-500',
+  Planning: 'bg-sky-500 text-white', 'In Progress': 'bg-blue-500 text-white', 'On Track': 'bg-emerald-500 text-white', Review: 'bg-purple-500 text-white',
+  Completed: 'bg-emerald-500 text-white', 'On Hold': 'bg-amber-400 text-slate-900', Archived: 'bg-slate-500 text-white',
 }
-export const StatusPill = ({ status }) => <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold ${pill[status] || 'bg-slate-100 text-slate-500'}`}>{status}</span>
+// grouped: the list shows every running project simply as "Active" (the exact status is on the details page)
+export const StatusPill = ({ status, grouped }) => {
+  const label = grouped && isActive({ status }) ? 'Active' : status
+  const tone = grouped && isActive({ status }) ? 'bg-emerald-500 text-white' : pill[status]
+  return <span className={`shrink-0 rounded-md px-2.5 py-0.5 text-[11px] font-semibold ${tone || 'bg-slate-500 text-white'}`}>{label}</span>
+}
 
 const ICONS = [Code2, BarChart3, ShieldCheck, Smartphone, Cloud, Layers, Rocket, Database]
-export function ProjectIcon({ p, size = 44 }) {
-  const Icon = ICONS[[...p.id].reduce((a, c) => a + c.charCodeAt(0), 0) % ICONS.length]
-  return <span style={{ width: size, height: size }} className={`grid shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow-md ${grad(p.id)}`}><Icon size={size * 0.5} /></span>
+export function ProjectIcon({ p, size = 48 }) {
+  const Icon = ICONS[[...p.id].reduce((a, c) => a + c.charCodeAt(0), 0) % ICONS.length]; const [a, b] = colorOf(p.id)
+  return <span style={{ width: size, height: size, background: `linear-gradient(135deg, ${a}, ${b})`, boxShadow: `0 6px 18px -6px ${a}` }} className="grid shrink-0 place-items-center rounded-xl text-white"><Icon size={size * 0.5} /></span>
 }
+
+export const Meter = ({ value, color, className = '' }) => (
+  <div className={`h-2 flex-1 overflow-hidden rounded-full bg-white/10 ${className}`} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+    <div className="bar h-full rounded-full" style={{ width: `${value}%`, background: color }} />
+  </div>
+)
+
+export const Empty = ({ icon: Icon, title, text, children }) => (
+  <div className="anim-rise rounded-2xl border-2 border-dashed border-indigo-400/25 bg-[#0f1538]/50 px-4 py-10 text-center">
+    {Icon && <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-xl bg-indigo-500/20 text-indigo-300"><Icon size={24} /></div>}
+    <p className="text-sm font-semibold text-slate-100">{title}</p>
+    {text && <p className="mx-auto mt-1 max-w-xs text-xs text-slate-400">{text}</p>}
+    {children && <div className="mt-4 flex justify-center">{children}</div>}
+  </div>
+)
 
 export const AvatarStack = ({ list, max = 4, size = 24 }) => (
   <span className="flex -space-x-1.5">
-    {list.slice(0, max).map((m) => <span key={m.id} title={m.name} className="rounded-full ring-2 ring-white"><Avatar name={m.name} size={size} /></span>)}
-    {list.length > max && <span className="grid place-items-center rounded-full bg-slate-100 text-[10px] font-semibold text-slate-500 ring-2 ring-white" style={{ width: size, height: size }}>+{list.length - max}</span>}
+    {list.slice(0, max).map((m) => <span key={m.id} title={m.name} className="rounded-full ring-2 ring-[#0f1538]"><Avatar name={m.name} size={size} /></span>)}
+    {list.length > max && <span className="grid place-items-center rounded-full bg-white/10 text-[10px] font-semibold text-slate-300 ring-2 ring-[#0f1538]" style={{ width: size, height: size }}>+{list.length - max}</span>}
   </span>
 )
 
