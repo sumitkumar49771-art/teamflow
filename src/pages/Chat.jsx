@@ -690,6 +690,7 @@ export default function Chat() {
 
 function GroupInfo({ project, full, canManage, online, me, face, onlineIn, setModal }) {
   const shownMembers = project.members.slice(0, 6); const more = project.members.length - shownMembers.length
+  const onlineNames = project.members.filter((m) => m.id === me.id || online[m.id]).map((m) => (m.id === me.id ? 'You' : m.name.split(' ')[0]))
   return (
     <>
       <section className="flex flex-col items-center gap-2 text-center">
@@ -709,7 +710,7 @@ function GroupInfo({ project, full, canManage, online, me, face, onlineIn, setMo
         <dl className="flex flex-col gap-2.5 text-sm">
           <div className="flex items-start gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-pj-soft2 text-pj-link"><Info size={16} /></span><div><dt className="text-xs text-pj-dim">Created</dt><dd className="font-medium text-pj-fg">{fmtLong(full?.created) || '-'}</dd></div></div>
           <div className="flex items-start gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-pj-soft2 text-pj-link"><Users size={16} /></span><div><dt className="text-xs text-pj-dim">Type</dt><dd className="font-medium text-pj-fg">Group Chat</dd></div></div>
-          <div className="flex items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2"><i className="h-2.5 w-2.5 rounded-full bg-emerald-500" /><div><p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">Active Now</p><p className="text-xs text-pj-mute">{onlineIn} {onlineIn === 1 ? 'member' : 'members'} online</p></div></div>
+          <div className="flex items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2"><i className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500" /><div className="min-w-0"><p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">Active Now</p><p className="text-xs text-pj-mute">{onlineIn} {onlineIn === 1 ? 'member' : 'members'} online</p>{onlineNames.length > 0 && <p className="mt-0.5 truncate text-xs text-pj-dim" title={onlineNames.join(', ')}>{onlineNames.slice(0, 4).join(', ')}{onlineNames.length > 4 ? ` +${onlineNames.length - 4}` : ''}</p>}</div></div>
         </dl>
       </section>
     </>
