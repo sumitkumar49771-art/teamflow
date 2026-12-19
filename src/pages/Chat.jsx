@@ -602,7 +602,7 @@ export default function Chat() {
           <h1 className="text-xl font-bold text-pj-fg">Chats</h1>
           <button onClick={() => setModal('new')} aria-label="New chat" title="New chat" className={`grid h-9 w-9 place-items-center rounded-xl ${gradBtn}`}><SquarePen size={17} /></button>
         </div>
-        <div className="flex gap-1.5 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">{tabBtn('all', 'All')}{tabBtn('direct', 'Direct')}{tabBtn('groups', 'Groups')}{tabBtn('unread', 'Unread')}</div>
+        <div className="flex flex-wrap gap-1.5 px-4 pb-2">{tabBtn('all', 'All')}{tabBtn('direct', 'Direct')}{tabBtn('groups', 'Groups')}{tabBtn('unread', 'Unread')}</div>
         <div className="px-4 pb-2">
           <label className="flex items-center gap-2 rounded-xl border border-pj-line bg-pj-field px-3 py-2 focus-within:border-indigo-400 focus-within:ring-4 focus-within:ring-indigo-500/15">
             <Search size={15} className="shrink-0 text-pj-dim" />
