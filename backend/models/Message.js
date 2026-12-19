@@ -11,6 +11,7 @@ const schema = new Schema({
   deletedForAll: { type: Boolean, default: false },
   reactions: [{ _id: false, emoji: String, users: [{ type: Schema.Types.ObjectId, ref: 'User' }] }], // 👍 etc, one entry per emoji
   deletedFor: [{ type: Schema.Types.ObjectId, ref: 'User' }], // "delete for me": hidden only for these people
+  replyTo: { _id: false, mid: { type: Schema.Types.ObjectId }, name: String, text: String }, // a short copy of the message this one answers, so the quote survives even if the original is deleted
 }, { timestamps: true })
 schema.index({ channel: 1, createdAt: -1 }) // opening a chat, last message per chat, unread counts
 schema.index({ sender: 1 })

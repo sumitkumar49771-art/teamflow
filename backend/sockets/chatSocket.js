@@ -4,7 +4,7 @@ const User = require('../models/User')
 const schemas = require('../utils/schemas')
 const { setIo } = require('../services/notify')
 const { cookieToken } = require('../utils/http')
-const { resolveChannel, saveMessage, deliver, channelsFor, deliverPending, online } = require('../services/chat') // online: userId -> open tabs
+const { resolveChannel, saveMessage, deliver, channelsFor, deliverPending, online, typing } = require('../services/chat') // online: userId -> open tabs
 
 exports.initSockets = (server) => {
   const origins = (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean)
@@ -41,9 +41,16 @@ exports.initSockets = (server) => {
       try {
         const data = schemas.message.parse(payload)
         const user = await current()
-        const msg = await saveMessage(user, await resolveChannel(user, data), data.text)
+        const msg = await saveMessage(user, await resolveChannel(user, data), data.text, undefined, data.replyTo)
         await deliver(io, msg); ack({ ok: true, message: msg })
       } catch (e) { ack({ ok: false, error: e.message }) }
+    })
+    // typing indicator: { channel, on }. Anything wrong with it is ignored, it is only a hint.
+    socket.on('typing', async (payload) => {
+      try {
+        if (typeof payload?.channel !== 'string' || payload.channel.length > 100) return
+        await typing(io, await current(), payload.channel, payload.on !== false)
+      } catch { /* not allowed or too fast: nobody needs to know */ }
     })
     const me = socket.user
     ;(async () => {

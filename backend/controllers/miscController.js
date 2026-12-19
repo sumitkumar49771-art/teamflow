@@ -4,7 +4,7 @@ const Task = require('../models/Task')
 const Project = require('../models/Project')
 const User = require('../models/User')
 const { asyncHandler, httpError } = require('../utils/http')
-const { resolveChannel, saveMessage, deliver, deleteMessage, channelsFor, toggleReaction, shapeReactions, publicAttachment, statusFor, markSeen, setMuted, adminConversations, adminFiles, adminSearch, adminClearGroup } = require('../services/chat')
+const { resolveChannel, saveMessage, deliver, deleteMessage, channelsFor, toggleReaction, shapeReactions, shapeReply, publicAttachment, statusFor, markSeen, setMuted, summaryFor, sharedFiles, adminConversations, adminFiles, adminSearch, adminClearGroup } = require('../services/chat')
 const { getIo } = require('../services/notify')
 const cloud = require('../services/cloudinary')
 const { STATUS } = require('../utils/schemas')
@@ -26,10 +26,10 @@ exports.messages = asyncHandler(async (req, res) => {
   const before = new Date(req.query.before) // "load earlier": only messages older than this one
   const rows = await Message.find({ channel, deletedFor: { $ne: req.user._id }, ...(!isNaN(before) && { createdAt: { $lt: before } }) }).sort('-createdAt').limit(100).populate('sender', 'name')
   // a sender whose account was deleted populates to null: show "Deleted user" instead of crashing the whole channel
-  res.json({ channel, messages: rows.reverse().map((m) => ({ id: m.id, channel, text: m.deletedForAll ? '' : m.text, deleted: m.deletedForAll, attachment: publicAttachment(m), ...statusFor(m, req.user.id), reactions: shapeReactions(m), createdAt: m.createdAt, sender: m.sender ? { id: m.sender.id, name: m.sender.name } : { id: null, name: 'Deleted user' } })) })
+  res.json({ channel, messages: rows.reverse().map((m) => ({ id: m.id, channel, text: m.deletedForAll ? '' : m.text, deleted: m.deletedForAll, attachment: publicAttachment(m), ...statusFor(m, req.user.id), reactions: shapeReactions(m), replyTo: m.deletedForAll ? undefined : shapeReply(m), createdAt: m.createdAt, sender: m.sender ? { id: m.sender.id, name: m.sender.name } : { id: null, name: 'Deleted user' } })) })
 })
 exports.sendMessage = asyncHandler(async (req, res) => {
-  const msg = await saveMessage(req.user, await resolveChannel(req.user, req.body), req.body.text)
+  const msg = await saveMessage(req.user, await resolveChannel(req.user, req.body), req.body.text, undefined, req.body.replyTo)
   await deliver(getIo(), msg); res.status(201).json({ message: msg })
 })
 exports.sendFile = asyncHandler(async (req, res) => {
@@ -43,6 +43,8 @@ exports.sendFile = asyncHandler(async (req, res) => {
   })
   await deliver(getIo(), msg); res.status(201).json({ message: msg })
 })
+exports.chatSummary = asyncHandler(async (req, res) => res.json({ summary: await summaryFor(req.user) }))
+exports.chatFiles = asyncHandler(async (req, res) => res.json({ files: await sharedFiles(req.user, req.query.channel) }))
 exports.seen = asyncHandler(async (req, res) => res.json(await markSeen(req.user, req.body.channel, getIo())))
 exports.mute = asyncHandler(async (req, res) => res.json(await setMuted(req.user, req.body.channel, req.body.muted)))
 exports.adminConversations = asyncHandler(async (req, res) => res.json(await adminConversations(req.user)))

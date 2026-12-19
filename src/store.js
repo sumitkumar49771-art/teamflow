@@ -72,7 +72,7 @@ export const markAllRead = T('notifs/readAll', async () => { await api.patch('/n
 export const clearNotifications = T('notifs/clear', async () => { await api.delete('/notifications') })
 export const loadOlder = T('chat/older', async ({ channel, before }) => (await api.get('/chat/messages', { params: { channel, before } })).data.messages)
 export const loadMessages = T('chat/load', async (channel) => (await api.get('/chat/messages', { params: { channel } })).data.messages)
-export const sendMessage = T('chat/send', async ({ channel, text }) => (await api.post('/chat/messages', { channel, text })).data.message)
+export const sendMessage = T('chat/send', async ({ channel, text, replyTo }) => (await api.post('/chat/messages', { channel, text, ...(replyTo ? { replyTo: replyTo.id } : {}) })).data.message)
 // scope 'me' hides it only for me; 'all' (sender only) turns it into "This message was deleted" for everyone
 export const reactMessage = T('chat/react', async ({ id, emoji }) => (await api.post(`/chat/messages/${id}/reactions`, { emoji })).data)
 export const sendFile = T('chat/sendFile', async ({ channel, file, text, duration }) => {
@@ -110,7 +110,12 @@ export const startSession = () => (dispatch) => {
     connect: () => { if (connected) dispatch(resync()); connected = true },
     // the server closed the connection (password changed or account removed): this check signs the device out
     disconnect: (reason) => { if (reason === 'io server disconnect') api.get('/auth/me').catch(() => {}) },
-    message: (m) => dispatch(chatSlice.actions.addMessage(m)),
+    message: (m) => { dispatch(chatSlice.actions.addMessage(m)); if (m.sender?.id) dispatch(typingSlice.actions.setTyping({ channel: m.channel, user: m.sender, on: false })) }, // a sent message ends "is typing"
+    // "Priya is typing...": shown for a few seconds, renewed while she keeps typing, so a lost "stopped" never leaves it stuck
+    typing: (p) => {
+      const at = Date.now(); dispatch(typingSlice.actions.setTyping({ ...p, at }))
+      if (p.on) setTimeout(() => dispatch(typingSlice.actions.expire({ channel: p.channel, id: p.user.id, at })), 4500)
+    },
     'message:deleted': (m) => dispatch(chatSlice.actions.markDeleted(m)),
     'message:reaction': (m) => dispatch(chatSlice.actions.setReactions(m)),
     'message:status': (p) => dispatch(chatSlice.actions.setStatus(p)),
@@ -195,7 +200,7 @@ const chatSlice = createSlice({
     .addCase(loadMessages.fulfilled, (s, { payload, meta }) => { s[meta.arg] = payload })
     .addCase(loadOlder.fulfilled, (s, { payload, meta }) => { const have = new Set((s[meta.arg.channel] || []).map((m) => m.id)); s[meta.arg.channel] = [...payload.filter((m) => !have.has(m.id)), ...(s[meta.arg.channel] || [])] })
     // the message shows up the moment you press send (grey clock), and is swapped for the real one when the server answers
-    .addCase(sendMessage.pending, (s, { meta: { arg } }) => { if (arg.tmpId) pushMsg(s, { id: arg.tmpId, channel: arg.channel, text: arg.text, createdAt: new Date().toISOString(), sender: arg.me, reactions: [], pending: true }) })
+    .addCase(sendMessage.pending, (s, { meta: { arg } }) => { if (arg.tmpId) pushMsg(s, { id: arg.tmpId, channel: arg.channel, text: arg.text, createdAt: new Date().toISOString(), sender: arg.me, reactions: [], pending: true, ...(arg.replyTo ? { replyTo: arg.replyTo } : {}) }) })
     .addCase(sendMessage.rejected, (s, { meta: { arg } }) => { if (arg.tmpId) s[arg.channel] = (s[arg.channel] || []).filter((m) => m.id !== arg.tmpId) })
     .addCase(sendMessage.fulfilled, (s, { payload, meta: { arg } }) => { if (arg.tmpId) s[payload.channel] = (s[payload.channel] || []).filter((m) => m.id !== arg.tmpId); pushMsg(s, payload) })
     .addCase(sendFile.fulfilled, (s, { payload }) => { pushMsg(s, payload) })
@@ -204,6 +209,21 @@ const chatSlice = createSlice({
       if (scope === 'all') chatSlice.caseReducers.markDeleted(s, { payload: { id, channel } })
       else s[channel] = (s[channel] || []).filter((m) => m.id !== id)
     }),
+})
+// who is typing right now, per chat: { [channel]: { [userId]: { name, at } } }
+const typingSlice = createSlice({
+  name: 'typing', initialState: {},
+  reducers: {
+    setTyping: (s, { payload: { channel, user, on, at } }) => {
+      const c = (s[channel] ||= {})
+      if (on) c[user.id] = { name: user.name, at }; else delete c[user.id]
+      if (!Object.keys(c).length) delete s[channel]
+    },
+    expire: (s, { payload: { channel, id, at } }) => {
+      const c = s[channel]; if (!c || c[id]?.at !== at) return // a newer "typing" arrived: keep it
+      delete c[id]; if (!Object.keys(c).length) delete s[channel]
+    },
+  },
 })
 // who is online right now (only the people I share a project with are ever sent to me)
 const onlineSlice = createSlice({
@@ -238,7 +258,7 @@ export const { clearToast, clearNotice, notify } = uiSlice.actions
 
 const root = combineReducers({
   auth: authSlice.reducer, team: teamSlice.reducer, projects: projectsSlice.reducer, tasks: tasksSlice.reducer,
-  notifications: notifSlice.reducer, chat: chatSlice.reducer, online: onlineSlice.reducer, ui: uiSlice.reducer,
+  notifications: notifSlice.reducer, chat: chatSlice.reducer, typing: typingSlice.reducer, online: onlineSlice.reducer, ui: uiSlice.reducer,
 })
 export const store = configureStore({
   reducer: (s, a) => root(a.type === 'session/clear' ? { auth: { user: null, ready: true, error: null } } : s, a),

@@ -124,11 +124,33 @@ exports.shapeReactions = (m) => (m.reactions || []).filter((r) => r.users.length
 exports.publicAttachment = (m) => (m.deletedForAll || !m.attachment?.url ? undefined : { url: m.attachment.url, name: m.attachment.name, kind: m.attachment.kind, size: m.attachment.size, duration: m.attachment.duration })
 // ticks are for the sender only: who got it and who opened it
 exports.statusFor = (m, viewerId) => (String(m.sender?._id || m.sender) === String(viewerId) ? { deliveredTo: (m.deliveredTo || []).map(String), seenBy: (m.seenBy || []).map(String) } : {})
-exports.saveMessage = async (user, channel, text, attachment) => {
+// the quote shown above a reply: who wrote it and a short piece of it (never from another chat)
+exports.shapeReply = (m) => (m.replyTo?.mid ? { id: String(m.replyTo.mid), name: m.replyTo.name || 'Deleted user', text: m.replyTo.text || '' } : undefined)
+const replySnapshot = async (channel, replyToId) => {
+  if (!replyToId || !HEX.test(String(replyToId))) return undefined
+  const o = await Message.findOne({ _id: replyToId, channel }).populate('sender', 'name').lean()
+  if (!o) return undefined
+  const label = o.deletedForAll ? 'This message was deleted' : o.text || (o.attachment?.kind === 'image' ? 'Photo' : o.attachment?.kind === 'audio' ? 'Voice message' : o.attachment?.name || '')
+  return { mid: o._id, name: o.sender?.name || 'Deleted user', text: String(label).slice(0, 140) }
+}
+// "@Priya Sharma" in a project chat tells Priya. Only real members of that project can be tagged; a failure here never stops the message.
+async function notifyMentions(user, channel, text) {
+  try {
+    if (!channel.startsWith('project:') || !text.includes('@')) return
+    const projectId = channel.slice('project:'.length); const lower = text.toLowerCase()
+    const tagged = (await exports.projectMembers(projectId)).filter((m) => m.id !== user.id && lower.includes(`@${m.name.toLowerCase()}`)).map((m) => m.id)
+    if (!tagged.length) return
+    const p = await Project.findById(projectId).select('name').lean()
+    await notify(tagged, `${user.name} mentioned you in \"${p?.name || 'your project'}\" chat`, `/chat?room=${channel}`, user.id)
+  } catch (e) { console.error('Mention notification failed:', e.message) }
+}
+exports.saveMessage = async (user, channel, text, attachment, replyToId) => {
   if (!allow(`msg:${user.id}`, 60, 60000)) throw httpError(429, 'You are sending messages too fast. Please wait a moment.')
-  const m = await Message.create({ channel, sender: user._id, text, ...(attachment ? { attachment } : {}) })
+  const replyTo = await replySnapshot(channel, replyToId)
+  const m = await Message.create({ channel, sender: user._id, text, ...(attachment ? { attachment } : {}), ...(replyTo ? { replyTo } : {}) })
   await (channel.startsWith('project:') ? notifyProject(user, channel) : notifyDm(user, channel))
-  return { id: m.id, channel, text, attachment: exports.publicAttachment(m), createdAt: m.createdAt, reactions: [], sender: { id: user.id, name: user.name } }
+  await notifyMentions(user, channel, text || '')
+  return { id: m.id, channel, text, attachment: exports.publicAttachment(m), createdAt: m.createdAt, reactions: [], replyTo: exports.shapeReply(m), sender: { id: user.id, name: user.name } }
 }
 // who should hear about an event in this channel
 const audience = async (channel) => {
@@ -288,4 +310,33 @@ exports.adminClearGroup = async (projectId, io) => {
   await Promise.all(files.map((m) => cloud.remove(m.attachment.publicId, m.attachment.resourceType)))
   await exports.emitToChannel(io, channel, 'chat:cleared', { channel })
   return { channel, deleted: deletedCount }
+}
+
+// ---- chat list: last message + unread count per chat (one round trip for the whole left column) ----
+exports.summaryFor = async (user) => {
+  const { projects, people } = await exports.channelsFor(user)
+  const channels = [...projects.map((p) => p.id), ...people.map((p) => exports.dmKey(user.id, p.id))]
+  if (!channels.length) return {}
+  const base = { channel: { $in: channels }, deletedFor: { $ne: user._id } }
+  const [last, unread] = await Promise.all([
+    Message.aggregate([{ $match: base }, { $sort: { createdAt: -1 } }, { $group: { _id: '$channel', m: { $first: '$$ROOT' } } }]),
+    Message.aggregate([{ $match: { ...base, sender: { $ne: user._id }, seenBy: { $ne: user._id }, deletedForAll: false } }, { $group: { _id: '$channel', n: { $sum: 1 } } }]),
+  ])
+  const names = new Map((await User.find({ _id: { $in: last.map((x) => x.m.sender) } }).select('name').lean()).map((u) => [String(u._id), u.name]))
+  const out = Object.fromEntries(channels.map((c) => [c, { last: null, unread: 0 }]))
+  last.forEach((x) => { out[x._id].last = { text: preview(x.m), at: x.m.createdAt, mine: String(x.m.sender) === String(user._id), sender: names.get(String(x.m.sender)) || 'Deleted user' } })
+  unread.forEach((x) => { out[x._id].unread = x.n })
+  return out
+}
+// photos and documents shared in one chat (voice notes are left out), newest first: the "Shared Files" box
+exports.sharedFiles = async (user, channelRaw) => {
+  const channel = await exports.resolveChannel(user, { channel: channelRaw }, 'read')
+  const rows = await Message.find({ channel, 'attachment.kind': { $in: ['image', 'file'] }, deletedForAll: false, deletedFor: { $ne: user._id } }).sort('-createdAt').limit(50).populate('sender', 'name')
+  return rows.map((m) => ({ id: m.id, ...exports.publicAttachment(m), sender: m.sender?.name || 'Deleted user', createdAt: m.createdAt }))
+}
+// "Priya is typing...": tell the others in this chat. Nothing is stored; a client that stops asking simply stops showing it.
+exports.typing = async (io, user, channelRaw, on) => {
+  if (!io || !allow(`typing:${user.id}`, 40, 10000)) return
+  const channel = await exports.resolveChannel(user, { channel: channelRaw }, 'write')
+  ;(await audience(channel)).filter((id) => id !== user.id).forEach((id) => io.to(`user:${id}`).emit('typing', { channel, user: { id: user.id, name: user.name }, on: !!on }))
 }

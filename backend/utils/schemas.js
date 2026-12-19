@@ -39,6 +39,6 @@ module.exports = {
   ask: z.object({ question: z.string().trim().min(3).max(300) }),
   help: z.object({ question: z.string().trim().min(1).max(500) }),
   comment: z.object({ text: z.string().trim().min(1).max(1000) }),
-  message: z.object({ channel: z.string().max(100).optional(), to: id.optional(), text: z.string().trim().min(1).max(2000) })
+  message: z.object({ channel: z.string().max(100).optional(), to: id.optional(), text: z.string().trim().min(1).max(2000), replyTo: id.optional() })
     .refine((m) => m.channel || m.to, 'channel or to is required'),
 }

@@ -11,3 +11,5 @@ export const connectSocket = (handlers) => {
   return s
 }
 export const socketId = () => s?.id || ''
+// fire-and-forget hint to the server (typing...): nothing happens when the connection is down
+export const emitSocket = (event, payload) => { if (s?.connected) s.emit(event, payload) }

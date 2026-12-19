@@ -327,6 +327,73 @@ describe('chat (REST + Socket.io)', () => {
     await new Promise((r) => setTimeout(r, 150)); assert.equal(leaks.length, 0)
     sb.close(); sd.close()
   })
+  it('reply: the quote is kept, only messages of the same chat can be quoted', async () => {
+    const send = (tok, body) => as('post', '/api/chat/messages', tok).send({ channel: U.room, ...body })
+    const orig = (await send(U.B.token, { text: 'Can you review the PR?' })).body.message
+    const r = await send(U.C.token, { text: 'On it', replyTo: orig.id })
+    assert.equal(r.status, 201); assert.deepEqual(r.body.message.replyTo, { id: orig.id, name: orig.sender.name, text: 'Can you review the PR?' })
+    const row = (await as('get', `/api/chat/messages?channel=${U.room}`, U.B.token)).body.messages.find((m) => m.id === r.body.message.id)
+    assert.equal(row.replyTo.id, orig.id); assert.equal(row.replyTo.name, orig.sender.name)
+    // a message from another chat cannot be quoted here, and a bad id is simply ignored
+    const O = await reg('Reply Owner', 'ro@t.com'), M = await reg('Reply Member', 'rm@t.com'); const other = await mkTeam(O.token, M, 'Reply project')
+    const foreign = (await as('post', '/api/chat/messages', O.token).send({ channel: other, text: 'secret plan' })).body.message
+    assert.equal((await send(U.C.token, { text: 'sneaky', replyTo: foreign.id })).body.message.replyTo, undefined)
+    assert.equal((await send(U.C.token, { text: 'bad id', replyTo: 'nope' })).status, 400)
+    await as('delete', `/api/chat/messages/${orig.id}?scope=all`, U.B.token) // the original goes, the quote stays
+    const after = (await as('get', `/api/chat/messages?channel=${U.room}`, U.B.token)).body.messages.find((m) => m.id === r.body.message.id)
+    assert.equal(after.replyTo.text, 'Can you review the PR?')
+  })
+  it('chat list summary: last message and unread count per chat, cleared when the chat is opened', async () => {
+    const O = await reg('Sum Owner', 'so@t.com'), M = await reg('Sum Member', 'sm@t.com'); const room = await mkTeam(O.token, M, 'Summary project')
+    const outsider = await as('get', '/api/chat/summary', U.D.token); assert.equal(outsider.status, 200, JSON.stringify(outsider.body)); assert.deepEqual(outsider.body.summary, {}, 'BODY=' + JSON.stringify(outsider.body)) // outsider: nothing
+    const first = await as('get', '/api/chat/summary', M.token); assert.equal(first.status, 200, JSON.stringify(first.body))
+    let s = first.body.summary
+    assert.deepEqual(s[room], { last: null, unread: 0 }, JSON.stringify({ room, keys: Object.keys(s) }))
+    await as('post', '/api/chat/messages', O.token).send({ channel: room, text: 'first' })
+    await as('post', '/api/chat/messages', O.token).send({ channel: room, text: 'second' })
+    await as('post', '/api/chat/messages', O.token).send({ to: M.user.id, text: 'psst' })
+    s = (await as('get', '/api/chat/summary', M.token)).body.summary
+    assert.equal(s[room].unread, 2); assert.equal(s[room].last.text, 'second'); assert.equal(s[room].last.mine, false); assert.equal(s[room].last.sender, O.user.name)
+    const dm = Object.keys(s).find((k) => k !== room); assert.equal(s[dm].unread, 1); assert.equal(s[dm].last.text, 'psst')
+    const mine = (await as('get', '/api/chat/summary', O.token)).body.summary
+    assert.equal(mine[room].unread, 0); assert.equal(mine[room].last.mine, true) // my own messages are never \"unread\"
+    await as('post', '/api/chat/seen', M.token).send({ channel: room })
+    assert.equal((await as('get', '/api/chat/summary', M.token)).body.summary[room].unread, 0)
+    assert.equal((await as('get', '/api/chat/summary', M.token)).body.summary[dm].unread, 1) // the other chat is still unread
+  })
+  it('@mention tags a real team member (not the sender, not outsiders)', async () => {
+    const O = await reg('Tag Owner', 'tgo@t.com'), M = await reg('Tag Member', 'tgm@t.com'), X = await reg('Tag Outsider', 'tgx@t.com'); const room = await mkTeam(O.token, M, 'Tag project')
+    const tagged = async (u) => (await as('get', '/api/notifications', u.token)).body.notifications.filter((n) => /mentioned you/.test(n.text))
+    await as('post', '/api/chat/messages', O.token).send({ channel: room, text: 'hi @tag member please look' })
+    await as('post', '/api/chat/messages', O.token).send({ channel: room, text: 'cc @Tag Outsider @Tag Owner' })
+    const n = await tagged(M); assert.equal(n.length, 1); assert.match(n[0].text, /Tag Owner mentioned you in \"Tag project\"/); assert.equal(n[0].link, `/chat?room=${room}`)
+    assert.equal((await tagged(X)).length, 0); assert.equal((await tagged(O)).length, 0)
+  })
+  it('shared files: photos and documents of this chat only (no voice notes), team only', async () => {
+    const cloud = require('../services/cloudinary'); const real = cloud.upload
+    cloud.upload = async () => ({ secure_url: 'https://res.test/f.pdf', public_id: 'teamflow/chat/f', resource_type: 'raw' })
+    try {
+      const O = await reg('File Owner', 'fo@t.com'), M = await reg('File Member', 'fm@t.com'); const room = await mkTeam(O.token, M, 'Files project')
+      const up = (name, type) => as('post', '/api/chat/messages/upload', O.token).field('channel', room).attach('file', Buffer.from('x'), { filename: name, contentType: type })
+      await up('plan.pdf', 'application/pdf'); await up('voice-message.webm', 'audio/webm'); await up('pic.png', 'image/png')
+      const files = (await as('get', `/api/chat/files?channel=${room}`, M.token)).body.files
+      assert.deepEqual(files.map((f) => f.name), ['pic.png', 'plan.pdf']) // newest first, the voice note is left out
+      assert.equal(files[0].sender, 'File Owner'); assert.equal(files[0].publicId, undefined)
+      assert.equal((await as('get', `/api/chat/files?channel=${room}`, U.D.token)).status, 403)
+    } finally { cloud.upload = real }
+  })
+  it('typing indicator: the others in the chat hear it, the sender and outsiders do not', async () => {
+    const got = (s, ev) => new Promise((r) => s.once(ev, r))
+    const sb = await connect(U.B.token), sc = await connect(U.C.token), sd = await connect(U.D.token)
+    const mine = []; const leaks = []; sc.on('typing', (p) => mine.push(p)); sd.on('typing', (p) => leaks.push(p))
+    const heard = got(sb, 'typing'); sc.emit('typing', { channel: U.room, on: true })
+    assert.deepEqual(await heard, { channel: U.room, user: { id: U.C.user.id, name: U.C.user.name }, on: true })
+    const stop = got(sb, 'typing'); sc.emit('typing', { channel: U.room, on: false }); assert.equal((await stop).on, false)
+    sd.emit('typing', { channel: U.room, on: true }); sc.emit('typing', { channel: 'project:000000000000000000000000', on: true }); sc.emit('typing', { channel: 42 })
+    await new Promise((r) => setTimeout(r, 200))
+    assert.equal(mine.length, 0); assert.equal(leaks.length, 0) // not echoed back; outsider heard nothing and cannot type into the room
+    sb.close(); sc.close(); sd.close()
+  })
   it('photos and files: team only, allowed types and size, the file is removed with "delete for everyone"', async () => {
     const cloud = require('../services/cloudinary'); const real = { up: cloud.upload, rm: cloud.remove }; const removed = []
     cloud.upload = async () => ({ secure_url: 'https://res.test/pic.png', public_id: 'teamflow/chat/pic', resource_type: 'image' })
