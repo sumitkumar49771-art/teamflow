@@ -3,7 +3,8 @@ const Task = require('../models/Task')
 const User = require('../models/User')
 const Knowledge = require('../models/Knowledge')
 const ai = require('../services/ai')
-const { analyze, loops } = require('../utils/impact')
+const { analyze, loops, score } = require('../utils/impact')
+const ImpactRun = require('../models/ImpactRun')
 const { asyncHandler: h, httpError } = require('../utils/http')
 
 async function load(req) {
@@ -61,6 +62,10 @@ exports.analyze = h(async (req, res) => {
     r.graph.length ? 'Review the dependent tasks' : 'Check whether any task should be marked as dependent',
     r.knowledge.length && `Read in Company Brain: ${r.knowledge.join(', ')}`,
   ].filter(Boolean)
+  r.score = score(r, tasks.filter((t) => t.status !== 'Done').length, new Set([p.owner, ...p.members].map(String)).size)
+  const what = type === 'delay' ? `Delay ${value} days` : type === 'priority' ? `Priority → ${value}` : `Reassign to ${r.people.find((x) => x.id === value)?.name || 'a teammate'}`
+  const last = await ImpactRun.findOne({ project: p._id, user: req.user.id }).sort('-createdAt').select('score').lean()
+  r.prev = last ? last.score : null // the previous score of this person in this project, for the +/- next to the Impact Score
   r.ai = false
   if (ai.enabled()) {
     ai.limit(req.user.id, 20, 'brain')
@@ -69,5 +74,22 @@ exports.analyze = h(async (req, res) => {
       r.insights.push(...text.split('\n').map((s) => s.replace(/^[\s*•-]+/, '')).filter(Boolean).slice(0, 3)); r.ai = true
     } catch { /* the rule-based insights are enough */ }
   }
+  // history is a nice-to-have: failing to save it must never lose the analysis itself
+  try { r.runId = String((await ImpactRun.create({ project: p._id, user: req.user.id, task: target.title.slice(0, 200), action: `${what} · ${target.title}`.slice(0, 300), score: r.score.total, delay: r.delay }))._id) } catch (e) { console.error('Impact history not saved:', e.message) }
   res.json({ ...r, at: new Date() })
+})
+
+exports.history = h(async (req, res) => {
+  const [p] = await load(req)
+  const days = Math.min(365, Math.max(1, parseInt(req.query.days, 10) || 30))
+  const runs = await ImpactRun.find({ project: p._id, user: req.user.id, createdAt: { $gte: new Date(Date.now() - days * 864e5) } }).sort('-createdAt').limit(20).lean()
+  res.json({ runs: runs.map((x) => ({ id: String(x._id), at: x.createdAt, action: x.action, task: x.task, score: x.score, status: x.status })) })
+})
+
+// the change was really made on the task (by the normal task update): remember it in the history
+exports.applied = h(async (req, res) => {
+  const [p] = await load(req)
+  const run = await ImpactRun.findOneAndUpdate({ _id: req.params.runId, project: p._id, user: req.user.id }, { status: 'Applied' })
+  if (!run) throw httpError(404, 'Analysis not found')
+  res.json({ ok: true })
 })

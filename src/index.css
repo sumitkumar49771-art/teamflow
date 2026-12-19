@@ -276,3 +276,7 @@ html.dark .pj-shell > main > header button[aria-label="Account menu"] { backgrou
 html.dark .pj-shell > main > header button[aria-label="Account menu"] :is(span, svg) { color: #e2e8f0 }
 html.dark .pj-shell > main > header .text-sm:not(button *):not(input) { color: #e2e8f0 }
 html.dark .pj-shell > nav[aria-label="Main"] { background: rgba(15, 21, 56, .95); border-color: rgba(255, 255, 255, .1) }
+/* The admin panel keeps the global dark filter. Pages that carry their own dark colours (Team, AI Impact Analyzer) cancel it for themselves,
+   and pictures inside them are left alone so the two inversions add up to the original look. */
+html.dark:not(:has(.pj-shell)) .pj-page { filter: invert(1) hue-rotate(180deg) }
+html.dark:not(:has(.pj-shell)) .pj-page :is(img, video) { filter: none }
