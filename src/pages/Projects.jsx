@@ -5,6 +5,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { Plus, Search, FolderOpen, FolderKanban, CheckCircle2, Clock, AlertTriangle, Calendar, Users as UsersIcon, ArrowRight, MoreVertical, Eye, Pencil, Users, Archive, ArchiveRestore, Trash2, LogOut, FolderPlus, Zap, BarChart3, X, ChevronDown } from 'lucide-react'
 import { removeProject, updateProject, leaveProject, useMe } from '../store'
 import { api } from '../api'
+import { useDark } from '../theme'
 import { Avatar, ask, btn, progressOf, dayKey } from '../ui'
 import { ProjectModal, MembersModal, ProjectIcon, StatusPill, Meter, Empty, panelCls, dkInput, colorOf, fmtLong, isActive, isOverdue, canManage, everyone, ago } from './projectParts'
 
@@ -34,30 +35,30 @@ function overviewSeries(tasks, mode) {
   return Array.from({ length: 6 }, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth() - 5 + i + 1, 0); return point(d.toLocaleDateString('en-IN', { month: 'short' }), d) })
 }
 const OVERVIEW = { week: 'This Week', month: 'This Month', months: 'Last 6 Months' }
-const tick = { fontSize: 12, fill: '#9aa3d0' }
+const chartInk = (dark) => ({ tick: { fontSize: 12, fill: dark ? '#9aa3d0' : '#64748b' }, grid: dark ? 'rgba(255,255,255,.09)' : 'rgba(30,34,53,.10)', axis: dark ? 'rgba(255,255,255,.12)' : 'rgba(30,34,53,.18)', cursor: dark ? 'rgba(255,255,255,.2)' : 'rgba(79,70,229,.3)', ring: dark ? '#1a2160' : '#ffffff' })
 
 function Overview({ tasks }) {
-  const [mode, setMode] = useState('month')
+  const [mode, setMode] = useState('month'); const ink = chartInk(useDark()); const tick = ink.tick
   const data = useMemo(() => overviewSeries(tasks, mode), [tasks, mode])
   return (
     <section className={`${panelCls} lg:col-span-3`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2.5 text-lg font-semibold text-white"><BarChart3 size={20} className="text-violet-400" />Project Overview</h2>
+        <h2 className="flex items-center gap-2.5 text-lg font-semibold text-pj-fg"><BarChart3 size={20} className="text-pj-acc" />Project Overview</h2>
         <label className="relative"><span className="sr-only">Period</span>
-          <select className="appearance-none rounded-lg border border-white/10 bg-[#161d52] py-1.5 pl-3 pr-8 text-sm text-slate-100 outline-none" value={mode} onChange={(e) => setMode(e.target.value)}>
+          <select className="appearance-none rounded-lg border border-pj-hair bg-pj-card py-1.5 pl-3 pr-8 text-sm text-pj-fg2 outline-none" value={mode} onChange={(e) => setMode(e.target.value)}>
             {Object.entries(OVERVIEW).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-          <ChevronDown size={14} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-300" /></label>
+          <ChevronDown size={14} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-pj-mute" /></label>
       </div>
-      {tasks.length === 0 ? <p className="grid h-48 place-items-center text-sm text-slate-400">Add tasks to your projects to see progress here.</p> : (
+      {tasks.length === 0 ? <p className="grid h-48 place-items-center text-sm text-pj-dim">Add tasks to your projects to see progress here.</p> : (
         <div className="h-52">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={data} margin={{ top: 10, right: 14, left: -14, bottom: 0 }}>
               <defs><linearGradient id="pj-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#7c5cff" stopOpacity={0.45} /><stop offset="100%" stopColor="#7c5cff" stopOpacity={0.02} /></linearGradient></defs>
-              <CartesianGrid stroke="rgba(255,255,255,.09)" />
-              <XAxis dataKey="label" tick={tick} tickLine={false} axisLine={{ stroke: 'rgba(255,255,255,.12)' }} />
+              <CartesianGrid stroke={ink.grid} />
+              <XAxis dataKey="label" tick={tick} tickLine={false} axisLine={{ stroke: ink.axis }} />
               <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={tick} tickLine={false} axisLine={false} />
-              <Tooltip cursor={{ stroke: 'rgba(255,255,255,.2)' }} formatter={(v) => [`${v}%`, 'Completed']} contentStyle={{ background: '#2a2f8f', border: 'none', borderRadius: 10, color: '#fff', fontSize: 12 }} itemStyle={{ color: '#fff' }} labelStyle={{ color: '#c7d2fe' }} />
-              <Area type="monotone" dataKey="v" stroke="#8b6cff" strokeWidth={2.5} fill="url(#pj-g)" dot={{ r: 4, fill: '#a78bfa', stroke: '#1a2160', strokeWidth: 2 }} activeDot={{ r: 6 }} connectNulls={false} />
+              <Tooltip cursor={{ stroke: ink.cursor }} formatter={(v) => [`${v}%`, 'Completed']} contentStyle={{ background: '#2a2f8f', border: 'none', borderRadius: 10, color: '#fff', fontSize: 12 }} itemStyle={{ color: '#fff' }} labelStyle={{ color: '#c7d2fe' }} />
+              <Area type="monotone" dataKey="v" stroke="#8b6cff" strokeWidth={2.5} fill="url(#pj-g)" dot={{ r: 4, fill: '#a78bfa', stroke: ink.ring, strokeWidth: 2 }} activeDot={{ r: 6 }} connectNulls={false} />
             </AreaChart>
           </ResponsiveContainer>
         </div>)}
@@ -81,18 +82,18 @@ function Recent({ refresh }) {
   return (
     <section className={`${panelCls} lg:col-span-2`}>
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="flex items-center gap-2.5 text-lg font-semibold text-white"><Zap size={20} className="text-violet-400" />Recent Activity</h2>
-        <Link to="/audit" className="flex items-center gap-1 text-sm font-medium text-indigo-300 hover:text-white">View All <ArrowRight size={14} /></Link>
+        <h2 className="flex items-center gap-2.5 text-lg font-semibold text-pj-fg"><Zap size={20} className="text-pj-acc" />Recent Activity</h2>
+        <Link to="/audit" className="flex items-center gap-1 text-sm font-medium text-pj-link hover:text-pj-fg">View All <ArrowRight size={14} /></Link>
       </div>
-      {rows === null && <p className="py-6 text-center text-sm text-slate-400">Loading…</p>}
-      {rows?.length === 0 && <p className="py-6 text-center text-sm text-slate-400">No project activity yet.</p>}
+      {rows === null && <p className="py-6 text-center text-sm text-pj-dim">Loading…</p>}
+      {rows?.length === 0 && <p className="py-6 text-center text-sm text-pj-dim">No project activity yet.</p>}
       <ul className="relative flex flex-col gap-4 pl-6 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-indigo-400/30 before:content-['']">
         {rows?.map((r) => { const [verb, dot] = VERB[r.action]; return (
           <li key={r.id} className="relative flex items-center gap-2.5 text-sm">
-            <span className="absolute -left-6 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full ring-2 ring-[#0f1538]" style={{ background: dot }} />
+            <span className="absolute -left-6 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full ring-2 ring-pj-card" style={{ background: dot }} />
             <Avatar name={r.user} size={30} />
-            <span className="min-w-0 flex-1 text-slate-200"><b className="font-semibold text-white">{r.user}</b> {verb} project “{r.project?.name || r.details || 'Untitled'}”</span>
-            <span className="shrink-0 text-xs text-slate-400">{ago(r.at)}</span>
+            <span className="min-w-0 flex-1 text-pj-fg2"><b className="font-semibold text-pj-fg">{r.user}</b> {verb} project “{r.project?.name || r.details || 'Untitled'}”</span>
+            <span className="shrink-0 text-xs text-pj-dim">{ago(r.at)}</span>
           </li>) })}
       </ul>
     </section>
@@ -111,11 +112,11 @@ function CardMenu({ items }) {
   }, [open])
   return (
     <div ref={box} className="relative" onClick={(e) => e.stopPropagation()}>
-      <button type="button" aria-label="Project actions" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} className="grid h-7 w-7 place-items-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white"><MoreVertical size={16} /></button>
+      <button type="button" aria-label="Project actions" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} className="grid h-7 w-7 place-items-center rounded-lg text-pj-dim hover:bg-pj-soft2 hover:text-pj-fg"><MoreVertical size={16} /></button>
       {open && (
-        <div role="menu" className="menu-pop absolute right-0 top-8 z-30 w-48 overflow-hidden rounded-xl border border-white/10 bg-[#161d52] py-1 text-sm shadow-2xl shadow-black/50">
+        <div role="menu" className="menu-pop absolute right-0 top-8 z-30 w-48 overflow-hidden rounded-xl border border-pj-hair bg-pj-card py-1 text-sm shadow-2xl shadow-slate-400/40 dark:shadow-black/50">
           {items.map(([label, Icon, fn, danger]) => (
-            <button key={label} role="menuitem" onClick={() => { setOpen(false); fn() }} className={`flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-white/10 ${danger ? 'text-red-400' : 'text-slate-200'}`}><Icon size={15} />{label}</button>))}
+            <button key={label} role="menuitem" onClick={() => { setOpen(false); fn() }} className={`flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-pj-soft2 ${danger ? 'text-red-600 dark:text-red-400' : 'text-pj-fg2'}`}><Icon size={15} />{label}</button>))}
         </div>)}
     </div>
   )
@@ -123,18 +124,18 @@ function CardMenu({ items }) {
 
 const Stat = ({ icon: Icon, label, value, hint, look, onClick, active }) => (
   <button type="button" onClick={onClick} aria-pressed={active} style={{ background: look.bg, borderColor: look.border }}
-    className={`lift flex items-center gap-4 rounded-2xl border p-4 text-left ${active ? 'ring-2 ring-white/40' : ''}`}>
-    <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full text-white" style={{ background: look.icon, boxShadow: `0 6px 20px -6px ${look.icon}` }}><Icon size={26} /></span>
-    <span className="min-w-0 flex-1"><span className="block text-[15px] font-medium text-slate-100">{label}</span>
-      <span className="flex items-end justify-between gap-2"><b className="text-4xl font-bold leading-tight text-white">{value}</b>
+    className={`lift flex items-center gap-4 rounded-2xl border p-4 text-left ${active ? 'ring-2 ring-indigo-400/70' : ''}`}>
+    <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full text-pj-fg" style={{ background: look.icon, boxShadow: `0 6px 20px -6px ${look.icon}` }}><Icon size={26} /></span>
+    <span className="min-w-0 flex-1"><span className="block text-[15px] font-medium text-pj-fg2">{label}</span>
+      <span className="flex items-end justify-between gap-2"><b className="text-4xl font-bold leading-tight text-pj-fg">{value}</b>
         <span className="truncate pb-1.5 text-[11px] font-medium" style={{ color: look.hint }}>{hint}</span></span></span>
   </button>
 )
 const LOOK = {
-  total: { bg: 'linear-gradient(135deg,#141d57,#0e1546)', border: '#34439e', icon: '#2f6bff', hint: '#4ade80' },
-  active: { bg: 'linear-gradient(135deg,#0d2f37,#0b2230)', border: '#157a63', icon: '#10b981', hint: '#4ade80' },
-  done: { bg: 'linear-gradient(135deg,#2e1d22,#221a26)', border: '#8f4f20', icon: '#f59e0b', hint: '#fbbf24' },
-  late: { bg: 'linear-gradient(135deg,#34103e,#2a0f33)', border: '#a02c70', icon: '#f43f5e', hint: '#fb7185' },
+  total: { bg: 'var(--st-total-bg)', border: 'var(--st-total-bd)', icon: '#2f6bff', hint: 'var(--st-total-hint)' },
+  active: { bg: 'var(--st-active-bg)', border: 'var(--st-active-bd)', icon: '#10b981', hint: 'var(--st-active-hint)' },
+  done: { bg: 'var(--st-done-bg)', border: 'var(--st-done-bd)', icon: '#f59e0b', hint: 'var(--st-done-hint)' },
+  late: { bg: 'var(--st-late-bg)', border: 'var(--st-late-bd)', icon: '#f43f5e', hint: 'var(--st-late-hint)' },
 }
 
 export default function Projects() {
@@ -169,7 +170,7 @@ export default function Projects() {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-4">
           <FolderOpen size={54} strokeWidth={1.6} className="text-violet-500 drop-shadow-[0_6px_14px_rgba(124,92,255,.55)]" fill="rgba(124,92,255,.35)" />
-          <div><h1 className="text-3xl font-bold text-white">My Projects</h1><p className="text-sm text-slate-300">Manage and track all your projects in one place</p></div>
+          <div><h1 className="text-3xl font-bold text-pj-fg">My Projects</h1><p className="text-sm text-pj-mute">Manage and track all your projects in one place</p></div>
         </div>
         <button className={`${btn} !bg-[#4338ff] !px-5 !py-3 !text-base hover:!bg-[#5348ff]`} onClick={() => setModal({})}><Plus size={18} /> New Project</button>
       </div>
@@ -184,16 +185,16 @@ export default function Projects() {
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label="Filter by status" className="flex flex-wrap gap-2">
           {TABS.map((t) => (
-            <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`rounded-full border px-4 py-2 text-sm font-medium ${tab === t ? 'border-indigo-500 bg-indigo-600 text-white shadow-lg shadow-indigo-600/40' : 'border-indigo-400/20 bg-[#111847] text-slate-200 hover:bg-[#19215c]'}`}>{t === 'All' ? 'All Projects' : t} ({count(t)})</button>))}
-          {tab === 'Overdue' && <button onClick={() => setTab('All')} className="inline-flex items-center gap-1 rounded-full border border-rose-400/40 bg-rose-500/15 px-4 py-2 text-sm font-medium text-rose-300">Overdue only ({count('Overdue')}) <X size={13} /></button>}
+            <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`rounded-full border px-4 py-2 text-sm font-medium ${tab === t ? 'border-indigo-500 bg-indigo-600 text-white shadow-lg shadow-indigo-600/40' : 'border-pj-line bg-pj-btn text-pj-fg2 hover:bg-pj-btnh'}`}>{t === 'All' ? 'All Projects' : t} ({count(t)})</button>))}
+          {tab === 'Overdue' && <button onClick={() => setTab('All')} className="inline-flex items-center gap-1 rounded-full border border-rose-400/40 bg-rose-500/15 px-4 py-2 text-sm font-medium text-rose-600 dark:text-rose-300">Overdue only ({count('Overdue')}) <X size={13} /></button>}
         </div>
         <div className="ml-auto flex w-full gap-2 sm:w-auto">
-          <label className="relative flex-1 sm:w-72"><span className="sr-only">Search projects</span><Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <label className="relative flex-1 sm:w-72"><span className="sr-only">Search projects</span><Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-pj-dim" />
             <input className={`${dkInput} !rounded-xl !py-2.5 !pl-10`} placeholder="Search projects..." value={q} onChange={(e) => setQ(e.target.value)} /></label>
           <label className="relative"><span className="sr-only">Sort projects</span>
             <select className={`${dkInput} !w-auto appearance-none !py-2.5 !pr-9`} value={sort} onChange={(e) => setSort(e.target.value)}>
               {Object.entries(SORTS).map(([k, l]) => <option key={k} value={k}>Sort: {l}</option>)}</select>
-            <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-300" /></label>
+            <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-pj-mute" /></label>
         </div>
       </div>
 
@@ -207,18 +208,17 @@ export default function Projects() {
           const pr = progressOf(tasks, p.id); const over = isOverdue(p); const [c1, c2] = colorOf(p.id); const n = everyone(p).length
           return (
             <article key={p.id} tabIndex={0} role="link" aria-label={`Open ${p.name}`} onClick={() => nav(`/projects/${p.id}`)} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && nav(`/projects/${p.id}`)}
-              style={{ background: 'linear-gradient(160deg,#141c4e,#0e1438)' }}
-              className="lift group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-indigo-400/25 p-4 pb-5 shadow-lg shadow-black/30">
+              className="pj-card-bg lift group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-pj-line p-4 pb-5 shadow-lg shadow-slate-400/25 dark:shadow-black/30">
               <div className="flex items-start gap-3">
                 <ProjectIcon p={p} />
-                <div className="min-w-0 flex-1"><p className="truncate text-[17px] font-semibold text-white">{p.name}</p><p className="line-clamp-2 text-sm text-slate-300">{p.desc || 'No description'}</p></div>
+                <div className="min-w-0 flex-1"><p className="truncate text-[17px] font-semibold text-pj-fg">{p.name}</p><p className="line-clamp-2 text-sm text-pj-mute">{p.desc || 'No description'}</p></div>
                 <div className="flex shrink-0 items-start gap-0.5"><StatusPill status={p.status} grouped /><CardMenu items={menuFor(p)} /></div>
               </div>
-              <div className="mt-4 flex items-center gap-3"><Meter value={pr} color={pr === 100 ? 'linear-gradient(90deg,#10b981,#34d399)' : `linear-gradient(90deg,${c1},${c2})`} /><span className="w-10 text-right text-sm font-semibold text-white">{pr}%</span></div>
-              <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-300">
-                <span className={`flex items-center gap-2 ${over ? 'font-medium text-rose-400' : ''}`}><Calendar size={15} />{p.due ? fmtLong(p.due) : 'No deadline'}</span>
+              <div className="mt-4 flex items-center gap-3"><Meter value={pr} color={pr === 100 ? 'linear-gradient(90deg,#10b981,#34d399)' : `linear-gradient(90deg,${c1},${c2})`} /><span className="w-10 text-right text-sm font-semibold text-pj-fg">{pr}%</span></div>
+              <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-pj-mute">
+                <span className={`flex items-center gap-2 ${over ? 'font-medium text-rose-600 dark:text-rose-400' : ''}`}><Calendar size={15} />{p.due ? fmtLong(p.due) : 'No deadline'}</span>
                 <span className="flex items-center gap-2"><UsersIcon size={15} />{n} {n === 1 ? 'member' : 'members'}</span>
-                <button type="button" onClick={(e) => { e.stopPropagation(); nav(`/projects/${p.id}`) }} className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#1b2461] px-4 py-1.5 text-sm font-medium text-white hover:bg-[#25308a]">View <ArrowRight size={14} /></button>
+                <button type="button" onClick={(e) => { e.stopPropagation(); nav(`/projects/${p.id}`) }} className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-pj-hair bg-pj-btn px-4 py-1.5 text-sm font-medium text-pj-fg hover:bg-pj-btnh">View <ArrowRight size={14} /></button>
               </div>
               <span className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px]" style={{ background: `linear-gradient(90deg, ${c1} 0 ${Math.max(pr, 45)}%, ${c1}55 ${Math.max(pr, 45)}%)` }} />
             </article>)

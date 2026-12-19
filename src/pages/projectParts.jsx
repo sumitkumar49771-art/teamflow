@@ -19,10 +19,10 @@ export const ago = (d) => {
 }
 export const everyone = (p) => [{ id: p.owner, name: p.ownerName || 'Owner' }, ...p.members]
 
-// ---- dark design tokens (the Projects pages are always dark, like the design) ----
-export const panelCls = 'rounded-2xl border border-indigo-400/20 bg-[#0f1538]/80 p-4 shadow-lg shadow-black/20 md:p-5'
-export const dkInput = 'w-full rounded-xl border border-indigo-400/25 bg-[#101744] px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-400 hover:border-indigo-400/50 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/20'
-export const btnDark = 'inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/25 bg-[#141b4d] px-3 py-2 text-sm font-medium text-slate-100 hover:bg-[#1b2461]'
+// ---- design tokens (light and dark values live in index.css, so these follow the theme switch) ----
+export const panelCls = 'rounded-2xl border border-pj-line bg-pj-panel p-4 shadow-lg shadow-slate-400/20 dark:shadow-black/20 md:p-5'
+export const dkInput = 'w-full rounded-xl border border-pj-line bg-pj-field px-3 py-2 text-sm text-pj-fg2 outline-none placeholder:text-pj-dim hover:border-indigo-400/60 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/20'
+export const btnDark = 'inline-flex items-center gap-1.5 rounded-lg border border-pj-line bg-pj-btn px-3 py-2 text-sm font-medium text-pj-fg2 hover:bg-pj-btnh'
 export const fmtLong = (d) => { if (!d) return ''; const [y, m, day] = d.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, day).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) }
 
 // every project gets its own colour (icon tile, progress bar, bottom edge of its card)
@@ -30,41 +30,41 @@ const PALETTE = [['#7c3aed', '#a78bfa'], ['#2563eb', '#60a5fa'], ['#10b981', '#3
 export const colorOf = (id) => PALETTE[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length]
 
 const pill = {
-  Planning: 'bg-sky-500 text-white', 'In Progress': 'bg-blue-500 text-white', 'On Track': 'bg-emerald-500 text-white', Review: 'bg-purple-500 text-white',
-  Completed: 'bg-emerald-500 text-white', 'On Hold': 'bg-amber-400 text-slate-900', Archived: 'bg-slate-500 text-white',
+  Planning: 'bg-sky-500 text-white', 'In Progress': 'bg-blue-500 text-white', 'On Track': 'bg-emerald-600 text-white', Review: 'bg-purple-500 text-white',
+  Completed: 'bg-emerald-600 text-white', 'On Hold': 'bg-amber-400 text-slate-900', Archived: 'bg-slate-500 text-white',
 }
 // grouped: the list shows every running project simply as "Active" (the exact status is on the details page)
 export const StatusPill = ({ status, grouped }) => {
   const label = grouped && isActive({ status }) ? 'Active' : status
-  const tone = grouped && isActive({ status }) ? 'bg-emerald-500 text-white' : pill[status]
+  const tone = grouped && isActive({ status }) ? 'bg-emerald-600 text-white' : pill[status]
   return <span className={`shrink-0 rounded-md px-2.5 py-0.5 text-[11px] font-semibold ${tone || 'bg-slate-500 text-white'}`}>{label}</span>
 }
 
 const ICONS = [Code2, BarChart3, ShieldCheck, Smartphone, Cloud, Layers, Rocket, Database]
 export function ProjectIcon({ p, size = 48 }) {
   const Icon = ICONS[[...p.id].reduce((a, c) => a + c.charCodeAt(0), 0) % ICONS.length]; const [a, b] = colorOf(p.id)
-  return <span style={{ width: size, height: size, background: `linear-gradient(135deg, ${a}, ${b})`, boxShadow: `0 6px 18px -6px ${a}` }} className="grid shrink-0 place-items-center rounded-xl text-white"><Icon size={size * 0.5} /></span>
+  return <span style={{ width: size, height: size, background: `linear-gradient(135deg, ${a}, ${b})`, boxShadow: `0 6px 18px -6px ${a}` }} className="grid shrink-0 place-items-center rounded-xl text-pj-fg"><Icon size={size * 0.5} /></span>
 }
 
 export const Meter = ({ value, color, className = '' }) => (
-  <div className={`h-2 flex-1 overflow-hidden rounded-full bg-white/10 ${className}`} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+  <div className={`h-2 flex-1 overflow-hidden rounded-full bg-pj-soft2 ${className}`} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
     <div className="bar h-full rounded-full" style={{ width: `${value}%`, background: color }} />
   </div>
 )
 
 export const Empty = ({ icon: Icon, title, text, children }) => (
-  <div className="anim-rise rounded-2xl border-2 border-dashed border-indigo-400/25 bg-[#0f1538]/50 px-4 py-10 text-center">
-    {Icon && <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-xl bg-indigo-500/20 text-indigo-300"><Icon size={24} /></div>}
-    <p className="text-sm font-semibold text-slate-100">{title}</p>
-    {text && <p className="mx-auto mt-1 max-w-xs text-xs text-slate-400">{text}</p>}
+  <div className="anim-rise rounded-2xl border-2 border-dashed border-pj-line bg-pj-soft px-4 py-10 text-center">
+    {Icon && <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-xl bg-indigo-500/20 text-pj-link"><Icon size={24} /></div>}
+    <p className="text-sm font-semibold text-pj-fg2">{title}</p>
+    {text && <p className="mx-auto mt-1 max-w-xs text-xs text-pj-dim">{text}</p>}
     {children && <div className="mt-4 flex justify-center">{children}</div>}
   </div>
 )
 
 export const AvatarStack = ({ list, max = 4, size = 24 }) => (
   <span className="flex -space-x-1.5">
-    {list.slice(0, max).map((m) => <span key={m.id} title={m.name} className="rounded-full ring-2 ring-[#0f1538]"><Avatar name={m.name} size={size} /></span>)}
-    {list.length > max && <span className="grid place-items-center rounded-full bg-white/10 text-[10px] font-semibold text-slate-300 ring-2 ring-[#0f1538]" style={{ width: size, height: size }}>+{list.length - max}</span>}
+    {list.slice(0, max).map((m) => <span key={m.id} title={m.name} className="rounded-full ring-2 ring-pj-card"><Avatar name={m.name} size={size} /></span>)}
+    {list.length > max && <span className="grid place-items-center rounded-full bg-pj-soft2 text-[10px] font-semibold text-pj-mute ring-2 ring-pj-card" style={{ width: size, height: size }}>+{list.length - max}</span>}
   </span>
 )
 
@@ -77,7 +77,7 @@ function TeamPicker({ ownerId, members, setMembers }) {
   return (
     <>
       <div className="mb-2 flex flex-wrap gap-1.5">
-        {members.length === 0 && <span className="text-xs text-slate-400">Only the owner so far.</span>}
+        {members.length === 0 && <span className="text-xs text-pj-dim">Only the owner so far.</span>}
         {members.map((m) => (
           <span key={m.id} className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700">{m.name}
             <button type="button" onClick={() => drop(m.id)} aria-label={`Remove ${m.name}`} className="hover:text-red-500"><X size={11} /></button></span>))}
@@ -86,7 +86,7 @@ function TeamPicker({ ownerId, members, setMembers }) {
         <option value="">{options.length ? '+ Add a teammate…' : 'No one else to add yet'}</option>
         {options.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
       </select>
-      <p className="mt-1 text-[11px] text-slate-400">Everyone in the team can chat in this project. Workspace admins can also view chats.</p>
+      <p className="mt-1 text-[11px] text-pj-dim">Everyone in the team can chat in this project. Workspace admins can also view chats.</p>
     </>
   )
 }

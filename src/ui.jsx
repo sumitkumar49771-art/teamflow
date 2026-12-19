@@ -36,7 +36,7 @@ export const Avatar = ({ name, size = 32 }) => (
   <div className="rounded-full bg-indigo-100 text-indigo-700 grid place-items-center font-semibold shrink-0" style={{ width: size, height: size, fontSize: size / 2.8 }}>{initials(name)}</div>
 )
 export const Field = ({ label, children }) => (
-  <label className="block mb-3 text-sm"><span className="block text-slate-600 in-[.mdl-dark]:text-slate-300 mb-1">{label}</span>{children}</label>
+  <label className="block mb-3 text-sm"><span className="block text-slate-600 in-[.mdl-dark]:text-pj-mute mb-1">{label}</span>{children}</label>
 )
 export function Modal({ title, onClose, children, dark = false, wide = false }) {
   // closing plays the exit animation first, then tells the parent to unmount
@@ -61,7 +61,7 @@ export function Modal({ title, onClose, children, dark = false, wide = false }) 
   return createPortal(
     <div className={`modal-backdrop ${closing ? 'is-closing' : ''} fixed inset-0 z-50 grid place-items-end bg-slate-900/45 p-0 backdrop-blur-[2px] sm:place-items-center sm:p-4`} onMouseDown={close} onKeyDown={key}>
       <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()}
-        className={`modal-panel ${dark ? 'mdl-dark border border-indigo-400/25 bg-[#0f1538] text-slate-100' : 'bg-white'} ${wide ? 'max-w-xl' : 'max-w-md'} max-h-[92vh] w-full overflow-y-auto rounded-t-2xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl shadow-slate-900/30 outline-none sm:rounded-2xl sm:pb-5`}>
+        className={`modal-panel ${dark ? 'mdl-dark border border-pj-line bg-pj-modal text-pj-fg2' : 'bg-white'} ${wide ? 'max-w-xl' : 'max-w-md'} max-h-[92vh] w-full overflow-y-auto rounded-t-2xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl shadow-slate-900/30 outline-none sm:rounded-2xl sm:pb-5`}>
         <div className="mb-4 flex items-center justify-between gap-3">
           <h3 className="text-base font-semibold">{title}</h3>
           <button type="button" onClick={close} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-500/20 hover:text-slate-500"><X size={18} /></button>
