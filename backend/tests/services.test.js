@@ -1,4 +1,3 @@
-process.env.ALLOW_ADMIN_SIGNUP = 'true' // admin sign-up route exists only for tests
 // External services, tested against fake servers: Cloudinary (real SDK, fake host), Gemini and Resend (fetch replaced).
 const { test, before, after } = require('node:test')
 const assert = require('node:assert')

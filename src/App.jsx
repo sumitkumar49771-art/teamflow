@@ -66,6 +66,7 @@ function Routing({ me, pathname }) {
       <Route path="/forgot-password" element={<Auth portal="user" mode="forgot" />} />
       <Route path="/reset-password" element={<Auth portal="user" mode="reset" />} />
       <Route path="/admin/login" element={<Auth portal="admin" mode="login" />} />
+      <Route path="/admin/register" element={<Auth portal="admin" mode="register" />} />
       <Route path="*" element={<Navigate to={pathname.startsWith('/admin') ? '/admin/login' : '/login'} replace />} />
     </Routes></Suspense>
   )

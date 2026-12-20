@@ -8,7 +8,7 @@ export const ACCESS = ['admin', 'member']
 
 // ---- backend → frontend shapes -------------------------------------------
 const day = (d) => (d ? String(d).slice(0, 10) : '')
-const nUser = (u) => ({ id: u.id || u._id, name: u.name, email: u.email, role: u.title || 'Member', access: u.role, avatar: u.avatar, twoFactor: !!u.twoFactor, joined: u.createdAt || '' })
+const nUser = (u) => ({ id: u.id || u._id, name: u.name, email: u.email, role: u.title || 'Member', access: u.role, avatar: u.avatar, joined: u.createdAt || '' })
 const nProject = (p) => ({ id: p._id, name: p.name, desc: p.description || '', status: p.status, due: day(p.dueDate), created: p.createdAt || '', owner: p.owner?._id || p.owner, ownerName: p.owner?.name || '', members: (p.members || []).map((m) => ({ id: m._id || m.id, name: m.name })) })
 const nTask = (t) => ({
   id: t._id, title: t.title, project: t.project?._id || t.project || '', assignee: t.assignee?._id || t.assignee || '',
@@ -46,6 +46,7 @@ export const boot = createAsyncThunk('auth/boot', async () => {
 export const login = T('auth/login', signIn('/auth/login'))
 export const register = T('auth/register', signIn('/auth/register'))
 export const adminLogin = T('auth/adminLogin', signIn('/auth/admin/login'))
+export const adminRegister = T('auth/adminRegister', signIn('/auth/admin/register'))
 export const loadAll = T('data/loadAll', async () => {
   const [u, p, t, n] = await Promise.all([api.get('/users'), api.get('/projects'), api.get('/tasks'), api.get('/notifications')])
   return { team: u.data.users.map(nUser), projects: p.data.projects.map(nProject), tasks: t.data.tasks.map(nTask), notifications: n.data.notifications.map(nNotif) }
@@ -141,8 +142,8 @@ const authSlice = createSlice({
     .addCase(boot.rejected, (s) => { s.ready = true; s.offline = true })
     .addCase(boot.pending, (s) => { s.ready = false; s.offline = false })
     .addCase(updateProfile.fulfilled, (s, { payload }) => { s.user = payload })
-    .addMatcher(isAnyOf(login.fulfilled, register.fulfilled, adminLogin.fulfilled), (s, { payload }) => { s.user = payload; s.error = null })
-    .addMatcher(isAnyOf(login.rejected, register.rejected, adminLogin.rejected), (s, a) => { s.error = a.payload || 'Something went wrong' }),
+    .addMatcher(isAnyOf(login.fulfilled, register.fulfilled, adminLogin.fulfilled, adminRegister.fulfilled), (s, { payload }) => { s.user = payload; s.error = null })
+    .addMatcher(isAnyOf(login.rejected, register.rejected, adminLogin.rejected, adminRegister.rejected), (s, a) => { s.error = a.payload || 'Something went wrong' }),
 })
 const teamSlice = createSlice({
   name: 'team', initialState: [],

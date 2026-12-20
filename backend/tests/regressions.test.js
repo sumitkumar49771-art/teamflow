@@ -1,4 +1,3 @@
-process.env.ALLOW_ADMIN_SIGNUP = 'true' // admin sign-up route exists only for tests
 // Regression tests: each one reproduces a bug that was found in review.
 const { test, before, after } = require('node:test')
 const assert = require('node:assert')

@@ -1,4 +1,3 @@
-process.env.ALLOW_ADMIN_SIGNUP = 'true' // admin sign-up route exists only for tests
 process.env.JWT_SECRET = 'test-secret'
 process.env.NODE_ENV = 'test'
 process.env.ADMIN_CODE = 'test-admin-code'

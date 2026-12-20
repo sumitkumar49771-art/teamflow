@@ -1,4 +1,3 @@
-process.env.ALLOW_ADMIN_SIGNUP = 'true' // admin sign-up route exists only for tests
 // Audit trail, Security overview, System status and Risk history.
 process.env.JWT_SECRET = 'a-long-random-test-secret-0123456789abcdef'
 process.env.ADMIN_CODE = 'test-admin-code'
@@ -117,7 +116,7 @@ describe('security overview', () => {
   })
   it('settings checks report pass or fail, and never the secrets themselves', () => {
     const c = Object.fromEntries(s.status.checks.map((x) => [x.id, x.ok]))
-    assert.equal(c.jwt, true); assert.equal(c.admin, false); /* the tests switch the dev-only admin sign-up on, so this check must flag it */ assert.equal(c.https, false); assert.equal(c.db, true)
+    assert.equal(c.jwt, true); assert.equal(c.admin, true); assert.equal(c.https, false); assert.equal(c.db, true)
     assert.equal(s.status.secure, false); assert.ok(s.status.issues >= 1)
     const text = JSON.stringify(s); assert.ok(!text.includes(process.env.JWT_SECRET)); assert.ok(!text.includes(process.env.ADMIN_CODE))
   })

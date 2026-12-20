@@ -20,9 +20,7 @@ services:
         sync: false
       - key: JWT_SECRET
         sync: false
-      - key: CLIENT_URL # the website address of this service, used in password-reset e-mails and Google/GitHub sign-in
-        sync: false
-      - key: API_PUBLIC_URL # same address (the API lives on the same service). Needed only for Google/GitHub sign-in
+      - key: ADMIN_CODE
         sync: false
       - key: GEMINI_API_KEY
         sync: false
