@@ -6,6 +6,17 @@ import {
   Plus, Pencil, Trash2, Eye, MoreVertical, Search, ChevronDown, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, Flame, Calendar, CheckCheck, CheckSquare,
   PlayCircle, Clock, AlertCircle, Zap, FolderOpen, Activity, ArrowRight, X,
 } from 'lucide-react'
+
+// header icon of the Tasks page: a clipboard with a checklist and a small spark
+const TasksIcon = ({ size = 32 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="4.5" y="4" width="14" height="17" rx="3" fill="currentColor" fillOpacity=".16" />
+    <rect x="8.5" y="2" width="6" height="4" rx="1.6" fill="currentColor" stroke="none" />
+    <path d="M8 10.8l1.6 1.6 2.7-3.1" /><path d="M14.3 11.2h2.4" />
+    <path d="M8 15.8l1.6 1.6 2.7-3.1" /><path d="M14.3 16.2h2.4" />
+    <path d="M21 .6l.55 1.55 1.55.55-1.55.55L21 4.8l-.55-1.55-1.55-.55 1.55-.55z" fill="#fde68a" stroke="none" />
+  </svg>
+)
 import { COLS, useMe, addTask, updateTask, moveTask, removeTask } from '../store'
 import { api } from '../api'
 import { Modal, Field, ask, btn, fmt, today, dayKey, Avatar, inputCls, Num } from '../ui'
@@ -323,7 +334,7 @@ export default function Tasks() {
       {/* header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-4">
-          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-lg shadow-violet-600/40 sm:h-[72px] sm:w-[72px]"><CheckCheck size={30} /></span>
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-lg shadow-violet-600/40 sm:h-[72px] sm:w-[72px]"><TasksIcon size={32} /></span>
           <div><h1 className="text-2xl font-bold text-pj-fg sm:text-3xl">{team ? 'Team Tasks' : 'My Tasks'}</h1><p className="text-sm text-pj-mute">{team ? 'Every task you can see across the team' : 'Track and manage your assigned tasks'}</p></div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
