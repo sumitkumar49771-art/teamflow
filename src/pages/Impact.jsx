@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ArrowRight, ArrowUpRight, BarChart3, CheckCircle2, Clock, Cpu, FlaskConical, Flag, History, Info, Lightbulb, Maximize2, Minimize2, Sparkles, Users, Wand2, X, Zap, ZoomIn, ZoomOut, FolderKanban } from 'lucide-react'
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
+import { useDispatch } from 'react-redux'
 import { api } from '../api'
+import { fetchTasks } from '../store'
 import { ask } from '../ui'
 import { useDark } from '../theme'
 import NoProjects from './NoProjects'
@@ -88,7 +90,7 @@ function Graph({ r, task, tasks, zoom, setZoom, full, setFull }) {
 }
 
 export default function Impact() {
-  const dark = useDark()
+  const dark = useDark(); const dispatch = useDispatch()
   const [projects, setProjects] = useState(null); const [pid, setPid] = useState(''); const [data, setData] = useState({ tasks: [], members: [] })
   const [taskId, setTaskId] = useState(''); const [change, setChange] = useState('priority:High'); const [r, setR] = useState(null)
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [note, setNote] = useState('')
@@ -128,7 +130,7 @@ export default function Impact() {
     try {
       await api.patch(`/tasks/${taskId}`, body)
       if (r.runId) await api.patch(`/projects/${pid}/impact/history/${r.runId}`).catch(() => {})
-      setNote('Change applied to the task.'); setR(null); await load(pid); loadRuns()
+      setNote('Change applied to the task.'); setR(null); dispatch(fetchTasks()); await load(pid); loadRuns() // refresh the shared task list so Projects and My Tasks show the change without a reload
     } catch (e) { fail(e) }
     setApplying(false)
   }
