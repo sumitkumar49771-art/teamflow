@@ -27,6 +27,22 @@ export const AUTH_CSS = `
 .au :focus-visible { outline: 2px solid #c4b5fd; outline-offset: 2px }
 `
 
+// Professional navy + blue palette for the sign-in screens only (the home page keeps AUTH_CSS as it is).
+// Tailwind v4 reads its colours from CSS variables, so remapping the violet scale here recolours every violet utility on these screens.
+export const AUTH_PRO_CSS = `
+.au.au-pro { --bg:#060b1a; --panel:rgba(13,21,44,.78); --line:rgba(148,163,184,.22); --field:rgba(7,12,28,.72); --mute:#a9b6d3; --acc:#2563eb; --acc2:#4f46e5;
+  --color-violet-100:#e0ecff; --color-violet-200:#c3d7fb; --color-violet-300:#8fb4f5; --color-violet-400:#5b8def; --color-violet-500:#3b6fe0; --color-violet-600:#2563eb; --color-violet-900:#0b1b4d; }
+.au.au-pro { background: radial-gradient(55% 45% at 0% 0%, rgba(37,99,235,.30), transparent), radial-gradient(45% 40% at 100% 100%, rgba(79,70,229,.24), transparent), linear-gradient(180deg,#070c1d,#050913); }
+.au-pro .au-grad { background: linear-gradient(90deg,#2563eb,#4f46e5); box-shadow: 0 10px 26px -10px rgba(37,99,235,.7) }
+.au-pro .au-title-acc { background: linear-gradient(90deg,#60a5fa,#a5b4fc); -webkit-background-clip: text; background-clip: text; color: transparent }
+.au-pro .au-field:focus-within { border-color: #60a5fa; box-shadow: 0 0 0 4px rgba(59,130,246,.22) }
+.au-pro .au-card { box-shadow: 0 30px 80px -30px rgba(0,0,0,.75), 0 0 0 1px rgba(96,165,250,.06), inset 0 1px 0 rgba(255,255,255,.06) }
+.au-pro input::placeholder { color: #7886ad }
+.au-pro input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px #080e22 inset }
+.au-pro :focus-visible { outline-color: #93c5fd }
+.au-pro .au-art { filter: hue-rotate(-38deg) saturate(.95) }
+`
+
 export function Logo({ size = 40 }) {
   return (
     <svg width={size} height={size * 0.78} viewBox="0 0 100 78" aria-hidden="true">
@@ -209,7 +225,7 @@ function AdminShowcase() {
     <section className="relative hidden flex-col overflow-hidden px-12 pb-0 pt-10 lg:flex" aria-label="TeamFlow admin">
       <div className="flex items-center gap-4">
         <Logo size={64} /><Brand size="text-4xl" />
-        <span className="ml-1 inline-flex items-center gap-2 rounded-full border border-violet-400/40 bg-violet-500/10 px-4 py-2 text-[15px] font-medium text-white"><Crown size={17} className="text-violet-300" />Admin Panel</span>
+        <span className="ml-1 inline-flex items-center gap-2 rounded-full border border-violet-400/40 bg-violet-500/10 px-4 py-2 text-[15px] font-medium text-white"><Crown size={17} className="text-amber-300" />Admin Panel</span>
       </div>
       <h2 className="mt-14 text-6xl font-bold leading-[1.05] tracking-tight xl:text-7xl">Admin <span className="au-title-acc">Access</span></h2>
       <p className="mt-8 max-w-md text-[26px] font-light leading-snug text-violet-100/85">Manage the entire TeamFlow platform with full control and insights.</p>
@@ -272,8 +288,8 @@ export default function Auth({ portal, mode: m }) {
   const badLink = reset && (!qs.get('token') || !qs.get('email'))
 
   return (
-    <div className="au grid min-h-screen lg:grid-cols-[1.12fr_1fr]">
-      <style>{AUTH_CSS}</style>
+    <div className="au au-pro grid min-h-screen lg:grid-cols-[1.12fr_1fr]">
+      <style>{AUTH_CSS + AUTH_PRO_CSS}</style>
 
       {/* phones and tablets: the big left side shrinks to a brand header */}
       <header className="flex items-center justify-between gap-3 px-6 pt-[max(1.5rem,env(safe-area-inset-top))] lg:hidden">
