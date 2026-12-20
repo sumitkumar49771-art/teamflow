@@ -41,7 +41,30 @@ export const AUTH_PRO_CSS = `
 .au-pro input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px #080e22 inset }
 .au-pro :focus-visible { outline-color: #93c5fd }
 .au-pro .au-art { filter: hue-rotate(-38deg) saturate(.95) }
+/* moving background: drifting glow orbs, a faint grid and rising dots (behind everything, never catches the mouse) */
+.au-bg { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:0 }
+.au-bg::before { content:""; position:absolute; inset:0; background-image: linear-gradient(rgba(96,165,250,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(96,165,250,.06) 1px, transparent 1px); background-size: 56px 56px; -webkit-mask-image: radial-gradient(70% 60% at 40% 45%, #000, transparent); mask-image: radial-gradient(70% 60% at 40% 45%, #000, transparent); animation: au-grid 40s linear infinite }
+.au-orb { position:absolute; border-radius:50%; filter: blur(70px); opacity:.55; will-change: transform }
+.au-orb.o1 { width:460px; height:460px; left:-80px; top:8%; background:#2563eb; animation: au-o1 22s ease-in-out infinite }
+.au-orb.o2 { width:380px; height:380px; right:6%; bottom:-60px; background:#4f46e5; animation: au-o2 26s ease-in-out infinite }
+.au-orb.o3 { width:300px; height:300px; left:38%; top:-90px; background:#0ea5e9; opacity:.35; animation: au-o3 30s ease-in-out infinite }
+.au-dot { position:absolute; bottom:-12px; width:var(--s); height:var(--s); border-radius:50%; background:#93c5fd; opacity:0; box-shadow: 0 0 10px 2px rgba(147,197,253,.55); animation: au-rise var(--d) linear var(--w) infinite }
+@keyframes au-o1 { 0%,100% { transform: translate(0,0) scale(1) } 50% { transform: translate(140px,90px) scale(1.15) } }
+@keyframes au-o2 { 0%,100% { transform: translate(0,0) scale(1) } 50% { transform: translate(-160px,-80px) scale(1.2) } }
+@keyframes au-o3 { 0%,100% { transform: translate(0,0) } 50% { transform: translate(-200px,120px) } }
+@keyframes au-grid { to { background-position: 56px 56px, 56px 56px } }
+@keyframes au-rise { 0% { transform: translateY(0) translateX(0); opacity:0 } 10% { opacity:.9 } 90% { opacity:.6 } 100% { transform: translateY(-105vh) translateX(var(--x)); opacity:0 } }
+@media (prefers-reduced-motion: reduce) { .au-orb, .au-dot, .au-bg::before { animation: none } .au-dot { display:none } }
 `
+
+// Slow moving background for the sign-in screens (pure CSS, honours "reduce motion")
+const DOTS = Array.from({ length: 16 }, (_, i) => ({ left: `${(i * 37 + 8) % 96}%`, s: `${3 + (i * 5) % 5}px`, d: `${14 + (i * 7) % 12}s`, w: `-${(i * 3.1) % 14}s`, x: `${((i % 2 ? 1 : -1) * (20 + (i * 11) % 50))}px` }))
+const MovingBg = () => (
+  <div className="au-bg" aria-hidden="true">
+    <i className="au-orb o1" /><i className="au-orb o2" /><i className="au-orb o3" />
+    {DOTS.map((d, i) => <i key={i} className="au-dot" style={{ left: d.left, '--s': d.s, '--d': d.d, '--w': d.w, '--x': d.x }} />)}
+  </div>
+)
 
 export function Logo({ size = 40 }) {
   return (
@@ -288,11 +311,12 @@ export default function Auth({ portal, mode: m }) {
   const badLink = reset && (!qs.get('token') || !qs.get('email'))
 
   return (
-    <div className="au au-pro grid min-h-screen lg:grid-cols-[1.12fr_1fr]">
+    <div className="au au-pro relative grid min-h-screen overflow-hidden lg:grid-cols-[1.12fr_1fr]">
       <style>{AUTH_CSS + AUTH_PRO_CSS}</style>
+      <MovingBg />
 
       {/* phones and tablets: the big left side shrinks to a brand header */}
-      <header className="flex items-center justify-between gap-3 px-6 pt-[max(1.5rem,env(safe-area-inset-top))] lg:hidden">
+      <header className="relative flex items-center justify-between gap-3 px-6 pt-[max(1.5rem,env(safe-area-inset-top))] lg:hidden">
         <div className="flex items-center gap-3"><Logo size={44} /><div><Brand size="text-2xl" /><p className="hidden text-xs text-violet-100/75 min-[460px]:block">Build &bull; Collaborate &bull; Achieve</p></div></div>
         <HomeLink />
       </header>
