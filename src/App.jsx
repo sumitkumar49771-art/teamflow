@@ -5,6 +5,7 @@ import { boot, startSession } from './store'
 import Layout from './pages/Layout'
 import AdminLayout from './pages/AdminLayout'
 import Auth from './pages/Auth'
+import Home from './pages/Home'
 import { Splash, ConfirmHost, btn } from './ui'
 // pages load when they are first opened, so the first screen downloads far less code
 const named = (load, key) => lazy(() => load().then((m) => ({ default: m[key] })))
@@ -59,8 +60,11 @@ export default function App() {
 function Routing({ me, pathname }) {
   if (!me) return (
     <Suspense fallback={<Splash />}><Routes>
+      <Route path="/" element={<Home />} />
       <Route path="/login" element={<Auth portal="user" mode="login" />} />
       <Route path="/register" element={<Auth portal="user" mode="register" />} />
+      <Route path="/forgot-password" element={<Auth portal="user" mode="forgot" />} />
+      <Route path="/reset-password" element={<Auth portal="user" mode="reset" />} />
       <Route path="/admin/login" element={<Auth portal="admin" mode="login" />} />
       <Route path="/admin/register" element={<Auth portal="admin" mode="register" />} />
       <Route path="*" element={<Navigate to={pathname.startsWith('/admin') ? '/admin/login' : '/login'} replace />} />
