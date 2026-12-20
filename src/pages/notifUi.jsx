@@ -17,6 +17,7 @@ export const TYPES = {
 }
 // Rows saved before types existed come back as "system": work out the real kind (and a title) from what they say
 const LEGACY = [
+  [/^Automation "/i, 'automation', 'Automation Executed'], // rows saved before types existed
   [/assigned you/i, 'task', 'Task Assigned'], [/marked done/i, 'task', 'Task Completed'], [/commented/i, 'task', 'New Comment'],
   [/sent you a message|new messages|mentioned you/i, 'chat', 'New Message'], [/new project/i, 'project', 'New Project'], [/added to the/i, 'team', 'Added to Team'],
 ]
