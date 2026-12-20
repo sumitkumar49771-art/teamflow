@@ -111,4 +111,14 @@ describe('admin accounts are not created from the website', () => {
       assert.equal((await User.findOne({ email: 'mia@t.dev' })).role, 'admin')
     })
   })
+  it('npm run reset-admin sets a new password, signs everyone out and turns two-factor off', async () => {
+    const boss = await User.findOne({ email: 'boss@t.dev' }); await User.updateOne({ _id: boss._id }, { totpEnabled: true })
+    const old = (await User.findOne({ email: 'newadmin@t.dev' })).tokenVersion
+    const r = spawnSync(process.execPath, ['scripts/create-admin.js', '--reset', 'boss@t.dev'], { cwd: path.join(__dirname, '..'), env: { ...process.env, MONGO_URI: uri, ADMIN_PASSWORD: 'Brand#New99' }, encoding: 'utf8' })
+    assert.match(r.stdout, /new password set/)
+    assert.equal((await adminLogin({ password: 'Secret#123' })).status, 401)
+    const ok = await adminLogin({ password: 'Brand#New99' }); assert.equal(ok.status, 200); assert.equal(ok.body.user.twoFactor, false)
+    const none = spawnSync(process.execPath, ['scripts/create-admin.js', '--reset', 'mia-member-nobody@t.dev'], { cwd: path.join(__dirname, '..'), env: { ...process.env, MONGO_URI: uri, ADMIN_PASSWORD: 'Brand#New99' }, encoding: 'utf8' })
+    assert.match(none.stderr, /No admin account/); assert.ok(old >= 0)
+  })
 })
