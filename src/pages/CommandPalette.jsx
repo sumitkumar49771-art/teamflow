@@ -9,7 +9,8 @@ import { useMe, addTask } from '../store'
 import { today, Avatar } from '../ui'
 
 export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent || '')
-export const openPalette = () => window.dispatchEvent(new Event('tf:palette'))
+// optional first text; the header search passes what you typed (onClick handlers pass an event, which is ignored)
+export const openPalette = (q) => window.dispatchEvent(new CustomEvent('tf:palette', { detail: { q: typeof q === 'string' ? q : '' } }))
 
 const PAGES = [
   ['/', 'Dashboard', 'Overview of everything', LayoutDashboard],
@@ -49,19 +50,19 @@ export default function CommandPalette() {
   const nav = useNavigate(); const dispatch = useDispatch(); const me = useMe()
   const tasks = useSelector((s) => s.tasks); const projects = useSelector((s) => s.projects); const team = useSelector((s) => s.team)
   const [open, setOpen] = useState(false); const [q, setQ] = useState(''); const [active, setActive] = useState(0)
-  const inputRef = useRef(null); const listRef = useRef(null)
+  const inputRef = useRef(null); const listRef = useRef(null); const first = useRef('')
 
   const close = useCallback(() => setOpen(false), [])
   const go = useCallback((to) => { setOpen(false); nav(to) }, [nav])
 
   useEffect(() => {
     const onKey = (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setOpen((o) => !o) } }
-    const onOpen = () => setOpen(true)
+    const onOpen = (e) => { first.current = e.detail?.q || ''; setOpen(true) }
     window.addEventListener('keydown', onKey); window.addEventListener('tf:palette', onOpen)
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('tf:palette', onOpen) }
   }, [])
 
-  useEffect(() => { if (open) { setQ(''); setActive(0); setTimeout(() => inputRef.current?.focus(), 0) } }, [open])
+  useEffect(() => { if (open) { setQ(first.current); first.current = ''; setActive(0); setTimeout(() => inputRef.current?.focus(), 0) } }, [open])
   useEffect(() => { setActive(0) }, [q])
 
   const items = useMemo(() => {

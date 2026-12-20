@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { Search, X } from 'lucide-react'
 import { isMac, openPalette } from './CommandPalette'
 
 // Header search box.
 //  - On the Tasks page it filters live while you type (debounced, written to ?q= in the URL).
-//  - On any other page, Enter jumps to Tasks with the query applied.
+//  - On any other page, Enter opens the full search (tasks, projects and team members) with what you typed.
 //  - "/" focuses it, Esc clears it, the X button clears it, and the Ctrl/Cmd+K badge opens the full search palette.
 // The ellipsis is written as \u2026 so it can never show up as garbled characters if a file is saved with the wrong encoding.
-const PLACEHOLDER = 'Search tasks\u2026'
+const PLACEHOLDER = 'Search projects, tasks, or team members\u2026'
+const TASKS_PLACEHOLDER = 'Search tasks\u2026' // on the Tasks page the box filters that list live
 const typing = (el) => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)
 
 export default function HeaderSearch() {
-  const nav = useNavigate()
   const { pathname } = useLocation()
   const [sp, setSp] = useSearchParams()
   const onTasks = pathname === '/tasks'
@@ -54,7 +54,8 @@ export default function HeaderSearch() {
   const submit = (e) => {
     e.preventDefault(); clearTimeout(timer.current)
     const v = value.trim()
-    if (onTasks) push(v); else nav(v ? `/tasks?q=${encodeURIComponent(v)}` : '/tasks')
+    if (onTasks) push(v)
+    else { openPalette(v); setValue('') }
     inputRef.current?.blur()
   }
 
@@ -74,7 +75,7 @@ export default function HeaderSearch() {
       className="flex min-w-0 flex-1 max-w-md items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm transition focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-100">
       <Search size={15} className="shrink-0 text-slate-400" aria-hidden="true" />
       <input ref={inputRef} type="search" value={value} onChange={change} onKeyDown={onKeyDown}
-        placeholder={PLACEHOLDER} aria-label="Search tasks" enterKeyHint="search" autoComplete="off" spellCheck={false}
+        placeholder={onTasks ? TASKS_PLACEHOLDER : PLACEHOLDER} aria-label={onTasks ? 'Search tasks' : 'Search projects, tasks or team members'} enterKeyHint="search" autoComplete="off" spellCheck={false}
         className="min-w-0 flex-1 bg-transparent text-slate-800 outline-none placeholder:text-slate-400 [&::-webkit-search-cancel-button]:hidden" />
       {value ? (
         <button type="button" onClick={clear} aria-label="Clear search"

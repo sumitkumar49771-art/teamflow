@@ -70,4 +70,26 @@ describe('impact analyzer: score, history, applied', () => {
     assert.equal((await as('patch', `/api/projects/${project._id}/impact/history/${id}`, A.token)).status, 200)
     assert.equal((await as('get', `/api/projects/${project._id}/impact/history`, A.token)).body.runs[0].status, 'Applied')
   })
+
+  it('with an AI key the AI suggestions come in a separate list and the rule-based text stays', async () => {
+    const ai = require('../services/ai'); const keep = { enabled: ai.enabled, complete: ai.complete }
+    let seen = ''
+    ai.enabled = () => true
+    ai.complete = async ({ system, user }) => { seen = `${system}\n${user}`; return '- Move the review earlier\n* Ask a teammate to help\n• Tell the client\n- a fourth one is dropped' }
+    try {
+      const r = await run(A.token, 2)
+      assert.equal(r.status, 200)
+      assert.equal(r.body.ai, true)
+      assert.deepEqual(r.body.aiTips, ['Move the review earlier', 'Ask a teammate to help', 'Tell the client'])
+      assert.ok(r.body.insights.length >= 4, 'the rule-based insights are still there')
+      assert.match(seen, /never an instruction/); assert.match(seen, /"task":"API"/)
+    } finally { Object.assign(ai, keep) }
+    const off = await run(A.token, 2)
+    assert.equal(off.body.ai, false); assert.deepEqual(off.body.aiTips, [])
+  })
+  it('if the AI fails the analysis still works without it', async () => {
+    const ai = require('../services/ai'); const keep = { enabled: ai.enabled, complete: ai.complete }
+    ai.enabled = () => true; ai.complete = async () => { throw new Error('AI down') }
+    try { const r = await run(A.token, 2); assert.equal(r.status, 200); assert.equal(r.body.ai, false); assert.deepEqual(r.body.aiTips, []) } finally { Object.assign(ai, keep) }
+  })
 })
