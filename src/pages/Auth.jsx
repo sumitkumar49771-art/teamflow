@@ -3,9 +3,9 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import {
   Mail, Lock, User, KeyRound, Eye, EyeOff, LogIn, UserPlus, AlertCircle, CheckCircle2, Loader2, ShieldCheck, ArrowLeft, Send,
-  Zap, Users, BarChart3, Check, Github,
+  Zap, Users, BarChart3, Check, Github, Crown, Settings as Cog, Heart,
 } from 'lucide-react'
-import { register, login, adminRegister, adminLogin, clearError, boot } from '../store'
+import { register, login, adminLogin, clearError, boot } from '../store'
 import { api, API_URL, setSession } from '../api'
 
 // One dark-purple look for every auth screen: sign in, sign up, forgot password, reset password (user and admin portals).
@@ -19,11 +19,14 @@ export const AUTH_CSS = `
 .au-field.bad { border-color: #f87171 }
 .au-card { background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 30px 80px -30px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.05) }
 .au-art { -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 84%, transparent), linear-gradient(to bottom, transparent, #000 26%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent, #000 14%, #000 84%, transparent), linear-gradient(to bottom, transparent, #000 26%); mask-composite: intersect }
+.au-card-admin { border-color: rgba(139,92,246,.6); box-shadow: 0 0 0 1px rgba(124,58,237,.25), 0 30px 90px -20px rgba(91,45,240,.55), inset 0 1px 0 rgba(255,255,255,.06) }
+.au-art-b { -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 84%, transparent), linear-gradient(to bottom, transparent, #000 26%, #000 88%, transparent); mask-image: linear-gradient(to right, transparent, #000 14%, #000 84%, transparent), linear-gradient(to bottom, transparent, #000 26%, #000 88%, transparent) }
 .au-in { animation: au-in .45s ease-out both }
 @keyframes au-in { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) { .au-in { animation: none } }
 .au input::placeholder { color: #8f89c9 }
 .au input:-webkit-autofill { -webkit-text-fill-color: #fff; -webkit-box-shadow: 0 0 0 40px #0c0a2e inset }
+.au .au-field input:focus-visible { outline: none } /* the field's own border shows the focus */
 .au :focus-visible { outline: 2px solid #c4b5fd; outline-offset: 2px }
 `
 
@@ -114,23 +117,45 @@ function Showcase({ mode }) {
   )
 }
 
+const ADMIN_CHIPS = [[ShieldCheck, 'Secure Access'], [BarChart3, 'Platform Control'], [Cog, 'System Management']]
+const AdminBadge = ({ small }) => <span className={`inline-flex items-center gap-2 rounded-full border border-violet-400/30 bg-violet-500/15 font-medium text-white ${small ? 'px-3 py-1 text-xs' : 'px-4 py-2 text-sm'}`}><Crown size={small ? 13 : 16} className="text-amber-300" /> Admin Panel</span>
+
+function AdminShowcase() {
+  return (
+    <section className="relative hidden flex-col overflow-hidden px-12 pb-6 pt-10 lg:flex" aria-label="About the admin panel">
+      <div className="flex items-center gap-4"><Logo size={64} /><Brand size="text-4xl" /><AdminBadge /></div>
+      <h2 className="mt-12 text-6xl font-bold leading-[1.05] tracking-tight xl:text-7xl">Admin <span className="au-title-acc">Access</span></h2>
+      <p className="mt-5 max-w-md text-2xl font-light leading-snug text-violet-100/85">Manage the entire TeamFlow platform with full control and insights.</p>
+      <ul className="mt-7 flex flex-wrap gap-3">
+        {ADMIN_CHIPS.map(([Icon, t]) => (
+          <li key={t} className="flex items-center gap-2.5 rounded-full border border-violet-400/25 bg-violet-500/10 px-5 py-3 text-[15px] text-white/90"><Icon size={19} className="text-violet-300" />{t}</li>
+        ))}
+      </ul>
+      <img src="/auth-admin.webp" alt="Admin shield in front of a TeamFlow analytics dashboard" width="890" height="417" className="au-art au-art-b pointer-events-none mt-auto w-full max-w-[880px] select-none object-contain object-bottom" style={{ marginLeft: '-2.5rem' }} />
+      <p className="mt-2 flex items-center gap-2 text-sm text-violet-100/80"><Heart size={16} className="fill-violet-500 text-violet-500" /> TeamFlow &bull; Admin Panel v1.0</p>
+    </section>
+  )
+}
+
 export default function Auth({ portal, mode: m }) {
   const admin = portal === 'admin'; const mode = m || 'login'
   const reg = mode === 'register', forgot = mode === 'forgot', reset = mode === 'reset'
   const dispatch = useDispatch(); const nav = useNavigate(); const [qs] = useSearchParams()
   const error = useSelector((s) => s.auth.error)
-  const [f, setF] = useState({ name: '', email: qs.get('email') || '', password: '', confirm: '', adminCode: '' })
+  const [f, setF] = useState({ name: '', email: qs.get('email') || '', password: '', confirm: '', code: '' })
   const [remember, setRemember] = useState(true)
   const [local, setLocal] = useState(''); const [note, setNote] = useState('')
-  const [providers, setProviders] = useState({}); const [show, setShow] = useState(false); const [showCode, setShowCode] = useState(false); const [busy, setBusy] = useState(false)
+  const [providers, setProviders] = useState({}); const [show, setShow] = useState(false); const [twofa, setTwofa] = useState(false); const [busy, setBusy] = useState(false)
   useEffect(() => { dispatch(clearError()); setLocal(''); setNote('') }, [portal, mode, dispatch])
   useEffect(() => { // back from Google/GitHub: the server has set the login cookie, so ask it who we are; or show why it failed
     if (qs.get('oauth') === '1') { setSession(true); dispatch(boot()); nav('/login', { replace: true }) }
     else if (qs.get('oauth_error')) { setLocal(qs.get('oauth_error')); nav(window.location.pathname, { replace: true }) }
   }, [qs, dispatch, nav])
   useEffect(() => { if (!admin && (mode === 'login' || mode === 'register')) api.get('/auth/providers').then((r) => setProviders(r.data)).catch(() => setProviders({})) }, [admin, mode])
+  useEffect(() => { if (/authenticator app/i.test(error || '')) setTwofa(true) }, [error]) // the server says this admin has two-factor on: show the code box
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
-  const base = admin ? '/admin' : ''
+  const adminLP = admin && mode === 'login'
+  const fromAdmin = qs.get('from') === 'admin'
   const run = (p) => { setBusy(true); p.finally(() => setBusy(false)) }
 
   const submit = (e) => {
@@ -148,17 +173,17 @@ export default function Auth({ portal, mode: m }) {
         .then(() => nav('/login', { replace: true, state: { reset: true } }))
         .catch((er) => setLocal(er.response?.data?.message || 'Could not reset the password. Please try again.')).finally(() => setBusy(false))
     }
-    if (!reg) return run(dispatch((admin ? adminLogin : login)({ email, password: f.password, remember })))
+    if (!reg) return run(dispatch((admin ? adminLogin : login)({ email, password: f.password, remember, ...(admin && twofa && f.code.trim() ? { code: f.code.trim() } : {}) })))
     if (f.name.trim().length < 2) return setLocal('Enter your full name')
     if (f.password.length < 6) return setLocal('Password must be at least 6 characters')
     if (f.password !== f.confirm) return setLocal('Passwords do not match')
     const body = { name: f.name.trim(), email, password: f.password }
-    run(dispatch(admin ? adminRegister({ ...body, adminCode: f.adminCode }) : register(body)))
+    run(dispatch(register(body)))
   }
 
   const eye = (s, fn, what) => <button type="button" onClick={() => fn((v) => !v)} aria-label={`${s ? 'Hide' : 'Show'} ${what}`} className="text-violet-200/80 transition hover:text-white">{s ? <EyeOff size={19} /> : <Eye size={19} />}</button>
   const pwType = show ? 'text' : 'password'
-  const title = forgot ? 'Forgot password' : reset ? 'Reset password' : reg ? (admin ? 'Create admin account' : 'Create account') : (admin ? 'Admin sign in' : 'Sign in to continue')
+  const title = forgot ? 'Forgot password' : reset ? 'Reset password' : reg ? 'Create account' : 'Sign in to continue'
   const flash = !reg && !forgot && !reset && window.history.state?.usr?.reset
   const badLink = reset && (!qs.get('token') || !qs.get('email'))
 
@@ -169,23 +194,30 @@ export default function Auth({ portal, mode: m }) {
       {/* phones and tablets: the big left side shrinks to a brand header */}
       <header className="flex items-center justify-between gap-3 px-6 pt-[max(1.5rem,env(safe-area-inset-top))] lg:hidden">
         <div className="flex items-center gap-3"><Logo size={44} /><div><Brand size="text-2xl" /><p className="hidden text-xs text-violet-100/75 min-[460px]:block">Build &bull; Collaborate &bull; Achieve</p></div></div>
-        <HomeLink />
+        {adminLP ? <AdminBadge small /> : <HomeLink />}
       </header>
 
-      <Showcase mode={mode} />
+      {adminLP ? <AdminShowcase /> : <Showcase mode={mode} />}
 
       <main className="relative flex items-center justify-center px-4 py-8 sm:px-8 lg:px-12">
-        <div className="absolute right-8 top-8 hidden lg:block"><HomeLink /></div>
-        <form key={`${portal}-${mode}`} onSubmit={submit} noValidate={false} className="au-card au-in w-full max-w-[470px] rounded-[28px] px-6 py-8 sm:px-10 sm:py-10">
-          <div className="mb-7 text-center">
-            <div className="hidden lg:block"><div className="mb-3 flex justify-center"><Logo size={64} /></div><Brand size="text-4xl" /></div>
-            <h1 className="text-xl lg:mt-3 font-normal text-white/95">{title}</h1>
-            {admin && !forgot && !reset && <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-violet-500/20 px-3 py-1 text-xs text-violet-200"><ShieldCheck size={13} /> Restricted area for administrators</p>}
-          </div>
+        {!adminLP && <div className="absolute right-8 top-8 hidden lg:block"><HomeLink /></div>}
+        <form key={`${portal}-${mode}`} onSubmit={submit} className={`au-card au-in w-full max-w-[470px] rounded-[28px] px-6 py-8 sm:px-10 sm:py-10 ${adminLP ? 'au-card-admin' : ''}`}>
+          {adminLP ? (
+            <div className="mb-7 text-center">
+              <Crown size={56} strokeWidth={1.6} className="mx-auto mb-2 fill-violet-500/40 text-violet-300" aria-hidden="true" />
+              <h1 className="text-4xl font-bold tracking-tight">Admin <span className="au-title-acc">Login</span></h1>
+              <p className="mt-2 text-[15px] text-violet-100/85">Sign in to access the admin dashboard</p>
+            </div>
+          ) : (
+            <div className="mb-7 text-center">
+              <div className="hidden lg:block"><div className="mb-3 flex justify-center"><Logo size={64} /></div><Brand size="text-4xl" /></div>
+              <h1 className="text-xl font-normal text-white/95 lg:mt-3">{title}</h1>
+            </div>
+          )}
 
-          {!forgot && !reset && (
+          {mode === 'login' && !admin && (
             <div role="tablist" aria-label="Account type" className="mb-6 grid grid-cols-2 gap-1 rounded-xl bg-black/25 p-1 text-sm">
-              {[[false, 'Member', reg ? '/register' : '/login'], [true, 'Admin', reg ? '/admin/register' : '/admin/login']].map(([a, t, to]) => (
+              {[[false, 'Member', '/login'], [true, 'Admin', '/admin/login']].map(([a, t, to]) => (
                 <Link key={t} to={to} role="tab" aria-selected={admin === a} className={`rounded-lg py-2 text-center font-medium transition ${admin === a ? 'au-grad text-white shadow' : 'text-violet-200/80 hover:text-white'}`}>{t}</Link>
               ))}
             </div>
@@ -196,18 +228,24 @@ export default function Auth({ portal, mode: m }) {
 
           {reg && <div className="mb-4"><Label id="au-name">Full name</Label><Field id="au-name" icon={User} value={f.name} onChange={set('name')} placeholder="Your full name" autoComplete="name" required /></div>}
           <div className="mb-4">
-            <Label id="au-email">Email address</Label>
-            <Field id="au-email" icon={Mail} type="email" value={f.email} onChange={set('email')} placeholder="Enter your email address" autoComplete="email" readOnly={reset && !!qs.get('email')} required />
+            <Label id="au-email">{adminLP ? 'Admin email address' : 'Email address'}</Label>
+            <Field id="au-email" icon={Mail} type="email" value={f.email} onChange={set('email')} placeholder={adminLP ? 'Enter admin email address' : 'Enter your email address'} autoComplete="email" readOnly={reset && !!qs.get('email')} required />
           </div>
           {!forgot && (
             <div className="mb-4">
               <Label id="au-pw">{reset ? 'New password' : 'Password'}</Label>
-              <Field id="au-pw" icon={Lock} type={pwType} value={f.password} onChange={set('password')} placeholder={reset ? 'Enter a new password' : 'Enter your password'} autoComplete={reg || reset ? 'new-password' : 'current-password'} right={eye(show, setShow, 'password')} required />
+              <Field id="au-pw" icon={Lock} type={pwType} value={f.password} onChange={set('password')} placeholder={reset ? 'Enter a new password' : adminLP ? 'Enter password' : 'Enter your password'} autoComplete={reg || reset ? 'new-password' : 'current-password'} right={eye(show, setShow, 'password')} required />
               {(reg || reset) && f.password && <Strength pw={f.password} />}
             </div>
           )}
           {(reg || reset) && <div className="mb-4"><Label id="au-cf">Confirm password</Label><Field id="au-cf" icon={Lock} type={pwType} value={f.confirm} onChange={set('confirm')} placeholder="Repeat password" autoComplete="new-password" bad={!!f.confirm && f.confirm !== f.password} required /></div>}
-          {reg && admin && <div className="mb-4"><Label id="au-code">Admin code</Label><Field id="au-code" icon={KeyRound} type={showCode ? 'text' : 'password'} value={f.adminCode} onChange={set('adminCode')} placeholder="Enter admin code" autoComplete="off" right={eye(showCode, setShowCode, 'admin code')} required /></div>}
+          {adminLP && twofa && (
+            <div className="mb-4">
+              <Label id="au-2fa">Authentication code</Label>
+              <Field id="au-2fa" icon={KeyRound} inputMode="numeric" value={f.code} onChange={set('code')} placeholder="6-digit code or recovery code" autoComplete="one-time-code" autoFocus maxLength={24} />
+              <p className="mt-1.5 text-xs text-violet-200/70">Open your authenticator app. Lost your phone? Use one of your recovery codes.</p>
+            </div>
+          )}
 
           {mode === 'login' && (
             <div className="mb-5 flex items-center justify-between gap-3 text-sm">
@@ -216,11 +254,11 @@ export default function Auth({ portal, mode: m }) {
                 <span className="grid h-5 w-5 place-items-center rounded-md border border-violet-400/60 bg-black/20 text-white transition peer-checked:border-transparent peer-checked:bg-violet-600 peer-focus-visible:ring-2 peer-focus-visible:ring-violet-300"><Check size={14} strokeWidth={3} className={remember ? 'opacity-100' : 'opacity-0'} /></span>
                 Remember me
               </label>
-              <Link to="/forgot-password" className="font-medium text-violet-300 hover:text-violet-200">Forgot password?</Link>
+              <Link to={admin ? '/forgot-password?from=admin' : '/forgot-password'} className="font-medium text-violet-300 hover:text-violet-200">Forgot password?</Link>
             </div>
           )}
 
-          {(local || error) && <Alert>{local || error}</Alert>}
+          {(local || error) && (!local && twofa && /authenticator app/i.test(error) ? <Alert ok>{error}</Alert> : <Alert>{local || error}</Alert>)}
           {note && <Alert ok>{note}</Alert>}
 
           <button disabled={busy || badLink} className="au-grad inline-flex w-full items-center justify-center gap-2.5 rounded-xl px-4 py-3.5 text-base font-semibold text-white shadow-lg shadow-violet-900/40 transition hover:brightness-110 active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-60">
@@ -229,10 +267,19 @@ export default function Auth({ portal, mode: m }) {
 
           {!admin && (mode === 'login' || reg) && <Social list={providers} />}
 
+          {adminLP && (
+            <>
+              <div className="my-5 flex items-center gap-3 text-sm text-violet-200/70"><i className="h-px flex-1 bg-violet-400/20" />or<i className="h-px flex-1 bg-violet-400/20" /></div>
+              <button type="button" aria-expanded={twofa} onClick={() => setTwofa((v) => !v)} className="au-field flex w-full items-center justify-center gap-2.5 rounded-xl px-4 py-3 text-[15px] font-medium text-white transition hover:border-violet-300"><ShieldCheck size={19} className="text-violet-300" /> Use Two-Factor Authentication</button>
+            </>
+          )}
+
           <p className="mt-6 text-center text-sm text-violet-100/80">
-            {forgot || reset
-              ? <Link to="/login" className="inline-flex items-center gap-1.5 font-semibold text-violet-300 hover:text-violet-200"><ArrowLeft size={15} /> Back to sign in</Link>
-              : <>{reg ? 'Already have an account? ' : "Don't have an account? "}<Link className="font-semibold text-violet-300 hover:text-violet-200" to={`${base}${reg ? '/login' : '/register'}`}>{reg ? 'Sign in' : 'Sign Up'}</Link></>}
+            {adminLP
+              ? <Link to="/" className="inline-flex items-center gap-2 font-medium text-violet-300 hover:text-violet-200"><ArrowLeft size={16} /> Back to Home</Link>
+              : forgot || reset
+              ? <Link to={fromAdmin ? '/admin/login' : '/login'} className="inline-flex items-center gap-1.5 font-semibold text-violet-300 hover:text-violet-200"><ArrowLeft size={15} /> Back to sign in</Link>
+              : <>{reg ? 'Already have an account? ' : "Don't have an account? "}<Link className="font-semibold text-violet-300 hover:text-violet-200" to={reg ? "/login" : "/register"}>{reg ? 'Sign in' : 'Sign Up'}</Link></>}
           </p>
         </form>
       </main>

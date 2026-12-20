@@ -4,6 +4,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "create-admin": "node scripts/create-admin.js",
     "dev": "nodemon server.js",
     "test": "node --test --test-timeout=180000 tests/*.test.js"
   },

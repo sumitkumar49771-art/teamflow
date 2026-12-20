@@ -1,3 +1,4 @@
+process.env.ALLOW_ADMIN_SIGNUP = 'true' // admin sign-up route exists only for tests
 // Pure maths first (fixed clock, no database), then the API with a real database: visibility, filters, exports.
 process.env.JWT_SECRET = 'test-secret'; process.env.NODE_ENV = 'test'; process.env.ADMIN_CODE = 'test-admin-code'
 for (const k of ['GEMINI_API_KEY', 'CLOUDINARY_URL', 'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET']) process.env[k] = ''

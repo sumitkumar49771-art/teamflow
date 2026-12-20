@@ -1,3 +1,4 @@
+process.env.ALLOW_ADMIN_SIGNUP = 'true' // admin sign-up route exists only for tests
 // Audit Trail with a real database: who sees what (admin / project owner / employee), old and new values,
 // filters, the chart, security events, CSV + PDF export, and "nothing secret, nothing editable".
 process.env.JWT_SECRET = 'a-long-random-test-secret-0123456789abcdef'

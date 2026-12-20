@@ -1,3 +1,4 @@
+process.env.ALLOW_ADMIN_SIGNUP = 'true' // admin sign-up route exists only for tests
 // End-to-end: real server + database + sockets. Covers types, filtering, real-time push, read/delete sync, preferences and the scheduled alerts.
 process.env.JWT_SECRET = 'test-secret'
 process.env.NODE_ENV = 'test'

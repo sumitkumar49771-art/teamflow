@@ -1,5 +1,6 @@
 const crypto = require('crypto')
 const User = require('../models/User')
+const totp = require('../utils/totp')
 const LoginLog = require('../models/LoginLog')
 const { log: audit, safeEmail } = require('../utils/audit')
 const { asyncHandler, httpError, signToken, setSession, clearSession, CSRF_HEADER, CSRF_VALUE } = require('../utils/http')
@@ -51,7 +52,9 @@ exports.login = asyncHandler(async (req, res) => {
   await record(req, user); send(res, user, 200, req.body.remember !== false)
 })
 
-// ---- admin portal (separate signup guarded by ADMIN_CODE) ----
+// ---- admin portal ----
+// Admin accounts are NOT created from the website. The first one comes from `npm run create-admin` (backend/scripts), later ones from an
+// admin promoting a member on the Users page. This sign-up route exists only for local development and tests (see routes/index.js).
 exports.adminRegister = asyncHandler(async (req, res) => {
   if (!process.env.ADMIN_CODE) throw httpError(503, 'Admin signup is disabled. Set ADMIN_CODE in backend/.env and restart the server.')
   if (locked(req.ip)) throw httpError(429, 'Too many failed attempts. Try again in 15 minutes.')
@@ -61,11 +64,26 @@ exports.adminRegister = asyncHandler(async (req, res) => {
   const user = await User.create({ name, email, password, role: 'admin', title: 'Admin' })
   await record(req, user, 'signup'); send(res, user, 201)
 })
+// the answer when an admin with two-factor on has sent the right password but no code yet; the website then shows the code box
+const NEED_CODE = 'Enter the 6-digit code from your authenticator app.'
+// a TOTP code (works once) or one of the recovery codes (each works once)
+async function secondFactorOk(user, code) {
+  const c = String(code || '').trim()
+  const step = totp.verify(totp.open(user.totpSecret), c, user.totpLastStep)
+  if (step) { const r = await User.updateOne({ _id: user._id, $or: [{ totpLastStep: { $lt: step } }, { totpLastStep: null }] }, { totpLastStep: step }); return r.modifiedCount === 1 }
+  const h = totp.hashCode(c)
+  if ((user.recoveryHashes || []).includes(h)) return (await User.updateOne({ _id: user._id, recoveryHashes: h }, { $pull: { recoveryHashes: h } })).modifiedCount === 1
+  return false
+}
 exports.adminLogin = asyncHandler(async (req, res) => {
   if (locked(req.ip)) { await blocked(req, req.body.email); throw httpError(429, 'Too many failed attempts. Try again in 15 minutes.') }
-  const user = await User.findOne({ email: req.body.email }).select('+password')
+  const user = await User.findOne({ email: req.body.email }).select('+password +totpSecret +totpLastStep +recoveryHashes')
   if (!user || !(await user.matches(req.body.password))) { fail(req.ip); await failed(req, req.body.email, 'Admin login'); throw httpError(401, 'Wrong email or password') }
-  if (user.role !== 'admin') throw httpError(403, 'This is not an admin account. Please use the User login.')
+  if (user.role !== 'admin') { fail(req.ip); await failed(req, req.body.email, 'Member tried the admin login'); throw httpError(403, 'This is not an admin account. Please use the Member login.') }
+  if (user.totpEnabled) {
+    if (!String(req.body.code || '').trim()) throw httpError(401, NEED_CODE)
+    if (!(await secondFactorOk(user, req.body.code))) { fail(req.ip); await failed(req, req.body.email, 'Wrong two-factor code'); throw httpError(401, 'Wrong authentication code. Try the next code, or use a recovery code.') }
+  }
   fails.delete(req.ip); await record(req, user); send(res, user, 200, req.body.remember !== false)
 })
 exports.me = (req, res) => res.json({ user: req.user })
@@ -174,4 +192,34 @@ exports.oauthCallback = asyncHandler(async (req, res) => {
   await record(req, user, isNew ? 'signup' : 'login')
   setSession(res, signToken(user.id, user.tokenVersion), true)
   back(res, { oauth: '1' })
+})
+
+// ---- two-factor authentication for admins: set up, switch on (shows recovery codes once), switch off ----
+exports.twoFactorSetup = asyncHandler(async (req, res) => {
+  if (req.user.totpEnabled) throw httpError(409, 'Two-factor authentication is already on.')
+  const secret = totp.newSecret()
+  await User.updateOne({ _id: req.user._id }, { totpSecret: totp.seal(secret) })
+  res.json({ secret, otpauth: totp.otpauth(req.user.email, secret) })
+})
+exports.twoFactorEnable = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id).select('+totpSecret')
+  if (user.totpEnabled) throw httpError(409, 'Two-factor authentication is already on.')
+  if (!user.totpSecret) throw httpError(400, 'Start the setup first.')
+  const step = totp.verify(totp.open(user.totpSecret), req.body.code, 0)
+  if (!step) throw httpError(400, 'That code is not right. Check the code in your app and try again.')
+  const codes = totp.newRecoveryCodes()
+  await User.updateOne({ _id: user._id }, { totpEnabled: true, totpLastStep: step, recoveryHashes: codes.map(totp.hashCode) })
+  await audit(req, { user, action: 'Two-factor turned on', module: 'Security', details: deviceOf(req.headers['user-agent']) })
+  res.json({ recoveryCodes: codes })
+})
+exports.twoFactorDisable = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id).select('+password +totpSecret +totpLastStep +recoveryHashes')
+  if (!user.totpEnabled) throw httpError(409, 'Two-factor authentication is not on.')
+  const key = `2fa-off|${req.ip}|${user.id}`
+  if (locked(key)) throw httpError(429, 'Too many attempts. Try again in 15 minutes.')
+  if (!(await user.matches(req.body.password)) || !(await secondFactorOk(user, req.body.code))) { fail(key); throw httpError(401, 'Wrong password or code.') }
+  fails.delete(key)
+  await User.updateOne({ _id: user._id }, { totpEnabled: false, $unset: { totpSecret: 1, totpLastStep: 1, recoveryHashes: 1 } })
+  await audit(req, { user, action: 'Two-factor turned off', module: 'Security', details: deviceOf(req.headers['user-agent']) })
+  res.json({ message: 'Two-factor authentication is off.' })
 })

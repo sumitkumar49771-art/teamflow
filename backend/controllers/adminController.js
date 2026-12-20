@@ -67,10 +67,10 @@ exports.auditCsv = h(async (req, res) => {
 
 // checks that read the server settings. Nothing secret is sent: only pass or fail and a hint
 function checks() {
-  const jwt = String(process.env.JWT_SECRET || ''), code = String(process.env.ADMIN_CODE || '')
+  const jwt = String(process.env.JWT_SECRET || '')
   return [
     { id: 'jwt', label: 'Login secret is long and random', ok: jwt.length >= 32, hint: 'JWT_SECRET should be at least 32 characters.' },
-    { id: 'admin', label: 'Admin sign-up is protected by a strong code', ok: code.length >= 12, hint: 'Set ADMIN_CODE to at least 12 characters, or the admin sign-up stays off.' },
+    { id: 'admin', label: 'Public admin sign-up is closed', ok: process.env.ALLOW_ADMIN_SIGNUP !== 'true' || process.env.NODE_ENV === 'production', hint: 'Remove ALLOW_ADMIN_SIGNUP from the server settings. Admins are created with npm run create-admin.' },
     { id: 'https', label: 'Login cookie is HTTPS-only (production mode)', ok: process.env.NODE_ENV === 'production', hint: 'Set NODE_ENV=production on the server.' },
     { id: 'cors', label: 'Allowed website address is set', ok: !!process.env.CLIENT_URL, hint: 'Set CLIENT_URL to your website address.' },
     { id: 'db', label: 'Database is connected', ok: mongoose.connection.readyState === 1, hint: 'The server cannot reach MongoDB.' },

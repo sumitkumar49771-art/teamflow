@@ -1,3 +1,4 @@
+process.env.ALLOW_ADMIN_SIGNUP = 'true' // admin sign-up route exists only for tests
 const { describe, it, before, after } = require('node:test')
 const assert = require('node:assert/strict')
 const http = require('node:http')

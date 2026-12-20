@@ -49,7 +49,13 @@ npm install
 npm run dev               # http://localhost:5173
 ```
 
-Create an account on the sign-up page. To create an **admin**, use the Admin sign-up and enter your `ADMIN_CODE`.
+Create a member account on the sign-up page. **Admins are not created from the website.** Make the first admin from the `backend` folder:
+
+```bash
+npm run create-admin -- "Your Name" you@company.com   # asks for the password (hidden)
+```
+
+To use your live database, put its `MONGO_URI` in `backend/.env` first (or set it in the shell). Later admins: an admin opens **Users** and changes a member's role. Admins can switch on two-factor sign-in (authenticator app + recovery codes) in **Settings**.
 
 ## Environment variables (`backend/.env`)
 
@@ -57,7 +63,6 @@ Create an account on the sign-up page. To create an **admin**, use the Admin sig
 | --- | --- | --- |
 | `MONGO_URI` | yes | MongoDB connection string |
 | `JWT_SECRET` | yes | Long random string that signs login tokens |
-| `ADMIN_CODE` | for admin sign-up | Secret code to create an admin account |
 | `CLIENT_URL` | yes | Allowed website address(es), comma separated |
 | `PORT` | no | Default 5000 |
 | `GEMINI_API_KEY`, `AI_MODEL` | no | AI assistant (without a key it uses rule-based answers) |
