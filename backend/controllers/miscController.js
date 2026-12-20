@@ -9,16 +9,34 @@ const { getIo } = require('../services/notify')
 const cloud = require('../services/cloudinary')
 const { STATUS } = require('../utils/schemas')
 
+const { TYPES } = require('../services/notify')
+const push = (userId, event, payload) => { const io = getIo(); if (io) io.to(`user:${userId}`).emit(event, payload) } // keeps the person's other tabs and devices in step
+
 exports.notifications = asyncHandler(async (req, res) => {
-  const [items, unread] = await Promise.all([Notification.find({ user: req.user._id }).sort('-createdAt').limit(100), Notification.countDocuments({ user: req.user._id, read: false })]) // the true unread number, not just those in the latest 100
+  const type = TYPES.includes(req.query.type) ? req.query.type : null
+  const filter = { user: req.user._id, ...(type && { type }) }
+  const [items, unread] = await Promise.all([Notification.find(filter).sort('-createdAt').limit(100), Notification.countDocuments({ user: req.user._id, read: false })]) // the true unread number, not just those in the latest 100
   res.json({ notifications: items, unread })
 })
 exports.readOne = asyncHandler(async (req, res) => {
   const n = await Notification.findOneAndUpdate({ _id: req.params.id, user: req.user._id }, { read: true }, { returnDocument: 'after' })
-  if (!n) throw httpError(404, 'Notification not found'); res.json({ notification: n })
+  if (!n) throw httpError(404, 'Notification not found')
+  push(req.user.id, 'notification:read', { id: n.id }); res.json({ notification: n })
 })
-exports.readAll = asyncHandler(async (req, res) => { await Notification.updateMany({ user: req.user._id, read: false }, { read: true }); res.json({ message: 'All marked read' }) })
-exports.clearAll = asyncHandler(async (req, res) => { await Notification.deleteMany({ user: req.user._id }); res.json({ message: 'Cleared' }) })
+exports.readAll = asyncHandler(async (req, res) => { await Notification.updateMany({ user: req.user._id, read: false }, { read: true }); push(req.user.id, 'notification:read', { all: true }); res.json({ message: 'All marked read' }) })
+exports.removeOne = asyncHandler(async (req, res) => {
+  const n = await Notification.findOneAndDelete({ _id: req.params.id, user: req.user._id })
+  if (!n) throw httpError(404, 'Notification not found')
+  push(req.user.id, 'notification:deleted', { id: n.id }); res.json({ message: 'Deleted' })
+})
+exports.clearAll = asyncHandler(async (req, res) => { await Notification.deleteMany({ user: req.user._id }); push(req.user.id, 'notification:deleted', { all: true }); res.json({ message: 'Cleared' }) })
+const prefsOf = (u) => Object.fromEntries(TYPES.map((t) => [t, u?.notifPrefs?.[t] !== false]))
+exports.getPrefs = asyncHandler(async (req, res) => res.json({ preferences: prefsOf(await User.findById(req.user._id).select('notifPrefs').lean()) }))
+exports.setPrefs = asyncHandler(async (req, res) => {
+  const set = Object.fromEntries(Object.entries(req.body).filter(([k, v]) => TYPES.includes(k) && typeof v === 'boolean').map(([k, v]) => [`notifPrefs.${k}`, v]))
+  const u = await User.findByIdAndUpdate(req.user._id, { $set: set }, { returnDocument: 'after' }).select('notifPrefs').lean()
+  res.json({ preferences: prefsOf(u) })
+})
 
 exports.channels = asyncHandler(async (req, res) => res.json(await channelsFor(req.user)))
 exports.messages = asyncHandler(async (req, res) => {

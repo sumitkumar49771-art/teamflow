@@ -23,8 +23,9 @@ const AdminLogins = named(() => import('./pages/AdminPages'), 'AdminLogins')
 const AdminSecurity = named(() => import('./pages/AdminSecurity'), 'AdminSecurity')
 const AuditTrail = lazy(() => import('./pages/AuditTrail'))
 const AdminSystem = named(() => import('./pages/AdminSecurity'), 'AdminSystem')
-const Notifications = named(() => import('./pages/Insights'), 'Notifications')
-const Analytics = named(() => import('./pages/Insights'), 'Analytics')
+const Notifications = lazy(() => import('./pages/Notifications'))
+const AdminAnalytics = named(() => import('./pages/Insights'), 'Analytics') // the admin portal keeps its own workspace-wide view
+const Analytics = lazy(() => import('./pages/Analytics'))
 const Brain = lazy(() => import('./pages/Brain'))
 const Predictor = lazy(() => import('./pages/Predictor'))
 const Impact = lazy(() => import('./pages/Impact'))
@@ -77,7 +78,7 @@ function Routing({ me, pathname }) {
         <Route path="system" element={<AdminSystem />} />
         <Route path="projects" element={<AdminProjects />} />
         <Route path="tasks" element={<AdminTasks />} />
-        <Route path="analytics" element={<Analytics />} />
+        <Route path="analytics" element={<AdminAnalytics />} />
         <Route path="chat" element={<AdminChat />} />
         <Route path="brain" element={<Brain />} />
         <Route path="predictor" element={<Predictor />} />

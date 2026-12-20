@@ -156,7 +156,7 @@ describe('preview', () => {
     const { url } = await newProject('Preview 2')
     const bad = (await prev(url, g([['t', 'task_created'], ['n', 'notify', { message: '', user: '' }]], [['t', 'out', 'n']]))).data
     assert.equal(bad.ready, false); assert.match(bad.problem, /write a message/); assert.equal(bad.steps[1].status, 'warn')
-    const loop = (await prev(url, g([['t', 'webhook'], ['l', 'loop', { mode: 'list', source: 'trigger.body.items' }], ['d', 'database', { table: 'x', data: '{\"i\":\"{{item}}\"}' }]], [['t', 'out', 'l'], ['l', 'each', 'd']]))).data
+    const loop = (await prev(url, g([['t', 'webhook'], ['l', 'loop', { mode: 'list', source: 'trigger.body.items' }], ['d', 'database', { table: 'x', data: '{"i":"{{item}}"}' }]], [['t', 'out', 'l'], ['l', 'each', 'd']]))).data
     assert.match(loop.steps[1].message, /repeat 3 time/); assert.equal(loop.steps.length, 3)
     assert.equal((await prev(url, g([['t', 'webhook']]), member)).code, 403); assert.equal((await prev(url, g([['a', 'notify']]))).code, 400)
   })

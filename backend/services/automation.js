@@ -21,9 +21,9 @@ async function legacy(task, actor) {
       // people who left the project get nothing
       if (r.taskTitle && team.includes(String(r.assignee))) {
         await Task.create({ title: r.taskTitle, project: project._id, assignee: r.assignee, createdBy: actor._id, dueDate: new Date(Date.now() + r.dueDays * 864e5) })
-        await notify([r.assignee], `Automation "${r.name}": you were assigned "${r.taskTitle}"`, '/tasks')
+        await notify([r.assignee], `Automation "${r.name}": you were assigned "${r.taskTitle}"`, '/tasks', null, { type: 'automation', title: 'Automation Executed' })
       }
-      if (r.message && team.includes(String(r.notifyUser))) await notify([r.notifyUser], `${r.message} ("${task.title}" is done)`, '/tasks')
+      if (r.message && team.includes(String(r.notifyUser))) await notify([r.notifyUser], `${r.message} ("${task.title}" is done)`, '/tasks', null, { type: 'automation', title: 'Automation Executed' })
       await Workflow.updateOne({ _id: r._id }, { $inc: { runs: 1 } })
     }
   } catch (e) { console.error('Automation failed:', e.message) } // never block the task update itself

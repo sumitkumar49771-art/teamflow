@@ -42,13 +42,13 @@ const EXEC = {
     const title = G.render(c.title, ctx).trim().slice(0, 200); if (!title) throw new Error('The task title is empty')
     const to = who(c.assignee, ctx, env); if (!onTeam(env, to)) throw new Error('The person is not on this project')
     const t = await Task.create({ title, description: G.render(c.description, ctx).slice(0, 1000), project: env.project._id, assignee: to, createdBy: env.actorId, priority: c.priority || 'Medium', dueDate: new Date(Date.now() + (Number(c.dueDays) || 0) * 864e5) })
-    await notify([to], `Automation "${env.wf.name}": you were assigned "${title}"`, '/tasks')
+    await notify([to], `Automation "${env.wf.name}": you were assigned "${title}"`, '/tasks', null, { type: 'automation', title: 'Automation Executed' })
     return { message: `Created the task "${title}"`, ctx: { ...ctx, newTask: { id: t.id, title } } }
   },
   async notify(c, ctx, env) {
     const text = G.render(c.message, ctx).trim().slice(0, 200); if (!text) throw new Error('The message is empty')
     const to = who(c.user, ctx, env); if (!onTeam(env, to)) throw new Error('The person is not on this project')
-    await notify([to], text, '/tasks')
+    await notify([to], text, '/tasks', null, { type: 'automation', title: 'Automation Executed' })
     return { message: `Notified someone: ${text.slice(0, 60)}` }
   },
   async assign(c, ctx, env) {
@@ -56,7 +56,7 @@ const EXEC = {
     const t = await taskOf(ctx, env); if (!t) return { message: 'Test run: the sample has no real task, so nobody was assigned' }
     const person = await User.findById(to).select('name email').lean()
     t.assignee = to; await t.save()
-    await notify([to], `Automation "${env.wf.name}": you were assigned "${t.title}"`, '/tasks')
+    await notify([to], `Automation "${env.wf.name}": you were assigned "${t.title}"`, '/tasks', null, { type: 'automation', title: 'Automation Executed' })
     return { message: `Assigned "${t.title}" to ${person?.name || 'someone'}`, ctx: { ...ctx, task: { ...ctx.task, assignee: { id: String(to), name: person?.name || '', email: person?.email || '' } } } }
   },
   async task_status(c, ctx, env) {

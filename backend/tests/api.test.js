@@ -366,7 +366,7 @@ describe('chat (REST + Socket.io)', () => {
     const tagged = async (u) => (await as('get', '/api/notifications', u.token)).body.notifications.filter((n) => /mentioned you/.test(n.text))
     await as('post', '/api/chat/messages', O.token).send({ channel: room, text: 'hi @tag member please look' })
     await as('post', '/api/chat/messages', O.token).send({ channel: room, text: 'cc @Tag Outsider @Tag Owner' })
-    const n = await tagged(M); assert.equal(n.length, 1); assert.match(n[0].text, /Tag Owner mentioned you in \"Tag project\"/); assert.equal(n[0].link, `/chat?room=${room}`)
+    const n = await tagged(M); assert.equal(n.length, 1); assert.match(n[0].text, /Tag Owner mentioned you in "Tag project"/); assert.equal(n[0].link, `/chat?room=${room}`)
     assert.equal((await tagged(X)).length, 0); assert.equal((await tagged(O)).length, 0)
   })
   it('shared files: photos and documents of this chat only (no voice notes), team only', async () => {

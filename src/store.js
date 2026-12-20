@@ -15,7 +15,7 @@ const nTask = (t) => ({
   priority: t.priority, col: t.status, due: day(t.dueDate), doneAt: day(t.completedAt) || undefined,
   created: t.createdAt || '', updated: t.updatedAt || '', createdBy: t.createdBy?._id || t.createdBy || '',
 })
-const nNotif = (n) => ({ id: n._id, text: n.text, time: n.createdAt, read: n.read, link: n.link || '' })
+const nNotif = (n) => ({ id: n._id, text: n.text, title: n.title || '', type: n.type || 'system', time: n.createdAt, read: n.read, link: n.link || '' })
 const toTask = (f) => ({ description: f.desc || undefined, title: f.title, project: f.project || null, assignee: f.assignee || null, priority: f.priority, status: f.col, dueDate: f.due || null })
 const toProject = (f) => ({ name: f.name, description: f.desc || '', status: f.status, dueDate: f.due || null, members: (f.members || []).map((m) => m.id) })
 
@@ -70,6 +70,9 @@ export const setPassword = T('auth/password', async (b) => {
 export const deleteAccount = T('auth/delete', async (_a, dispatch) => { await api.delete('/users/me'); dispatch(logout()) })
 export const markAllRead = T('notifs/readAll', async () => { await api.patch('/notifications/read-all') })
 export const clearNotifications = T('notifs/clear', async () => { await api.delete('/notifications') })
+export const deleteNotification = T('notifs/delete', async (id) => { await api.delete(`/notifications/${id}`); return id })
+export const loadNotifPrefs = T('notifs/prefsLoad', async () => (await api.get('/notifications/preferences')).data.preferences)
+export const saveNotifPrefs = T('notifs/prefsSave', async (changes) => (await api.patch('/notifications/preferences', changes)).data.preferences)
 export const loadOlder = T('chat/older', async ({ channel, before }) => (await api.get('/chat/messages', { params: { channel, before } })).data.messages)
 export const loadMessages = T('chat/load', async (channel) => (await api.get('/chat/messages', { params: { channel } })).data.messages)
 export const sendMessage = T('chat/send', async ({ channel, text, replyTo }) => (await api.post('/chat/messages', { channel, text, ...(replyTo ? { replyTo: replyTo.id } : {}) })).data.message)
@@ -122,7 +125,9 @@ export const startSession = () => (dispatch) => {
     'chat:cleared': (p) => dispatch(chatSlice.actions.clearChannel(p)),
     'presence:init': (ids) => dispatch(onlineSlice.actions.setOnline(ids)),
     presence: (p) => dispatch(onlineSlice.actions.presence(p)),
-    notification: (n) => dispatch(notifSlice.actions.addNotification(nNotif(n))),
+    notification: (n) => { const x = nNotif(n); dispatch(notifSlice.actions.addNotification(x)); dispatch(uiSlice.actions.notify(`🔔 ${x.title ? `${x.title}: ` : ''}${x.text}`.slice(0, 110))) },
+    'notification:read': (p) => dispatch(notifSlice.actions.syncRead(p)),
+    'notification:deleted': (p) => dispatch(notifSlice.actions.syncDeleted(p)),
   })
 }
 export const logout = () => (dispatch) => { signingOut = api.post('/auth/logout').catch(() => {}); setSession(false); disconnectSocket(); dispatch({ type: 'session/clear' }) }
@@ -177,11 +182,14 @@ const notifSlice = createSlice({
   reducers: {
     addNotification: (s, { payload }) => { if (!s.items.some((n) => n.id === payload.id)) s.items.unshift(payload) },
     localRead: (s, { payload }) => { const n = s.items.find((x) => x.id === payload); if (n) n.read = true },
+    syncRead: (s, { payload }) => { s.items.forEach((n) => { if (payload.all || n.id === payload.id) n.read = true }) },
+    syncDeleted: (s, { payload }) => { s.items = payload.all ? [] : s.items.filter((n) => n.id !== payload.id) },
   },
   extraReducers: (b) => b
     .addCase(loadAll.fulfilled, (s, { payload }) => { s.items = payload.notifications })
     .addCase(markAllRead.fulfilled, (s) => { s.items.forEach((n) => { n.read = true }) })
-    .addCase(clearNotifications.fulfilled, (s) => { s.items = [] }),
+    .addCase(clearNotifications.fulfilled, (s) => { s.items = [] })
+    .addCase(deleteNotification.fulfilled, (s, { payload }) => { s.items = s.items.filter((n) => n.id !== payload) }),
 })
 const union = (a = [], b = []) => [...new Set([...a, ...b])]
 // ticks only ever grow, so a late or repeated update can never take a tick away
@@ -236,7 +244,7 @@ const onlineSlice = createSlice({
 const OK = {
   'tasks/add': 'Task created', 'projects/add': 'Project created', 'tasks/update': 'Task saved', 'projects/update': 'Project saved', 'projects/leave': 'You left the project',
   'tasks/remove': 'Task deleted', 'projects/remove': 'Project deleted', 'auth/profile': 'Profile updated', 'auth/password': 'Password changed',
-  'chat/delete': 'Message deleted', 'team/role': 'Role updated', 'team/remove': 'Member removed', 'notifs/clear': 'Notifications cleared', 'notifs/readAll': 'All caught up',
+  'chat/delete': 'Message deleted', 'team/role': 'Role updated', 'team/remove': 'Member removed', 'notifs/clear': 'Notifications cleared', 'notifs/readAll': 'All caught up', 'notifs/delete': 'Notification deleted', 'notifs/prefsSave': 'Preferences saved',
 }
 const uiSlice = createSlice({
   name: 'ui', initialState: { toast: null, notice: null },

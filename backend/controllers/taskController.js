@@ -65,7 +65,7 @@ exports.create = asyncHandler(async (req, res) => {
   await checkAssignee(p, req.body.assignee, req.user)
   const t = new Task({ ...req.body, status: undefined, createdBy: req.user._id })
   setStatus(t, req.body.status || 'To Do'); await t.save()
-  await notify([t.assignee], `${req.user.name} assigned you "${t.title}"`, '/tasks', req.user.id)
+  await notify([t.assignee], `${req.user.name} assigned you "${t.title}"`, '/tasks', req.user.id, { type: 'task', title: 'Task Assigned' })
   await automation.created(t, req.user)
   res.status(201).json({ task: await load(t.id) })
 })
@@ -85,7 +85,7 @@ exports.update = asyncHandler(async (req, res) => {
   if (t.isModified('dueDate')) t.reminded = [] // a new deadline gets its own reminders
   await t.save()
   await automation.run(t, req.user, from)
-  if (b.assignee && String(b.assignee) !== prev) await notify([b.assignee], `${req.user.name} assigned you "${t.title}"`, '/tasks', req.user.id)
+  if (b.assignee && String(b.assignee) !== prev) await notify([b.assignee], `${req.user.name} assigned you "${t.title}"`, '/tasks', req.user.id, { type: 'task', title: 'Task Assigned' })
   res.json({ task: await load(t.id) })
 })
 exports.move = asyncHandler(async (req, res) => {
@@ -94,7 +94,7 @@ exports.move = asyncHandler(async (req, res) => {
   if (t.status !== req.body.status) setStatus(t, req.body.status)
   await t.save()
   await automation.run(t, req.user, from)
-  if (t.status === 'Done') await notify([t.createdBy], `"${t.title}" was marked Done`, '/tasks', req.user.id)
+  if (t.status === 'Done') await notify([t.createdBy], `"${t.title}" was marked Done`, '/tasks', req.user.id, { type: 'task', title: 'Task Completed' })
   res.json({ task: await load(t.id) })
 })
 exports.remove = asyncHandler(async (req, res) => {
@@ -106,7 +106,7 @@ exports.addComment = asyncHandler(async (req, res) => {
   await mustSee(req.params.id, req.user)
   const t = await mustFind(req.params.id)
   const c = await (await Comment.create({ task: t._id, author: req.user._id, text: req.body.text })).populate('author', 'name')
-  await notify([t.assignee, t.createdBy], `${req.user.name} commented on "${t.title}"`, '/tasks', req.user.id)
+  await notify([t.assignee, t.createdBy], `${req.user.name} commented on "${t.title}"`, '/tasks', req.user.id, { type: 'task', title: 'New Comment' })
   res.status(201).json({ comment: c })
 })
 exports.comments = asyncHandler(async (req, res) => {

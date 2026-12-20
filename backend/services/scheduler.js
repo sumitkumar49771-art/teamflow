@@ -5,8 +5,9 @@ const WorkflowJob = require('../models/WorkflowJob')
 const engine = require('./engine')
 const G = require('../utils/graph')
 const snapshots = require('../utils/riskSnapshots')
+const alerts = require('./alerts')
 
-let busy = false, timer = null, snappedAt = 0, dueAt = 0
+let busy = false, timer = null, snappedAt = 0, dueAt = 0, alertAt = 0
 async function tick() {
   if (busy) return; busy = true
   try {
@@ -15,6 +16,8 @@ async function tick() {
     if (now - snappedAt >= 3600e3) await snapshots.recordAll().then(() => { snappedAt = +now }).catch((e) => console.error('Saving risk scores failed:', e.message))
     // tasks whose deadline came near (once a minute is plenty for "N days before")
     if (now - dueAt >= 60e3) { dueAt = +now; await engine.dueScan(now).catch((e) => console.error('Deadline check failed:', e.message)) }
+    // high-risk and deadline notifications (every 10 minutes; each one is sent only once)
+    if (now - alertAt >= 10 * 60e3) { alertAt = +now; await alerts.riskScan(+now).catch((e) => console.error('Risk alerts failed:', e.message)); await alerts.deadlineScan(+now).catch((e) => console.error('Deadline reminders failed:', e.message)) }
     for (const wf of await Workflow.find({ enabled: true, triggerType: 'schedule', nextRunAt: { $lte: now } }).limit(50)) {
       const cfg = G.graphOf(wf).nodes.find((n) => n.type === 'schedule')?.config || {}
       // claim by the old nextRunAt, so two servers never run the same schedule twice

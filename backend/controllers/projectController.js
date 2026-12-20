@@ -59,8 +59,8 @@ exports.list = asyncHandler(async (req, res) => {
 })
 exports.create = asyncHandler(async (req, res) => {
   const p = await Project.create({ ...req.body, members: await cleanMembers(req.body.members, req.user._id), owner: req.user._id })
-  await notify(p.members.map(String), `You were added to the "${p.name}" team`, '/chat', req.user.id)
-  await notify((await User.distinct('_id', { role: 'admin' })).map(String), `New project "${p.name}" created`, `/projects`, req.user.id)
+  await notify(p.members.map(String), `You were added to the "${p.name}" team`, '/chat', req.user.id, { type: 'team', title: 'Added to Team' })
+  await notify((await User.distinct('_id', { role: 'admin' })).map(String), `New project "${p.name}" created`, `/projects`, req.user.id, { type: 'project', title: 'New Project' })
   await engine.onProjectCreated(p, req.user) // "New project" automations of the owner's other projects (never throws)
   res.status(201).json({ project: (await withProgress([await find(p.id)]))[0] })
 })
@@ -78,7 +78,7 @@ exports.update = asyncHandler(async (req, res) => {
   Object.assign(p, rest)
   if (members) p.members = await cleanMembers(members, p.owner?._id)
   await p.save(); await p.populate('members', 'name email')
-  await notify(p.members.map((m) => String(m._id)).filter((x) => !before.includes(x)), `You were added to the "${p.name}" team`, '/chat', req.user.id)
+  await notify(p.members.map((m) => String(m._id)).filter((x) => !before.includes(x)), `You were added to the "${p.name}" team`, '/chat', req.user.id, { type: 'team', title: 'Added to Team' })
   res.json({ project: (await withProgress([p]))[0] })
 })
 exports.remove = asyncHandler(async (req, res) => {

@@ -7,6 +7,11 @@ const schema = new mongoose.Schema({
   role: { type: String, enum: ['admin', 'member'], default: 'member' },
   title: { type: String, default: 'Member' },
   avatar: String,
+  // which kinds of notification this person wants (all on by default); read by services/notify.js
+  notifPrefs: {
+    task: { type: Boolean, default: true }, team: { type: Boolean, default: true }, risk: { type: Boolean, default: true },
+    project: { type: Boolean, default: true }, automation: { type: Boolean, default: true }, chat: { type: Boolean, default: true }, system: { type: Boolean, default: true },
+  },
   tokenVersion: { type: Number, default: 0 }, // goes up on a password change: older sign-ins stop working
 }, { timestamps: true })
 schema.pre('save', async function () {

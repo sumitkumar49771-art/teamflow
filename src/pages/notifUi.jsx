@@ -1,19 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import { Bell, Check, CheckCheck, ChevronRight, UserCheck, CheckCircle2, MessageSquare, FolderPlus } from 'lucide-react'
+import { Bell, Check, CheckCheck, ChevronRight, CheckCircle2, MessageSquare, FolderClock, Users, TriangleAlert, Zap, Info } from 'lucide-react'
 import { markRead, markAllRead } from '../store'
 import { fmt, useLeaving } from '../ui'
 
-// The backend only sends text + link, so the kind of notification is read from the text.
-const KINDS = [
-  [/assigned you/i, { label: 'Assigned', icon: UserCheck, tone: 'bg-indigo-100 text-indigo-600' }],
-  [/marked done/i, { label: 'Completed', icon: CheckCircle2, tone: 'bg-emerald-100 text-emerald-600' }],
-  [/sent you a message/i, { label: 'Message', icon: MessageSquare, tone: 'bg-amber-100 text-amber-600' }],
-  [/commented/i, { label: 'Comment', icon: MessageSquare, tone: 'bg-sky-100 text-sky-600' }],
-  [/new project/i, { label: 'Project', icon: FolderPlus, tone: 'bg-violet-100 text-violet-600' }],
+// The six kinds of notification the server sends (plus "system"). `tone` colours the small icon in the bell menu; the full page uses `solid` + `chip`.
+export const TYPES = {
+  task: { label: 'Task', title: 'Task Update', icon: CheckCircle2, tone: 'bg-indigo-100 text-indigo-600', solid: 'from-indigo-500 to-violet-600 shadow-violet-500/40', chip: 'bg-violet-500/15 text-violet-600 dark:text-violet-300' },
+  team: { label: 'Team', title: 'Team Update', icon: Users, tone: 'bg-emerald-100 text-emerald-600', solid: 'from-green-500 to-emerald-600 shadow-emerald-500/40', chip: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' },
+  risk: { label: 'Risk', title: 'Project Risk Alert', icon: TriangleAlert, tone: 'bg-amber-100 text-amber-600', solid: 'from-orange-400 to-orange-600 shadow-orange-500/40', chip: 'bg-orange-500/15 text-orange-600 dark:text-orange-300' },
+  project: { label: 'Project', title: 'Project Update', icon: FolderClock, tone: 'bg-sky-100 text-sky-600', solid: 'from-blue-500 to-blue-700 shadow-blue-500/40', chip: 'bg-blue-500/15 text-blue-600 dark:text-blue-300' },
+  automation: { label: 'Automation', title: 'Automation Executed', icon: Zap, tone: 'bg-teal-100 text-teal-600', solid: 'from-teal-400 to-emerald-500 shadow-teal-500/40', chip: 'bg-teal-500/15 text-teal-600 dark:text-teal-300' },
+  chat: { label: 'Chat', title: 'New Message', icon: MessageSquare, tone: 'bg-fuchsia-100 text-fuchsia-600', solid: 'from-purple-500 to-fuchsia-600 shadow-fuchsia-500/40', chip: 'bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-300' },
+  system: { label: 'System', title: 'System Alert', icon: Info, tone: 'bg-slate-100 text-slate-500', solid: 'from-slate-500 to-slate-700 shadow-slate-500/30', chip: 'bg-slate-500/15 text-slate-600 dark:text-slate-300' },
+}
+// Rows saved before types existed come back as "system": work out the real kind (and a title) from what they say
+const LEGACY = [
+  [/assigned you/i, 'task', 'Task Assigned'], [/marked done/i, 'task', 'Task Completed'], [/commented/i, 'task', 'New Comment'],
+  [/sent you a message|new messages|mentioned you/i, 'chat', 'New Message'], [/new project/i, 'project', 'New Project'], [/added to the/i, 'team', 'Added to Team'],
 ]
-export const kind = (n) => (KINDS.find(([re]) => re.test(n.text)) || [0, { label: 'Update', icon: Bell, tone: 'bg-slate-100 text-slate-500' }])[1]
+export const typeOf = (n) => { if (n.type && n.type !== 'system') return n.type; return LEGACY.find(([re]) => re.test(n.text))?.[1] || 'system' }
+export const titleOf = (n) => n.title || LEGACY.find(([re]) => re.test(n.text))?.[2] || TYPES[typeOf(n)].title
+export const kind = (n) => { const t = TYPES[typeOf(n)]; return { label: t.label, icon: t.icon, tone: t.tone } }
 
 // where a click should take the person; task notifications open that exact task (even if it's someone else's)
 export const target = (n) => {
@@ -25,8 +34,8 @@ export const target = (n) => {
 export const ago = (d) => {
   const m = Math.floor((Date.now() - new Date(d)) / 60000)
   if (m < 1) return 'Just now'
-  if (m < 60) return `${m}m ago`
-  if (m < 1440) return `${Math.floor(m / 60)}h ago`
+  if (m < 60) return `${m} min ago`
+  if (m < 1440) return `${Math.floor(m / 60)} hr ago`
   if (m < 2880) return 'Yesterday'
   return fmt(d)
 }

@@ -11,6 +11,7 @@ const projects = require('../controllers/projectController')
 const tasks = require('../controllers/taskController')
 const misc = require('../controllers/miscController')
 const aiC = require('../controllers/aiController')
+const analytics = require('../controllers/analyticsController')
 const adminC = require('../controllers/adminController')
 const { audited } = require('../utils/audit')
 const Project = require('../models/Project'), Task = require('../models/Task'), User = require('../models/User'), Knowledge = require('../models/Knowledge')
@@ -83,7 +84,8 @@ taskR.post('/:id/attachments', upload.single('file'), tasks.attach)
 
 const notifR = r(); notifR.use(protect)
 notifR.get('/', misc.notifications); notifR.patch('/read-all', misc.readAll)
-notifR.delete('/', misc.clearAll); notifR.patch('/:id/read', misc.readOne)
+notifR.route('/preferences').get(misc.getPrefs).patch(misc.setPrefs)
+notifR.delete('/', misc.clearAll); notifR.patch('/:id/read', misc.readOne); notifR.delete('/:id', misc.removeOne)
 
 const chatR = r(); chatR.use(protect)
 const adminOnly = (req, _res, next) => (req.user.role === 'admin' ? next() : next(httpError(403, 'Admins only')))
@@ -103,6 +105,7 @@ chatR.post('/messages/:id/reactions', validate(s.reaction), misc.reactMessage)
 
 const anaR = r(); anaR.use(protect)
 anaR.get('/me', misc.myProgress)
+anaR.get('/overview', analytics.overview); anaR.get('/export', analytics.exportReport); anaR.post('/ai-summary', aiLimit, analytics.aiSummary) // the Analytics page: real numbers, scoped to what the person may see
 anaR.get('/summary', authorize('admin'), misc.summary)
 anaR.get('/risk-history', risk.history)
 

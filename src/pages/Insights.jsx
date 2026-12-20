@@ -1,55 +1,9 @@
-import { useState } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
-import { CheckCheck, Trash2, BellRing, ListChecks, CircleCheck, Percent, Hourglass, FolderOpen } from 'lucide-react'
+import { useSelector } from 'react-redux'
+import { ListChecks, CircleCheck, Percent, Hourglass, FolderOpen } from 'lucide-react'
 import { BarChart, Bar, AreaChart, Area, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
-import { markAllRead, clearNotifications, COLS, useMe } from '../store'
-import { btn2, ask, weekly, progressOf, today } from '../ui'
-import { NotifRow, dayLabel } from './notifUi'
+import { COLS, useMe } from '../store'
+import { weekly, progressOf, today } from '../ui'
 import { TeamPerformancePanel } from './Performance'
-
-export function Notifications() {
-  const dispatch = useDispatch(); const items = useSelector((s) => s.notifications.items)
-  const [tab, setTab] = useState('all')
-  const unread = items.filter((n) => !n.read).length
-  const list = tab === 'unread' ? items.filter((n) => !n.read) : items
-  const groups = []
-  list.forEach((n) => { const g = dayLabel(n.time); const last = groups[groups.length - 1]; if (last?.g === g) last.rows.push(n); else groups.push({ g, rows: [n] }) })
-  const off = 'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent'
-  return (
-    <>
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2.5 text-2xl font-bold">Notifications {unread > 0 && <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-600">{unread} new</span>}</h1>
-          <p className="mt-1 text-sm text-slate-500">Updates on your tasks and projects. Click any one to jump straight to it.</p>
-        </div>
-        <div className="flex gap-2">
-          <button className={`${btn2} ${off}`} disabled={unread === 0} onClick={() => dispatch(markAllRead())}><CheckCheck size={15} /> Mark all read</button>
-          <button className={`${btn2} ${off} hover:text-red-600`} disabled={items.length === 0} onClick={async () => (await ask('All of your notifications will be removed.', { title: 'Clear notifications?', confirmLabel: 'Clear all' })) && dispatch(clearNotifications())}><Trash2 size={15} /> Clear all</button>
-        </div>
-      </div>
-      <div className="mb-4 inline-flex gap-1 rounded-xl bg-slate-200/60 p-1 text-sm">
-        {[['all', 'All', items.length], ['unread', 'Unread', unread]].map(([k, l, c]) => (
-          <button key={k} onClick={() => setTab(k)} className={`flex items-center gap-1.5 rounded-lg px-4 py-1.5 font-medium transition ${tab === k ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
-            {l}<span className={`rounded-full px-1.5 text-[10px] ${tab === k ? 'bg-indigo-100' : 'bg-slate-200'}`}>{c}</span></button>))}
-      </div>
-      <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white">
-        {list.length === 0 && (
-          <div className="px-6 py-16 text-center">
-            <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-indigo-50 text-indigo-500"><BellRing size={26} /></div>
-            <p className="font-semibold text-slate-700">{tab === 'unread' ? 'No unread notifications' : "You're all caught up"}</p>
-            <p className="mt-1 text-sm text-slate-400">{tab === 'unread' ? 'Everything has been read.' : 'New task assignments, comments and project updates will show up here.'}</p>
-          </div>
-        )}
-        {groups.map(({ g, rows }) => (
-          <section key={g}>
-            <p className="border-b border-t border-slate-100 bg-slate-50/80 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400 first:border-t-0">{g}</p>
-            <div className="divide-y divide-slate-100">{rows.map((n) => <NotifRow key={n.id} n={n} />)}</div>
-          </section>
-        ))}
-      </div>
-    </>
-  )
-}
 
 const pc = { High: '#ef4444', Medium: '#f59e0b', Low: '#10b981' }
 const colTone = { 'To Do': '#94a3b8', 'In Progress': '#38bdf8', Review: '#a78bfa', Done: '#34d399' }

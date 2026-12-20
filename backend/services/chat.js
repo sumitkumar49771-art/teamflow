@@ -102,7 +102,7 @@ async function notifyDm(user, channel) {
     const toAdmin = !!(await User.exists({ _id: other, role: 'admin' }))
     const link = `${toAdmin ? '/admin' : ''}/chat?with=${user.id}`
     if (await Notification.exists({ user: other, link, read: false })) return
-    await notify([other], `${user.name} sent you a message`, link, user.id)
+    await notify([other], `${user.name} sent you a message`, link, user.id, { type: 'chat', title: 'New Message' })
   } catch (e) { console.error('DM notification failed:', e.message) }
 }
 // Same idea for a project chat: one unread "new messages" notification per person until they open it.
@@ -116,7 +116,7 @@ async function notifyProject(user, channel) {
     const todo = others.filter((id) => !already.has(id))
     if (!todo.length) return
     const p = await Project.findById(projectId).select('name').lean()
-    await notify(todo, `New messages in "${p?.name || 'your project'}" chat`, link, user.id)
+    await notify(todo, `New messages in "${p?.name || 'your project'}" chat`, link, user.id, { type: 'chat', title: 'New Message' })
   } catch (e) { console.error('Project chat notification failed:', e.message) }
 }
 exports.shapeReactions = (m) => (m.reactions || []).filter((r) => r.users.length).map((r) => ({ emoji: r.emoji, users: r.users.map(String) }))
@@ -141,7 +141,7 @@ async function notifyMentions(user, channel, text) {
     const tagged = (await exports.projectMembers(projectId)).filter((m) => m.id !== user.id && lower.includes(`@${m.name.toLowerCase()}`)).map((m) => m.id)
     if (!tagged.length) return
     const p = await Project.findById(projectId).select('name').lean()
-    await notify(tagged, `${user.name} mentioned you in \"${p?.name || 'your project'}\" chat`, `/chat?room=${channel}`, user.id)
+    await notify(tagged, `${user.name} mentioned you in "${p?.name || 'your project'}" chat`, `/chat?room=${channel}`, user.id, { type: 'chat', title: 'You were mentioned' })
   } catch (e) { console.error('Mention notification failed:', e.message) }
 }
 exports.saveMessage = async (user, channel, text, attachment, replyToId) => {
