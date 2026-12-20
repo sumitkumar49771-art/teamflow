@@ -25,3 +25,8 @@ Thumbs.db
 .vscode/
 .idea/
 *.log
+
+# old copies and backups kept next to the project: never part of it
+/teamflow-backup/
+/teamflow-deploy-*/
+/teamflow-team-update/
