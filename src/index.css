@@ -35,16 +35,16 @@
   --st-late-bg: linear-gradient(135deg, #fff1f2, #ffffff); --st-late-bd: #fbd5da; --st-late-hint: #e11d48;
 }
 html.dark {
-  --pj-page: #0b1120; --pj-fg: #f1f5fb; --pj-fg2: #dae3f2; --pj-mute: #b3c0d9; --pj-dim: #8191b3;
-  --pj-panel: rgba(17, 26, 46, .82); --pj-card: #111a2e; --pj-field: #0e1628; --pj-modal: #101a2e; --pj-tile: #101a2e;
-  --pj-btn: #15213a; --pj-btnh: #1c2b4c; --pj-line: rgba(96, 165, 250, .22); --pj-hair: rgba(255, 255, 255, .09);
+  --pj-page: #0b0e14; --pj-fg: #eef2f9; --pj-fg2: #d6deea; --pj-mute: #9aa5b8; --pj-dim: #7b879c;
+  --pj-panel: rgba(18, 23, 34, .85); --pj-card: #121722; --pj-field: #0e121a; --pj-modal: #121722; --pj-tile: #121722;
+  --pj-btn: #181e2b; --pj-btnh: #1e2534; --pj-line: rgba(96, 165, 250, .22); --pj-hair: rgba(255, 255, 255, .09);
   --pj-soft: rgba(255, 255, 255, .045); --pj-soft2: rgba(255, 255, 255, .09);
   --pj-acc: #60a5fa; --pj-link: #93c5fd; --pj-link2: #bfdbfe;
-  --pj-cardbg: linear-gradient(160deg, #14203a, #0f1830); --pj-chart-text: #b3c0d9; --pj-chart-grid: rgba(255, 255, 255, .08); --pj-donut-track: rgba(255, 255, 255, .08);
-  --st-total-bg: linear-gradient(135deg, #12213f, #0e1a33); --st-total-bd: #27447f; --st-total-hint: #4ade80;
-  --st-active-bg: linear-gradient(135deg, #0d2b30, #0b2029); --st-active-bd: #157a63; --st-active-hint: #4ade80;
-  --st-done-bg: linear-gradient(135deg, #2b2019, #211a1d); --st-done-bd: #8f4f20; --st-done-hint: #fbbf24;
-  --st-late-bg: linear-gradient(135deg, #2f1220, #25101b); --st-late-bd: #9f2f55; --st-late-hint: #fb7185;
+  --pj-cardbg: linear-gradient(160deg, #151b27, #111621); --pj-chart-text: #9aa5b8; --pj-chart-grid: rgba(255, 255, 255, .08); --pj-donut-track: rgba(255, 255, 255, .08);
+  --st-total-bg: linear-gradient(135deg, #131a28, #121722); --st-total-bd: #26324a; --st-total-hint: #4ade80;
+  --st-active-bg: linear-gradient(135deg, #12201f, #121722); --st-active-bd: #1f3a36; --st-active-hint: #4ade80;
+  --st-done-bg: linear-gradient(135deg, #211c16, #121722); --st-done-bd: #3b2f20; --st-done-hint: #fbbf24;
+  --st-late-bg: linear-gradient(135deg, #21151a, #121722); --st-late-bd: #3d2430; --st-late-hint: #fb7185;
 }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; overflow-x: clip; }
 body { font-family: Inter, system-ui, sans-serif; background: #f4f7fb; color: #0f172a; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; -webkit-font-smoothing: antialiased; }
@@ -52,9 +52,9 @@ button, a, [role="button"] { touch-action: manipulation; }
 /* iOS zooms into inputs under 16px; keep them readable on phones */
 @media (max-width: 767px) { input, select, textarea { font-size: 16px !important } }
 * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
-html.dark { color-scheme: dark; background: #0b1120 }
-html.dark body { background: #0b1120; color: #e6edf8 }
-html.dark * { scrollbar-color: #2f3f63 transparent }
+html.dark { color-scheme: dark; background: #0b0e14 }
+html.dark body { background: #0b0e14; color: #e8edf5 }
+html.dark * { scrollbar-color: #2f3a4f transparent }
 
 /* ---- feedback motion: only answers to something the person did or is waiting for ---- */
 @keyframes toast-in { from { opacity: 0; transform: translateY(12px) scale(.98) } to { opacity: 1; transform: none } }
@@ -97,11 +97,7 @@ body::before {
     radial-gradient(90% 50% at 50% -10%, rgba(37,99,235,.07), transparent 70%),
     linear-gradient(180deg, #f6f8fc 0%, #f3f6fb 100%);
 }
-html.dark body::before {
-  background:
-    radial-gradient(90% 50% at 50% -10%, rgba(37,99,235,.16), transparent 70%),
-    linear-gradient(180deg, #0b1120 0%, #0a101f 100%);
-}
+html.dark body::before { background: linear-gradient(180deg, #0c0f16 0%, #0b0e14 100%) }
 @media (min-width: 768px) {
   /* leave room for the sidebar on desktop so the circles sit in the content area */
   body::before { left: 14rem }
@@ -265,7 +261,7 @@ textarea { resize: none }
 
 /* dark mode: real dark colours (src/dark.css for the colour classes, the --pj-* tokens for Projects / Tasks / Team). No page-wide colour filter any more. */
 .skeleton { background: linear-gradient(90deg, #e8edf6 25%, #f5f8fd 50%, #e8edf6 75%); background-size: 200% 100% }
-html.dark .skeleton { background: linear-gradient(90deg, #16213a 25%, #1d2b4a 50%, #16213a 75%); background-size: 200% 100% }
+html.dark .skeleton { background: linear-gradient(90deg, #181e2b 25%, #222a3b 50%, #181e2b 75%); background-size: 200% 100% }
 .typing i { background: #94a3b8 }
 /* Light mode cards: a hairline border and a soft layered shadow instead of a heavy drop shadow */
 html:not(.dark) :is(.bg-white, .bg-pj-card, .bg-pj-panel):is(.rounded-xl, .rounded-2xl, .rounded-3xl):not(button, a, input, select, textarea, span, i) {
@@ -281,7 +277,7 @@ html:not(.dark) body { -webkit-font-smoothing: antialiased }
 /* Sidebar (member app and admin panel): clean white in light mode, deep navy in dark mode, one blue accent */
 aside.drawer { transition: background-color var(--t-base) var(--ease), border-color var(--t-base) var(--ease) }
 html:not(.dark) aside.drawer { background-color: #ffffff; border-right: 1px solid #e3e9f3; box-shadow: 4px 0 24px -16px rgba(15, 23, 42, .18); color: #475569 }
-html.dark aside.drawer { background-color: #0d1527; border-right: 1px solid rgba(148, 163, 184, .13); box-shadow: none }
+html.dark aside.drawer { background-color: #0d1118; border-right: 1px solid rgba(148, 163, 184, .13); box-shadow: none }
 html:not(.dark) aside.drawer :is(.text-white, .text-slate-100, .text-slate-200) { color: #0f172a }
 html:not(.dark) aside.drawer .text-slate-300 { color: #475569 }
 html:not(.dark) aside.drawer :is(.text-slate-400, .text-slate-500) { color: #64748b }
@@ -297,23 +293,31 @@ aside.drawer .text-amber-400 { color: #2563eb }
 html.dark aside.drawer .text-amber-400 { color: #60a5fa }
 /* the little tip card in the sidebar */
 html:not(.dark) aside[aria-label="Tip"] { background-image: linear-gradient(180deg, #eef4ff, #f3f0ff); border-color: #d5e2fb }
+/* stat tiles on Tasks and Team: a quiet tint and a hairline border instead of a loud gradient */
+html.dark :is([class*="from-blue-600/25"], [class*="from-emerald-600/25"], [class*="from-amber-600/25"], [class*="from-red-600/25"]) { --tw-gradient-from: rgba(255, 255, 255, .02); border-color: #26324a }
+html.dark [class*="from-emerald-600/25"] { --tw-gradient-from: rgba(16, 185, 129, .08); border-color: #1f3a36 }
+html.dark [class*="from-amber-600/25"] { --tw-gradient-from: rgba(245, 158, 11, .08); border-color: #3b2f20 }
+html.dark [class*="from-red-600/25"] { --tw-gradient-from: rgba(239, 68, 68, .09); border-color: #3d2430 }
+html.dark [class*="from-blue-600/25"] { --tw-gradient-from: rgba(59, 130, 246, .09) }
+html.dark aside[aria-label="Tip"] { background-image: none; background-color: #121722; border-color: #232b3b }
+html.dark :is(.shadow-sm, .shadow-md, .shadow-lg, .shadow-xl):is([class*="shadow-indigo"], [class*="shadow-blue"], [class*="shadow-violet"], [class*="shadow-emerald"], [class*="shadow-amber"], [class*="shadow-red"]) { --tw-shadow-color: rgba(0, 0, 0, .4) }
 html.dark .lift:hover { border-color: #2c4a8a; box-shadow: 0 14px 30px -12px rgba(0, 0, 0, .55) }
 html.dark input, html.dark select, html.dark textarea { color-scheme: dark }
-html.dark ::placeholder { color: #6b7a9b }
+html.dark ::placeholder { color: #6b768b }
 html.dark ::selection { background: rgba(96, 165, 250, .32) }
-html.dark select option { background: #0e1628; color: #dae3f2 }
-html.dark hr { border-color: #22304d }
-html.dark .bg-\[\#f6f7fb\]\/85 { background-color: rgba(11, 17, 32, .85) }
-html.dark .bg-\[\#f6f7fb\] { background-color: #0b1120 }
-html.dark .ring-\[\#f6f7fb\] { --tw-ring-color: #0b1120 }
+html.dark select option { background: #0e121a; color: #d6deea }
+html.dark hr { border-color: #232b3b }
+html.dark .bg-\[\#f6f7fb\]\/85 { background-color: rgba(11, 14, 20, .85) }
+html.dark .bg-\[\#f6f7fb\] { background-color: #0b0e14 }
+html.dark .ring-\[\#f6f7fb\] { --tw-ring-color: #0b0e14 }
 /* charts (Recharts) and SVG rings that carry light colours as attributes */
-html.dark .recharts-cartesian-grid line, html.dark .recharts-polar-grid-concentric-polygon { stroke: #22304d }
-html.dark .recharts-cartesian-axis-line, html.dark .recharts-cartesian-axis-tick-line { stroke: #2f3f63 }
-html.dark .recharts-cartesian-axis-tick-value, html.dark .recharts-text:not(.recharts-label) { fill: #93a3c2 }
-html.dark .recharts-default-tooltip { background-color: #16213a !important; border-color: #2f3f63 !important }
-html.dark .recharts-tooltip-label, html.dark .recharts-tooltip-item { color: #dae3f2 !important }
-html.dark .recharts-legend-item-text { color: #b3c0d9 !important }
-html.dark circle[stroke="#e2e8f0"] { stroke: #22304d }
+html.dark .recharts-cartesian-grid line, html.dark .recharts-polar-grid-concentric-polygon { stroke: #232b3b }
+html.dark .recharts-cartesian-axis-line, html.dark .recharts-cartesian-axis-tick-line { stroke: #2f3a4f }
+html.dark .recharts-cartesian-axis-tick-value, html.dark .recharts-text:not(.recharts-label) { fill: #8e9ab0 }
+html.dark .recharts-default-tooltip { background-color: #181e2b !important; border-color: #2f3a4f !important }
+html.dark .recharts-tooltip-label, html.dark .recharts-tooltip-item { color: #d6deea !important }
+html.dark .recharts-legend-item-text { color: #9aa5b8 !important }
+html.dark circle[stroke="#e2e8f0"] { stroke: #232b3b }
 
 /* ================= Projects, My Tasks, Team: follow the light / dark switch =================
    The global dark mode is a colour filter on <html>. These pages carry their own dark colours (the tokens above),
@@ -324,16 +328,16 @@ html.dark circle[stroke="#e2e8f0"] { stroke: #22304d }
 .pj-page .skeleton { background: linear-gradient(90deg, var(--pj-soft) 25%, var(--pj-soft2) 50%, var(--pj-soft) 75%); background-size: 200% 100% }
 .pj-page ::selection { background: rgba(37, 99, 235, .3) }
 .pj-card-bg { background: var(--pj-cardbg) }
-html.dark .pj-shell > main { background: radial-gradient(900px 480px at 75% -12%, rgba(37, 99, 235, .20), transparent 62%), radial-gradient(700px 420px at 0% 100%, rgba(14, 116, 144, .12), transparent 60%), #0b1120; color: #e6edf8 }
-html.dark .pj-shell > main > header { border-color: rgba(255, 255, 255, .08); background: rgba(11, 17, 32, .88) }
+html.dark .pj-shell > main { background: radial-gradient(900px 420px at 70% -14%, rgba(59, 130, 246, .07), transparent 62%), #0b0e14; color: #e8edf5 }
+html.dark .pj-shell > main > header { border-color: rgba(255, 255, 255, .08); background: rgba(11, 14, 20, .88) }
 @media (min-width: 768px) { html.dark .pj-shell > main > header { background: transparent } }
-html.dark .pj-shell > main > header [class*="max-w-md"] { background: #0e1628; border-color: rgba(96, 165, 250, .28); box-shadow: none }
+html.dark .pj-shell > main > header [class*="max-w-md"] { background: #0e121a; border-color: rgba(96, 165, 250, .28); box-shadow: none }
 html.dark .pj-shell > main > header [class*="max-w-md"] :is(input, .text-slate-800) { color: #e2e8f0 }
 html.dark .pj-shell > main > header [class*="max-w-md"] :is(kbd, .bg-slate-50) { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .12); color: #9aa3d0 }
-html.dark .pj-shell > main > header button[aria-label$="mode"] { width: 3.9rem; height: 2.6rem; border-radius: 9999px; background: #1d4ed8; color: #fff }
+html.dark .pj-shell > main > header button[aria-label$="mode"] { width: 2.25rem; height: 2.25rem; border-radius: 9999px; background: #181e2b; color: #e8edf5; border: 1px solid #232b3b }
 html.dark .pj-shell > main > header button[aria-label="Notifications"] { color: #cbd5e1 }
-html.dark .pj-shell > main > header button[aria-label="Notifications"] b { --tw-ring-color: #0b1120 }
+html.dark .pj-shell > main > header button[aria-label="Notifications"] b { --tw-ring-color: #0b0e14 }
 html.dark .pj-shell > main > header button[aria-label="Account menu"] { background: transparent; border-color: transparent }
 html.dark .pj-shell > main > header button[aria-label="Account menu"] :is(span, svg) { color: #e2e8f0 }
 html.dark .pj-shell > main > header .text-sm:not(button *):not(input) { color: #e2e8f0 }
-html.dark .pj-shell > nav[aria-label="Main"] { background: rgba(12, 19, 38, .96); border-color: rgba(255, 255, 255, .09) }
+html.dark .pj-shell > nav[aria-label="Main"] { background: rgba(13, 17, 24, .96); border-color: rgba(255, 255, 255, .09) }

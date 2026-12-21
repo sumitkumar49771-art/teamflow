@@ -11,10 +11,10 @@ RGB = {'red': (239,68,68), 'rose': (244,63,94), 'emerald': (16,185,129), 'green'
        'purple': (99,102,241), 'fuchsia': (59,130,246), 'pink': (99,102,241), 'lime': (132,204,22)}
 T300 = {'red':'#fca5a5','rose':'#fda4af','emerald':'#6ee7b7','green':'#86efac','amber':'#fcd34d','orange':'#fdba74','yellow':'#fde047','sky':'#7dd3fc','cyan':'#67e8f9','teal':'#5eead4','blue':'#93c5fd','indigo':'#93c5fd','violet':'#a5b4fc','purple':'#a5b4fc','fuchsia':'#93c5fd','pink':'#a5b4fc','lime':'#bef264'}
 T400 = {'red':'#f87171','rose':'#fb7185','emerald':'#34d399','green':'#4ade80','amber':'#fbbf24','orange':'#fb923c','yellow':'#facc15','sky':'#38bdf8','cyan':'#22d3ee','teal':'#2dd4bf','blue':'#60a5fa','indigo':'#60a5fa','violet':'#818cf8','purple':'#818cf8','fuchsia':'#60a5fa','pink':'#818cf8','lime':'#a3e635'}
-SURF, SUNK, RAISED = '#111a2e', '#0e1628', '#16213a'
-SL_BG = {'50': SUNK, '100': RAISED, '200': '#22304d'}
-SL_BORDER = {'100': '#1a2641', '200': '#22304d', '300': '#2f3f63'}
-SL_TEXT = {'400': '#8191b3', '500': '#93a3c2', '600': '#a9b7d2', '700': '#c0cce2', '800': '#dae3f2', '900': '#edf2fa'}
+SURF, SUNK, RAISED = '#121722', '#0e121a', '#181e2b'
+SL_BG = {'50': SUNK, '100': RAISED, '200': '#232b3b'}
+SL_BORDER = {'100': '#1b2231', '200': '#232b3b', '300': '#2f3a4f'}
+SL_TEXT = {'400': '#7b879c', '500': '#8e9ab0', '600': '#a6b1c4', '700': '#bdc7d8', '800': '#d6deea', '900': '#eaeff7'}
 def hex2rgb(h): h = h.lstrip('#'); return tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
 def rgba(rgb, a): return f'rgba({rgb[0]},{rgb[1]},{rgb[2]},{a:g})'
 def color(prop, fam, shade, op):
@@ -33,10 +33,10 @@ def color(prop, fam, shade, op):
         return rgba(hex2rgb(c), o) if op else c
     s = int(shade or 0)
     if prop in ('bg', 'from', 'via', 'to'):
-        a = {50: .10, 100: .16, 200: .24}.get(s)
+        a = {50: .07, 100: .12, 200: .18}.get(s)
         return rgba(RGB[fam], a * o) if a else None
     if prop in ('border', 'divide', 'ring'):
-        a = {50: .20, 100: .22, 200: .30, 300: .40}.get(s)
+        a = {50: .14, 100: .16, 200: .22, 300: .30}.get(s)
         return rgba(RGB[fam], a * o) if a else None
     if prop in ('text', 'fill'):
         if s in (600, 700): return T400[fam] if op is None else None
