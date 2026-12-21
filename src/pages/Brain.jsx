@@ -64,7 +64,8 @@ export default function Brain() {
   const [writing, setWriting] = useState(false); const [wTitle, setWTitle] = useState(''); const [wText, setWText] = useState('')
   const [kbTitle, setKbTitle] = useState(''); const [kbText, setKbText] = useState(''); const [editing, setEditing] = useState(null)
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('')
-  const threadRef = useRef(null)
+  const threadRef = useRef(null); const tabsRef = useRef(null)
+  const [onlyPending, setOnlyPending] = useState(false)
   const loadChats = async () => setChats((await api.get('/brain/history')).data.conversations || [])
   const load = async () => { setData((await api.get('/brain')).data); setFound(null); await loadChats() }
   const run = async (fn) => { setBusy(true); setMsg(''); try { await fn() } catch (e) { setMsg(e.response?.data?.message || 'Something went wrong') } setBusy(false) }
@@ -133,6 +134,10 @@ export default function Brain() {
   }
   const projName = (id) => data.projects.find((p) => p._id === id)?.name
 
+  // the Knowledge Base card: what the answers can use, and what is still waiting for an admin
+  const approved = data.items.filter((i) => i.status === 'approved'); const waiting = data.items.filter((i) => i.status === 'pending')
+  const stats = [[approved.filter((i) => i.kind === 'document').length, 'Documents'], [approved.filter((i) => i.kind === 'decision').length, 'Decisions'], [waiting.length, admin ? 'To review' : 'Waiting']]
+  const goTo = (t, pendingOnly = false) => { setTab(t); setOnlyPending(pendingOnly); setTimeout(() => tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60) }
   const row = (i) => {
     const mine = i.createdBy?._id === me.id
     return (
@@ -179,7 +184,7 @@ export default function Brain() {
               {!t.help && <p className="mt-1 text-xs text-slate-500">{t.sources.length ? `${t.sources.length} source${t.sources.length === 1 ? '' : 's'}, shown under Sources & Citations` : 'No source for this answer.'}</p>}</div>)}
             {pending && <div className="border-l-4 border-indigo-300 pl-4"><p className="mb-1 text-sm font-semibold text-indigo-700">{pending}</p><p className="text-sm text-slate-500">Searching your company knowledge…</p></div>}
           </div>}
-          <div className={card}>
+          <div ref={tabsRef} className={`${card} scroll-mt-4`}>
             <div role="tablist" className="mb-4 flex gap-6 overflow-x-auto border-b border-slate-100">{tabs.map((t) => <button key={t} role="tab" aria-selected={tab === t} className={`whitespace-nowrap border-b-2 pb-2 text-sm font-semibold ${tab === t ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-600'}`} onClick={() => setTab(t)}>{t}</button>)}</div>
             {tab === tabs[0] && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{quick.map(([Icon, tone, name, about, question, help]) => (
               <button key={name} className="flex gap-3 rounded-xl border border-indigo-100 p-4 text-left hover:border-indigo-400 hover:shadow" onClick={() => (question ? ask(question, help) : nav(`${admin ? '/admin' : ''}/analytics`))}>
@@ -208,7 +213,7 @@ export default function Brain() {
               <div>{!writing ? <button className={link} onClick={() => setWriting(true)}><PenLine size={13} className="mr-1 inline" />Write a document instead</button>
                 : <div className="space-y-2 rounded-xl border border-slate-200 p-3"><input className={field} value={wTitle} onChange={(e) => setWTitle(e.target.value)} placeholder="Document title" maxLength={200} /><textarea className={field} rows={5} value={wText} onChange={(e) => setWText(e.target.value)} placeholder="Write or paste the document text" />
                   <div className="flex justify-end gap-2"><button className={link} onClick={() => setWriting(false)}>Cancel</button><button className={btn} disabled={busy || !wTitle.trim() || !wText.trim()} onClick={writeDoc}>Save document</button></div></div>}</div>
-              <div>{(found || data.items).filter((i) => i.kind === 'document').map(row)}{!(found || data.items).some((i) => i.kind === 'document') && <p className="text-sm text-slate-500">No documents found.</p>}</div></div>}
+              <div>{onlyPending && <p className="mb-1 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">Showing only what is waiting for approval.<button className="ml-auto font-semibold text-amber-900 underline" onClick={() => setOnlyPending(false)}>Show all</button></p>}{(found || data.items).filter((i) => i.kind === 'document' && (!onlyPending || i.status === 'pending')).map(row)}{!(found || data.items).some((i) => i.kind === 'document' && (!onlyPending || i.status === 'pending')) && <p className="text-sm text-slate-500">{onlyPending ? 'Nothing is waiting for approval.' : 'No documents found.'}</p>}</div></div>}
             {tab === tabs[2] && <div className="space-y-2">
               <select aria-label="Ask about" className={field} value={project} onChange={(e) => setProject(e.target.value)}><option value="">Questions use: whole company</option>{data.projects.map((p) => <option key={p._id} value={p._id}>Questions use: {p.name}</option>)}</select>
               {data.projects.map((p) => <div key={p._id} className="flex flex-wrap items-center gap-2 border-t border-slate-100 py-2 text-sm"><b className="mr-auto">{p.name}</b>
@@ -222,7 +227,7 @@ export default function Brain() {
               <div className="flex flex-wrap items-center gap-2"><select aria-label="Decision belongs to" className={`${field} sm:!w-64`} value={upProject} onChange={(e) => setUpProject(e.target.value)}><option value="">Belongs to: whole company</option>{data.projects.map((p) => <option key={p._id} value={p._id}>Belongs to: {p.name}</option>)}</select>
                 <button className={`${btn} ml-auto`} disabled={busy || !kbTitle.trim() || !kbText.trim()} onClick={saveDecision}>Save decision</button></div>
               {data.gaps.length > 0 && <ul className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">{data.gaps.map((g) => <li key={g}>{g}</li>)}</ul>}
-              <div>{[...data.items].sort((a, b) => (b.status === 'pending') - (a.status === 'pending')).map(row)}</div></div>}
+              <div>{onlyPending && <p className="mb-1 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">Showing only what is waiting for approval.<button className="ml-auto font-semibold text-amber-900 underline" onClick={() => setOnlyPending(false)}>Show all</button></p>}{[...data.items].filter((i) => !onlyPending || i.status === 'pending').sort((a, b) => (b.status === 'pending') - (a.status === 'pending')).map(row)}</div></div>}
           </div>
           <div className={card}>
             <div className="mb-2 flex items-center gap-2"><Clock size={18} /><h2 className="mr-auto font-semibold text-slate-800">Chat History</h2>{thread.length > 0 && <button className={link} onClick={newChat}>New chat</button>}{chats.length > 3 && <button className={link} onClick={() => setAll(!all)}>{all ? 'Show less' : 'View All'}</button>}</div>
@@ -240,8 +245,15 @@ export default function Brain() {
               <b className="break-words">[{s.n}] {s.title}</b><span className="block text-xs text-indigo-600">{s.page ? `Page ${s.page}` : s.kind}</span><span className="line-clamp-3 text-xs text-slate-500">{s.snippet}</span></button>)}
             <p className="mt-3 rounded-xl bg-indigo-50 p-3 text-xs text-indigo-800">Sources come only from approved documents and projects you can see. Page numbers are available for PDFs.</p>
           </div>
-          <div className="rounded-2xl bg-gradient-to-br from-blue-700 to-violet-700 p-5 text-white"><BrainIcon size={32} /><h2 className="mt-2 font-bold text-white">Smart Search, Smart Work</h2><p className="mt-1 text-xs text-indigo-100">Find answers, get insights, and work smarter with Company Brain.</p>
-            <button className="mt-3 rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-blue-700" onClick={() => ask('How does Company Brain work in TeamFlow?', true)}>Learn More →</button></div>
+          <div className="rounded-2xl bg-gradient-to-br from-blue-700 to-violet-700 p-5 text-white">
+            <div className="flex items-center gap-2"><BrainIcon size={26} /><h2 className="font-bold text-white">Knowledge Base</h2></div>
+            <p className="mt-1 text-xs text-indigo-100">What Company Brain answers from. Only approved items are used.</p>
+            <div className="mt-3 grid grid-cols-3 gap-2 text-center">{stats.map(([n, l]) => <div key={l} className="rounded-xl bg-white/15 px-1 py-2"><p className="text-xl font-bold leading-none text-white">{n}</p><p className="mt-1 text-[11px] text-indigo-100">{l}</p></div>)}</div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-blue-700" onClick={() => goTo(tabs[1])}>Add knowledge</button>
+              {waiting.length > 0 && <button className="rounded-full border border-white/50 px-4 py-1.5 text-sm font-semibold text-white hover:bg-white/10" onClick={() => goTo(waiting.some((i) => i.kind === 'document') ? tabs[1] : tabs[3], true)}>{admin ? `Review ${waiting.length}` : `See ${waiting.length} waiting`}</button>}
+            </div>
+            <button className="mt-3 text-xs text-indigo-100 underline hover:text-white" onClick={() => ask('How does Company Brain work in TeamFlow?', true)}>How does it work?</button></div>
         </div>
       </div>
       {editing && <EditItem item={editing} projects={data.projects} admin={admin} onClose={() => setEditing(null)} onSaved={(st) => { setMsg(st === 'pending' && !admin ? 'Saved. An admin has to approve it again before answers use it.' : 'Saved'); load() }} />}
