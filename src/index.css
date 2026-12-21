@@ -23,16 +23,16 @@
   --color-pj-acc: var(--pj-acc); --color-pj-link: var(--pj-link); --color-pj-link2: var(--pj-link2); --color-pj-page: var(--pj-page);
 }
 :root {
-  --pj-page: #f3f6fc; --pj-fg: #0f172a; --pj-fg2: #1e293b; --pj-mute: #475569; --pj-dim: #64748b;
+  --pj-page: #f4f7fb; --pj-fg: #0f172a; --pj-fg2: #1e293b; --pj-mute: #475569; --pj-dim: #64748b;
   --pj-panel: rgba(255, 255, 255, .9); --pj-card: #ffffff; --pj-field: #f4f7fd; --pj-modal: #ffffff; --pj-tile: #ffffff;
-  --pj-btn: #eaf1ff; --pj-btnh: #dbe7ff; --pj-line: rgba(37, 99, 235, .20); --pj-hair: rgba(15, 23, 42, .09);
+  --pj-btn: #f1f5fd; --pj-btnh: #e4ecfb; --pj-line: #e2e8f2; --pj-hair: rgba(15, 23, 42, .08);
   --pj-soft: rgba(37, 99, 235, .06); --pj-soft2: rgba(37, 99, 235, .12);
   --pj-acc: #2563eb; --pj-link: #2563eb; --pj-link2: #1d4ed8;
-  --pj-cardbg: linear-gradient(160deg, #ffffff, #f3f7ff); --pj-chart-text: #475569; --pj-chart-grid: rgba(15, 23, 42, .09); --pj-donut-track: rgba(15, 23, 42, .09);
-  --st-total-bg: linear-gradient(135deg, #eff6ff, #ffffff); --st-total-bd: #bfdbfe; --st-total-hint: #059669;
-  --st-active-bg: linear-gradient(135deg, #ecfdf5, #ffffff); --st-active-bd: #a7f3d0; --st-active-hint: #059669;
-  --st-done-bg: linear-gradient(135deg, #fff7ed, #ffffff); --st-done-bd: #fed7aa; --st-done-hint: #b45309;
-  --st-late-bg: linear-gradient(135deg, #fff1f2, #ffffff); --st-late-bd: #fecdd3; --st-late-hint: #e11d48;
+  --pj-cardbg: linear-gradient(160deg, #ffffff, #fafcff); --pj-chart-text: #475569; --pj-chart-grid: rgba(15, 23, 42, .09); --pj-donut-track: rgba(15, 23, 42, .09);
+  --st-total-bg: linear-gradient(135deg, #f1f6ff, #ffffff); --st-total-bd: #d6e4fb; --st-total-hint: #059669;
+  --st-active-bg: linear-gradient(135deg, #ecfdf5, #ffffff); --st-active-bd: #c6f0de; --st-active-hint: #059669;
+  --st-done-bg: linear-gradient(135deg, #fff7ed, #ffffff); --st-done-bd: #fde2c4; --st-done-hint: #b45309;
+  --st-late-bg: linear-gradient(135deg, #fff1f2, #ffffff); --st-late-bd: #fbd5da; --st-late-hint: #e11d48;
 }
 html.dark {
   --pj-page: #0b1120; --pj-fg: #f1f5fb; --pj-fg2: #dae3f2; --pj-mute: #b3c0d9; --pj-dim: #8191b3;
@@ -47,7 +47,7 @@ html.dark {
   --st-late-bg: linear-gradient(135deg, #2f1220, #25101b); --st-late-bd: #9f2f55; --st-late-hint: #fb7185;
 }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; overflow-x: clip; }
-body { font-family: Inter, system-ui, sans-serif; background: #f3f6fc; color: #0f172a; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; -webkit-font-smoothing: antialiased; }
+body { font-family: Inter, system-ui, sans-serif; background: #f4f7fb; color: #0f172a; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; -webkit-font-smoothing: antialiased; }
 button, a, [role="button"] { touch-action: manipulation; }
 /* iOS zooms into inputs under 16px; keep them readable on phones */
 @media (max-width: 767px) { input, select, textarea { font-size: 16px !important } }
@@ -94,21 +94,13 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 body::before {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(circle at 94% 4%, rgba(37,99,235,.10) 0 calc(var(--u) * 130), transparent calc(var(--u) * 131)),
-    radial-gradient(circle at 2% 62%, rgba(99,102,241,.08) 0 calc(var(--u) * 90), transparent calc(var(--u) * 91)),
-    radial-gradient(circle at 88% 92%, rgba(14,165,233,.11) 0 calc(var(--u) * 110), transparent calc(var(--u) * 111)),
-    radial-gradient(120% 60% at 0% 0%, rgba(147,197,253,.30), transparent 60%),
-    radial-gradient(100% 55% at 100% 100%, rgba(186,230,253,.34), transparent 60%),
-    linear-gradient(165deg, #f4f7fd 0%, #f1f5fc 50%, #eaf3fc 100%);
+    radial-gradient(90% 50% at 50% -10%, rgba(37,99,235,.07), transparent 70%),
+    linear-gradient(180deg, #f6f8fc 0%, #f3f6fb 100%);
 }
 html.dark body::before {
   background:
-    radial-gradient(circle at 94% 4%, rgba(37,99,235,.16) 0 calc(var(--u) * 130), transparent calc(var(--u) * 131)),
-    radial-gradient(circle at 2% 62%, rgba(99,102,241,.12) 0 calc(var(--u) * 90), transparent calc(var(--u) * 91)),
-    radial-gradient(circle at 88% 92%, rgba(14,165,233,.12) 0 calc(var(--u) * 110), transparent calc(var(--u) * 111)),
-    radial-gradient(120% 60% at 0% 0%, rgba(30,64,175,.28), transparent 60%),
-    radial-gradient(100% 55% at 100% 100%, rgba(14,116,144,.20), transparent 60%),
-    linear-gradient(165deg, #0b1120 0%, #0a1020 50%, #0a1424 100%);
+    radial-gradient(90% 50% at 50% -10%, rgba(37,99,235,.16), transparent 70%),
+    linear-gradient(180deg, #0b1120 0%, #0a101f 100%);
 }
 @media (min-width: 768px) {
   /* leave room for the sidebar on desktop so the circles sit in the content area */
@@ -275,6 +267,17 @@ textarea { resize: none }
 .skeleton { background: linear-gradient(90deg, #e8edf6 25%, #f5f8fd 50%, #e8edf6 75%); background-size: 200% 100% }
 html.dark .skeleton { background: linear-gradient(90deg, #16213a 25%, #1d2b4a 50%, #16213a 75%); background-size: 200% 100% }
 .typing i { background: #94a3b8 }
+/* Light mode cards: a hairline border and a soft layered shadow instead of a heavy drop shadow */
+html:not(.dark) :is(.bg-white, .bg-pj-card, .bg-pj-panel):is(.rounded-xl, .rounded-2xl, .rounded-3xl):not(button, a, input, select, textarea, span, i) {
+  border-color: #e2e8f2; box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 10px 28px -14px rgba(15, 23, 42, .12)
+}
+html:not(.dark) :is(.bg-white, .bg-pj-card):is(.rounded-xl, .rounded-2xl):not(button, a, input, select, textarea, span, i):not([class*="border"]) { border: 1px solid #e2e8f2 }
+html:not(.dark) input:not([type=checkbox], [type=radio]), html:not(.dark) select, html:not(.dark) textarea { border-color: #d9e1ee }
+html:not(.dark) input:not([type=checkbox], [type=radio]):focus, html:not(.dark) select:focus, html:not(.dark) textarea:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .15); outline: none }
+html:not(.dark) body { -webkit-font-smoothing: antialiased }
+.lift { transition: transform var(--t-base) var(--ease), box-shadow var(--t-base) var(--ease), border-color var(--t-base) var(--ease) }
+@media (hover: hover) { html:not(.dark) .lift:hover { border-color: #bcd0f5; box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 16px 32px -14px rgba(37, 99, 235, .25) } }
+
 /* Sidebar (member app and admin panel): clean white in light mode, deep navy in dark mode, one blue accent */
 aside.drawer { transition: background-color var(--t-base) var(--ease), border-color var(--t-base) var(--ease) }
 html:not(.dark) aside.drawer { background-color: #ffffff; border-right: 1px solid #e3e9f3; box-shadow: 4px 0 24px -16px rgba(15, 23, 42, .18); color: #475569 }
