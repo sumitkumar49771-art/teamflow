@@ -172,7 +172,8 @@ export default function Predictor() {
               {r.delayRange ? <>
                 <p className="text-2xl font-bold text-slate-800">{r.delay > 0 ? `~ ${r.delayRange[0]}–${r.delayRange[1]} days` : 'On schedule'}</p>
                 <p className="text-xs text-slate-500">(± {r.spread} days{r.delay > 0 && ` · best guess ${r.delay}`})</p></> : <>
-                <p className="text-2xl font-bold text-slate-800">Can’t predict</p><p className="text-xs text-slate-500">{r.score === null ? 'Insufficient data' : 'Insufficient data: needs a deadline and finished tasks'}</p></>}</div>
+                {r.delay > 0 ? <><p className="text-2xl font-bold text-red-600">{r.delay} day(s) overdue</p><p className="text-xs text-slate-500">Deadline already passed; finish date can’t be predicted</p></>
+                  : <><p className="text-2xl font-bold text-slate-800">Can’t predict</p><p className="text-xs text-slate-500">{r.score === null ? 'Insufficient data' : 'Insufficient data: needs a deadline and finished tasks'}</p></>}</>}</div>
           </div>
         </div>
 
