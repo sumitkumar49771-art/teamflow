@@ -72,11 +72,11 @@ export default function HeaderSearch() {
 
   return (
     <form role="search" onSubmit={submit}
-      className="flex min-w-0 flex-1 max-w-md items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm transition focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-100">
-      <Search size={15} className="shrink-0 text-slate-400" aria-hidden="true" />
+      className="group flex min-w-0 flex-1 max-w-md items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm shadow-sm transition hover:border-slate-300 focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-500/10">
+      <Search size={16} className="shrink-0 text-slate-400 transition-colors group-focus-within:text-blue-500" aria-hidden="true" />
       <input ref={inputRef} type="search" value={value} onChange={change} onKeyDown={onKeyDown}
         placeholder={onTasks ? TASKS_PLACEHOLDER : PLACEHOLDER} aria-label={onTasks ? 'Search tasks' : 'Search projects, tasks or team members'} enterKeyHint="search" autoComplete="off" spellCheck={false}
-        className="min-w-0 flex-1 bg-transparent text-slate-800 outline-none placeholder:text-slate-400 [&::-webkit-search-cancel-button]:hidden" />
+        className="header-search-input min-w-0 flex-1 bg-transparent text-slate-800 placeholder:text-slate-400 [&::-webkit-search-cancel-button]:hidden" />
       {value ? (
         <button type="button" onClick={clear} aria-label="Clear search"
           className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-600">

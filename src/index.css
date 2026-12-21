@@ -364,3 +364,11 @@ html.dark .pj-shell > main > header button[aria-label="Account menu"] { backgrou
 html.dark .pj-shell > main > header button[aria-label="Account menu"] :is(span, svg) { color: #e2e8f0 }
 html.dark .pj-shell > main > header .text-sm:not(button *):not(input) { color: #e2e8f0 }
 html.dark .pj-shell > nav[aria-label="Main"] { background: rgba(13, 17, 24, .96); border-color: rgba(255, 255, 255, .09) }
+
+/* Header search: the box around it shows the focus (border + soft ring). The input inside must never draw a second box of its own,
+   so the global input focus styles above are switched off for it, in light and dark mode. */
+form[role="search"] .header-search-input,
+form[role="search"] .header-search-input:focus,
+form[role="search"] .header-search-input:focus-visible,
+html:not(.dark) form[role="search"] .header-search-input:focus,
+html.dark form[role="search"] .header-search-input:focus { outline: none !important; box-shadow: none !important; border: 0 !important; background: transparent !important }
