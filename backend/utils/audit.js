@@ -1,6 +1,7 @@
 const AuditLog = require('../models/AuditLog')
 const Project = require('../models/Project')
 const User = require('../models/User')
+const { getIo } = require('../services/notify')
 
 // ---- nothing secret is ever written to the log ----
 // Passwords, login tokens (JWT), "Bearer ..." headers, API keys, admin codes and any long random-looking string are replaced
@@ -38,15 +39,28 @@ async function diffOf(model, before, body = {}) {
   return out.slice(0, 8)
 }
 
+// Real time: tell the people who may read this row that something new was saved: admins, the person who did it and the owner of the project.
+// The message carries NO data. The page then asks the normal /audit API, which applies the permission rules, so a ping can never leak a row.
+async function ping(row) {
+  try {
+    const io = getIo(); if (!io) return
+    const rooms = ['admins']
+    if (row.user) rooms.push(`user:${row.user}`)
+    if (row.project) { const p = await Project.findById(row.project).select('owner').lean(); if (p?.owner) rooms.push(`user:${p.owner}`) }
+    io.to(rooms).emit('audit:new', { at: row.at })
+  } catch { /* a missed ping is covered by the page's 30-second refresh */ }
+}
+
 // Writing the log must never break the thing the person was doing, so errors are only printed.
 async function log(req, { action, module, details = '', user = req.user, name, project = null, projectName = '', changes = [], ms = null }) {
   try {
-    await AuditLog.create({
+    const row = await AuditLog.create({
       user: user?._id || null, userName: clip(name ?? user?.name, 120), role: user?.role || null,
       action: clip(action, 80), module: clip(module, 40), details: clip(details), ip: req.auditIp || req.ip, ms,
       project: project || null, projectName: clip(projectName, 120),
       changes: changes.map((c) => ({ field: clip(c.field, 40), from: clip(c.from, 120), to: clip(c.to, 120) })),
     })
+    ping(row)
   } catch (e) { console.error('audit log failed:', e.message) }
 }
 

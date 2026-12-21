@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Activity, AlertTriangle, ArrowDown, ArrowUp, BarChart3, Calendar, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Clock, Download, FileSpreadsheet, FileText, FolderKanban, KeyRound, LayoutGrid, Loader2, Lock, LogIn, MessageSquare, MoreVertical, Pencil, Plus, Search, Settings2, ShieldAlert, ShieldCheck, Star, Trash2, Upload, Users, Zap, ListFilter, X } from 'lucide-react'
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
 import { api } from '../api'
+import { onAuditPing } from '../socket'
 import { Avatar, Modal } from '../ui'
 
 // Audit Trail. What a person sees is decided by the server (admin: everything, project owner: their projects, others: themselves).
@@ -113,6 +114,14 @@ export default function AuditTrail() {
   const params = { ...f, q: text }
 
   useEffect(() => { const t = setTimeout(() => { setText(q.trim()); setPage(1) }, 300); return () => clearTimeout(t) }, [q])
+  // "Real-Time Logs": the server pings the page the moment a row is saved (a burst of actions is one refresh), and the page still asks again
+  // every 30 seconds as a backup, in case the connection was down
+  useEffect(() => {
+    if (!live) return
+    let t
+    const off = onAuditPing(() => { if (document.hidden) return; clearTimeout(t); t = setTimeout(() => setBeat((b) => b + 1), 800) })
+    return () => { off(); clearTimeout(t) }
+  }, [live])
   // "Real-Time Logs": the page asks again every 30 seconds while it is open and visible
   useEffect(() => { if (!live) return; const t = setInterval(() => { if (!document.hidden) setBeat((b) => b + 1) }, 30000); return () => clearInterval(t) }, [live])
   const fail = (e) => setErr(e.response?.data?.message || 'Could not load the audit trail')
@@ -155,7 +164,7 @@ export default function AuditTrail() {
         <div className="relative z-10 flex flex-wrap items-center gap-4 md:gap-6">
           <span className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-[20px] border border-white/25 bg-gradient-to-br from-blue-500 to-violet-600 shadow-xl shadow-indigo-950/50 ring-4 ring-white/5"><ShieldClock /></span>
           <div className="mr-auto min-w-0"><h1 className="text-3xl font-bold tracking-tight md:text-4xl">Audit Trail</h1><p className="mt-1 text-sm text-blue-100 md:text-lg">Track every action, maintain transparency and ensure accountability</p></div>
-          <button type="button" onClick={() => setLive(!live)} aria-pressed={live} title={live ? 'Refreshing every 30 seconds. Click to pause.' : 'Paused. Click to refresh automatically.'} className="flex items-center gap-2.5 rounded-full border border-white/20 bg-[#0b1650]/60 px-5 py-2.5 text-sm font-medium backdrop-blur hover:bg-[#0b1650]/80 lg:mr-60">
+          <button type="button" onClick={() => setLive(!live)} aria-pressed={live} title={live ? 'New activity appears within seconds. Click to pause.' : 'Paused. Click to update automatically.'} className="flex items-center gap-2.5 rounded-full border border-white/20 bg-[#0b1650]/60 px-5 py-2.5 text-sm font-medium backdrop-blur hover:bg-[#0b1650]/80 lg:mr-60">
             <span className={`h-3 w-3 rounded-full ${live ? 'animate-pulse bg-emerald-400 shadow-[0_0_10px_2px_rgba(52,211,153,.7)]' : 'bg-slate-400'}`} />{live ? 'Real-Time Logs' : 'Paused'}</button>
         </div>
         <BannerArt />
