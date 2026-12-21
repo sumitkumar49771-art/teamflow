@@ -9,7 +9,6 @@ import CommandPalette from './CommandPalette'
 import HeaderSearch from './HeaderSearch'
 import { NotificationBell } from './notifUi'
 import { ProfileMenu, SidebarAccount } from './accountUi'
-import PromoCard from './PromoCard'
 import ErrorBoundary from '../ErrorBoundary'
 
 const Item = ({ tone, icon: Icon, text, ms, onClose, role, leaving }) => (
@@ -66,7 +65,6 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
-        <PromoCard />
         <SidebarAccount roleLabel={me.role} />
       </aside>
       <div className={`scrim ${open ? 'is-open' : ''}`} onClick={() => setOpen(false)} aria-hidden="true" />
