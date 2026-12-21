@@ -8,6 +8,7 @@ const AuditLog = require('../models/AuditLog')
 const Project = require('../models/Project')
 const User = require('../models/User')
 const { log, clip } = require('../utils/audit')
+const { detect } = require('../utils/suspicious')
 const { cell } = require('../utils/csv')
 const { escapeRegex, asyncHandler: h } = require('../utils/http')
 
@@ -111,21 +112,7 @@ exports.security = h(async (req, res) => {
     AuditLog.find({ $and: [...cur.$and, { action: { $in: SECURITY } }] }).sort({ at: -1 }).limit(10).lean(),
   ])
   let suspicious = []
-  if (scope.level === 'admin') {
-    const win = (ms) => ({ $floor: { $divide: [{ $toLong: '$at' }, ms] } })
-    const [bursts, deletes] = await Promise.all([
-      AuditLog.aggregate([{ $match: { action: 'Failed login', at: { $gte: since } } },
-        { $group: { _id: { ip: '$ip', w: win(15 * 6e4) }, n: { $sum: 1 }, last: { $max: '$at' }, accounts: { $addToSet: '$userName' } } },
-        { $match: { n: { $gte: 5 } } }, { $sort: { last: -1 } }, { $limit: 10 }]),
-      AuditLog.aggregate([{ $match: { action: /^(Deleted|Removed|Cleared)/, at: { $gte: since }, user: { $ne: null } } },
-        { $group: { _id: { user: '$user', w: win(10 * 6e4) }, n: { $sum: 1 }, last: { $max: '$at' }, name: { $first: '$userName' } } },
-        { $match: { n: { $gte: 10 } } }, { $sort: { last: -1 } }, { $limit: 10 }]),
-    ])
-    suspicious = [
-      ...bursts.map((b) => ({ type: 'Repeated failed logins', at: b.last, text: `${b.n} failed logins from ${b._id.ip || 'an unknown address'} within 15 minutes (${b.accounts.length} account${b.accounts.length === 1 ? '' : 's'} tried)` })),
-      ...deletes.map((d) => ({ type: 'Many deletions', at: d.last, text: `${d.name || 'A user'} deleted ${d.n} items within 10 minutes` })),
-    ].sort((a, b) => +new Date(b.at) - +new Date(a.at))
-  }
+  if (scope.level === 'admin') suspicious = (await detect(since)).map(({ key, ...x }) => x)
   res.json({ days, level: scope.level, failedLogins: failed, blocked, permissionChanges: roles, passwordChanges: passwords, suspicious, recent: recent.map((r) => present(r, req.user)) })
 })
 

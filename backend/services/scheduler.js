@@ -17,7 +17,7 @@ async function tick() {
     // tasks whose deadline came near (once a minute is plenty for "N days before")
     if (now - dueAt >= 60e3) { dueAt = +now; await engine.dueScan(now).catch((e) => console.error('Deadline check failed:', e.message)) }
     // high-risk and deadline notifications (every 10 minutes; each one is sent only once)
-    if (now - alertAt >= 10 * 60e3) { alertAt = +now; await alerts.riskScan(+now).catch((e) => console.error('Risk alerts failed:', e.message)); await alerts.deadlineScan(+now).catch((e) => console.error('Deadline reminders failed:', e.message)) }
+    if (now - alertAt >= 10 * 60e3) { alertAt = +now; await alerts.riskScan(+now).catch((e) => console.error('Risk alerts failed:', e.message)); await alerts.deadlineScan(+now).catch((e) => console.error('Deadline reminders failed:', e.message)); await alerts.securityScan(+now).catch((e) => console.error('Security alerts failed:', e.message)) }
     for (const wf of await Workflow.find({ enabled: true, triggerType: 'schedule', nextRunAt: { $lte: now } }).limit(50)) {
       const cfg = G.graphOf(wf).nodes.find((n) => n.type === 'schedule')?.config || {}
       // claim by the old nextRunAt, so two servers never run the same schedule twice

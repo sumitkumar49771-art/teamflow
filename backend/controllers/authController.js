@@ -1,8 +1,9 @@
 const crypto = require('crypto')
+const jwt = require('jsonwebtoken')
 const User = require('../models/User')
 const LoginLog = require('../models/LoginLog')
 const { log: audit, safeEmail } = require('../utils/audit')
-const { asyncHandler, httpError, signToken, setSession, clearSession, CSRF_HEADER, CSRF_VALUE } = require('../utils/http')
+const { asyncHandler, httpError, signToken, setSession, clearSession, cookieToken, CSRF_HEADER, CSRF_VALUE } = require('../utils/http')
 
 // brute-force protection: 10 failed attempts / 15 min. Admin portal: per IP. Member login: per IP + email,
 // so one person's wrong password does not lock out everyone else in the same office
@@ -71,10 +72,20 @@ exports.adminLogin = asyncHandler(async (req, res) => {
 exports.me = (req, res) => res.json({ user: req.user })
 // older versions of the website kept the token in localStorage: this turns that token into the cookie once
 exports.session = (req, res) => send(res, req.user)
-exports.logout = (req, res) => {
+exports.logout = asyncHandler(async (req, res) => {
   if (req.get(CSRF_HEADER) !== CSRF_VALUE) throw httpError(403, 'Request blocked: missing security header')
+  // who signed out goes to the audit trail. The route is open (an expired login must still be able to sign out), so the person
+  // is read from the token if there is a valid one; any problem here is ignored and never stops the sign-out.
+  try {
+    const h = req.headers.authorization || ''
+    const token = h.startsWith('Bearer ') ? h.slice(7) : cookieToken(req.headers)
+    if (token) {
+      const user = await User.findById(jwt.verify(token, process.env.JWT_SECRET).id).select('name role')
+      if (user) await audit(req, { user, action: 'Signed out', module: 'Security', details: deviceOf(req.headers['user-agent']) })
+    }
+  } catch { /* an invalid or expired token: nothing to log */ }
   clearSession(res); res.json({ message: 'Signed out' })
-}
+})
 
 // ---- forgot / reset password ----
 // The link carries a random token; only its sha256 is stored, it works once and for 30 minutes. The answer to "forgot" is always the

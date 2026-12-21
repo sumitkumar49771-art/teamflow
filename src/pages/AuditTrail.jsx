@@ -20,10 +20,10 @@ const kinds = [
   [/^Uploaded/, 'bg-violet-50 text-violet-700 ring-violet-200', Upload],
   [/^Changed/, 'bg-teal-50 text-teal-700 ring-teal-200', KeyRound],
   [/^(Failed|Login blocked)/, 'bg-red-50 text-red-700 ring-red-200', AlertTriangle],
-  [/^(Signed in)/, 'bg-sky-50 text-sky-700 ring-sky-200', LogIn],
+  [/^Signed (in|out)/, 'bg-sky-50 text-sky-700 ring-sky-200', LogIn],
 ]
 const kindOf = (a) => kinds.find(([rx]) => rx.test(a)) || [null, 'bg-slate-100 text-slate-700 ring-slate-200', Settings2]
-const verb = (a) => (/^Login blocked/.test(a) ? 'Blocked' : a.split(' ')[0])
+const verb = (a) => (/^Login blocked/.test(a) ? 'Blocked' : /^Signed (in|out)/.test(a) ? a : a.split(' ')[0])
 const resIcon = { Task: CheckSquare, Project: FolderKanban, Document: FileText, User: Users, Security: ShieldCheck, Automation: Zap, Chat: MessageSquare, Settings: Settings2 }
 const chartRanges = [[1, 'Today'], [7, 'This Week'], [30, 'This Month'], [90, 'Last 3 Months'], [365, 'This Year']]
 const secs = (ms) => (ms === null || ms === undefined ? '—' : `${(ms / 1000).toFixed(1)}s`)
@@ -106,7 +106,7 @@ export default function AuditTrail() {
   const [f, setF] = useState({ days: 30, action: '', user: '', project: '' })
   const [q, setQ] = useState(''); const [text, setText] = useState(''); const [page, setPage] = useState(1)
   const [d, setD] = useState(null); const [ov, setOv] = useState(null); const [sec, setSec] = useState(null)
-  const [err, setErr] = useState(''); const [sel, setSel] = useState(null); const [showSec, setShowSec] = useState(false)
+  const [err, setErr] = useState(''); const [sel, setSel] = useState(null); const [showSec, setShowSec] = useState(true) // the Security Activity section is open by default; the card toggles it
   const [live, setLive] = useState(true); const [beat, setBeat] = useState(0); const [updated, setUpdated] = useState(null)
   const [menu, setMenu] = useState(false); const [exporting, setExporting] = useState('')
   const set = (k) => (v) => { setF((x) => ({ ...x, [k]: v })); setPage(1) }
@@ -194,14 +194,15 @@ export default function AuditTrail() {
       {/* security events */}
       {showSec && sec && (
         <div className={`${box} border-orange-200`}>
-          <div className="mb-3 flex flex-wrap items-center gap-2"><h2 className="mr-auto flex items-center gap-2 font-semibold text-slate-800"><ShieldAlert size={18} className="text-orange-500" />Security Events</h2>
+          <div className="mb-3 flex flex-wrap items-center gap-2"><h2 className="mr-auto flex items-center gap-2 font-semibold text-slate-800"><ShieldAlert size={18} className="text-orange-500" />Security Activity</h2>
             <button onClick={() => { set('action')('@security'); setShowSec(false) }} className="text-sm font-medium text-blue-600 hover:underline">Show only security events in the log</button>
             <button onClick={() => setShowSec(false)} aria-label="Close security events" className="grid h-7 w-7 place-items-center rounded-lg text-slate-400 hover:bg-slate-100"><X size={16} /></button></div>
           <div className="grid gap-3 sm:grid-cols-4">{[['Login failures', sec.failedLogins], ['Logins blocked', sec.blocked], ['Permission changes', sec.permissionChanges], ['Password changes', sec.passwordChanges]].map(([k, v]) => <div key={k} className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{k}</p><p className="text-xl font-bold text-slate-800">{v}</p></div>)}</div>
           {sec.level === 'admin' && <div className="mt-3"><p className="mb-1 text-sm font-semibold text-slate-700">Suspicious activity</p>
             {sec.suspicious.length ? <ul className="space-y-1.5">{sec.suspicious.map((x) => <li key={x.type + x.at} className="flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800"><AlertTriangle size={16} className="mt-0.5 shrink-0" /><span><b>{x.type}</b> · {x.text} <span className="text-red-600/70">({day(x.at)}, {time(x.at)})</span></span></li>)}</ul>
               : <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Nothing suspicious in this period: no repeated failed logins from one address and no mass deletions.</p>}</div>}
-          {sec.recent.length > 0 && <ul className="mt-3 divide-y divide-slate-100 text-sm">{sec.recent.map((r) => <li key={r.id}><button onClick={() => setSel(r)} className="flex w-full items-center gap-3 py-2 text-left hover:bg-slate-50"><Pill r={r} /><span className="min-w-0 flex-1 truncate text-slate-700">{r.user}: {r.action}{r.details ? ` · ${r.details}` : ''}</span><span className="shrink-0 text-xs text-slate-400">{day(r.at)}, {time(r.at)}</span></button></li>)}</ul>}
+          {sec.recent.length > 0 && <p className="mt-3 text-sm font-semibold text-slate-700">Recent Security Events</p>}
+          {sec.recent.length > 0 && <ul className="mt-1 divide-y divide-slate-100 text-sm">{sec.recent.map((r) => <li key={r.id}><button onClick={() => setSel(r)} className="flex w-full items-center gap-3 py-2 text-left hover:bg-slate-50"><Pill r={r} /><span className="min-w-0 flex-1 truncate text-slate-700">{r.user}: {r.action}{r.details ? ` · ${r.details}` : ''}</span><span className="shrink-0 text-xs text-slate-400">{day(r.at)}, {time(r.at)}</span></button></li>)}</ul>}
         </div>)}
 
       <div className="grid gap-4 xl:grid-cols-[1.7fr_1fr]">

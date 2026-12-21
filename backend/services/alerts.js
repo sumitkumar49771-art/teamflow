@@ -7,6 +7,7 @@ const User = require('../models/User')
 const { assess } = require('../utils/risk')
 const { rise } = require('../utils/riskAdvice')
 const snapshots = require('../utils/riskSnapshots')
+const { detect } = require('../utils/suspicious')
 const { escapeRegex } = require('../utils/http')
 const { notify } = require('./notify')
 
@@ -45,6 +46,20 @@ async function riskScan(now = Date.now()) {
   }
 }
 
+// Suspicious activity (repeated failed logins from one address, mass deletions) is told to the admins as it happens, not only shown on the Audit Trail page.
+// The same incident is announced once per 6 hours: it is recognised by the start of the text, because the counts grow between scans.
+async function securityScan(now = Date.now()) {
+  const admins = (await User.distinct('_id', { role: 'admin' })).map(String)
+  if (!admins.length) return
+  for (const s of await detect(new Date(now - 60 * 60e3))) {
+    const head = `Security alert: ${s.key}`
+    const stable = new RegExp(`^${escapeRegex(head)}`)
+    const heard = []
+    for (const u of admins) if (!(await Notification.exists({ user: u, type: 'system', text: stable, createdAt: { $gte: new Date(now - 6 * 36e5) } }))) heard.push(u)
+    if (heard.length) await notify(heard, `${head}. ${s.text}.`, '/admin/audit', null, { type: 'system', title: 'Security Alert' })
+  }
+}
+
 async function deadlineScan(now = Date.now()) {
   const today = startOf(now)
   const due = await Task.find({ status: { $ne: 'Done' }, assignee: { $ne: null }, dueDate: { $gte: new Date(today), $lt: new Date(today + 2 * DAY) } }).select('title assignee dueDate').limit(200).lean()
@@ -56,4 +71,4 @@ async function deadlineScan(now = Date.now()) {
   }
 }
 
-module.exports = { riskScan, deadlineScan }
+module.exports = { riskScan, deadlineScan, securityScan }
