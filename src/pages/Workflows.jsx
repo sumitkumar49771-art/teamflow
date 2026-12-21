@@ -131,8 +131,8 @@ export default function Workflows() {
       {msg && <p role={msg.kind === 'error' ? 'alert' : 'status'} className={`rounded-xl border px-4 py-2.5 text-sm ${msg.kind === 'error' ? 'border-red-200 bg-red-50 text-red-700' : 'border-blue-200 bg-blue-50 text-blue-700'}`}>{msg.text}</p>}
 
       {view === 'builder' && (
-        <div className="grid gap-4 xl:grid-cols-[16.5rem_minmax(0,1fr)] 2xl:grid-cols-[17.5rem_minmax(0,1fr)_19.5rem]">
-          <section className={`${card} h-fit xl:col-start-1 xl:row-span-3 xl:row-start-1 2xl:row-span-2`} aria-label="My automations">
+        <div className="grid gap-4 xl:grid-cols-[16.5rem_minmax(0,1fr)] wf:grid-cols-[16rem_minmax(0,1fr)_18.5rem]">
+          <section className={`${card} h-fit xl:col-start-1 xl:row-span-3 xl:row-start-1 wf:row-span-2`} aria-label="My automations">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg font-bold text-slate-900">My Automations ({rules.length})</h2>
               <button type="button" onClick={newAutomation} disabled={!canEdit} aria-label="New automation" title={canEdit ? 'New automation' : 'Only the project owner or an admin can create automations'}
@@ -150,15 +150,15 @@ export default function Workflows() {
             <BuilderCard ed={ed} onPick={() => setPanel('block')} onUnpick={() => setPanel('details')} onPreview={() => preview()} onRun={testNow} onDraft={saveDraft} onPublish={publish} />
           </div>
 
-          <div className="grid content-start gap-4 xl:col-start-2 xl:row-start-2 xl:grid-cols-2 2xl:col-start-3 2xl:row-span-2 2xl:row-start-1 2xl:grid-cols-1">
+          <div className="grid content-start gap-4 xl:col-start-2 xl:row-start-2 xl:grid-cols-2 wf:col-start-3 wf:row-span-2 wf:row-start-1 wf:grid-cols-1">
             <DetailsPanel ed={ed} panel={panel} setPanel={setPanel} data={data} people={people} copy={copy} onUpdate={update} onResetToken={() => openRecord && resetToken(openRecord)} onDeleteAutomation={() => openRecord && remove(openRecord)} />
             <RunsCard runs={runs} canEdit={canEdit} onViewAll={() => { setHistRule(''); setView('history') }} />
           </div>
 
-          <section className={`${card} min-w-0 xl:col-start-2 xl:row-start-3 2xl:row-start-2`} aria-label="Automation templates">
+          <section className={`${card} min-w-0 xl:col-start-2 xl:row-start-3 wf:row-start-2`} aria-label="Automation templates">
             <div className="flex items-center gap-2.5"><span className="grid h-8 w-8 place-items-center rounded-lg bg-violet-100 text-violet-600"><LayoutGrid size={17} /></span><h2 className="text-lg font-bold text-slate-900">Automation Templates</h2>
               <button type="button" onClick={() => setTplAll(true)} className="ml-auto text-sm font-semibold text-blue-600 hover:underline">View All</button></div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">{S.TEMPLATES.slice(0, 4).map((t) => <TemplateCard key={t.id} t={t} onUse={useTemplate} disabled={!canEdit} />)}</div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 wf:grid-cols-4">{S.TEMPLATES.slice(0, 4).map((t) => <TemplateCard key={t.id} t={t} onUse={useTemplate} disabled={!canEdit} />)}</div>
           </section>
         </div>)}
 

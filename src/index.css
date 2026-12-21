@@ -1,5 +1,8 @@
 @import "tailwindcss";
 @import "./dark.css";
+
+/* Windows at 125% scaling gives a ~1520px viewport: the 3-column Workflow page must switch on before the 2xl (1536px) breakpoint. */
+@theme { --breakpoint-wf: 87.5rem; }
 /* `dark:` utilities follow the same html.dark switch as the theme button */
 @custom-variant dark (&:where(.dark, .dark *));
 /* Brand palette: the same navy + blue as the sign-in screens. Every indigo-* class becomes blue, every violet-* class a deeper indigo. */
