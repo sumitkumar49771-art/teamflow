@@ -10,7 +10,7 @@ import { useApi, Ring, TeamPerformance, AutoAnalysis, RecentDone } from './Perfo
 const box = 'rounded-2xl border border-slate-100 bg-white p-4 shadow-sm md:p-5'
 const tip = { contentStyle: { borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 12 } }
 const axis = { tick: { fontSize: 11, fill: '#94a3b8' }, axisLine: false, tickLine: false }
-const colTone = { 'To Do': '#94a3b8', 'In Progress': '#38bdf8', Review: '#a78bfa', Done: '#34d399' }
+const colTone = { 'To Do': '#94a3b8', 'In Progress': '#38bdf8', Review: '#60a5fa', Done: '#34d399' }
 
 const Kpi = ({ icon: Icon, label, value, tone, alert }) => (
   <div className="lift flex items-center gap-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">

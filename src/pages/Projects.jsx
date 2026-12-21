@@ -58,7 +58,7 @@ function Overview({ tasks }) {
               <XAxis dataKey="label" tick={tick} tickLine={false} axisLine={{ stroke: ink.axis }} />
               <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={tick} tickLine={false} axisLine={false} />
               <Tooltip cursor={{ stroke: ink.cursor }} formatter={(v) => [`${v}%`, 'Completed']} contentStyle={{ background: '#2a2f8f', border: 'none', borderRadius: 10, color: '#fff', fontSize: 12 }} itemStyle={{ color: '#fff' }} labelStyle={{ color: '#c7d2fe' }} />
-              <Area type="monotone" dataKey="v" stroke="#8b6cff" strokeWidth={2.5} fill="url(#pj-g)" dot={{ r: 4, fill: '#a78bfa', stroke: ink.ring, strokeWidth: 2 }} activeDot={{ r: 6 }} connectNulls={false} />
+              <Area type="monotone" dataKey="v" stroke="#8b6cff" strokeWidth={2.5} fill="url(#pj-g)" dot={{ r: 4, fill: '#60a5fa', stroke: ink.ring, strokeWidth: 2 }} activeDot={{ r: 6 }} connectNulls={false} />
             </AreaChart>
           </ResponsiveContainer>
         </div>)}
@@ -67,7 +67,7 @@ function Overview({ tasks }) {
 }
 
 // ---- Recent Activity: who created / updated a project (from the audit trail) ----
-const VERB = { 'Created Project': ['created', '#10b981'], 'Updated Project': ['updated', '#38bdf8'], 'Deleted Project': ['deleted', '#f43f5e'], 'Left Project': ['left', '#a78bfa'] }
+const VERB = { 'Created Project': ['created', '#10b981'], 'Updated Project': ['updated', '#38bdf8'], 'Deleted Project': ['deleted', '#f43f5e'], 'Left Project': ['left', '#60a5fa'] }
 function Recent({ refresh }) {
   const [rows, setRows] = useState(null)
   useEffect(() => {

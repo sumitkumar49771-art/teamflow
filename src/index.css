@@ -1,6 +1,18 @@
 @import "tailwindcss";
+@import "./dark.css";
 /* `dark:` utilities follow the same html.dark switch as the theme button */
 @custom-variant dark (&:where(.dark, .dark *));
+/* Brand palette: the same navy + blue as the sign-in screens. Every indigo-* class becomes blue, every violet-* class a deeper indigo. */
+:root {
+  --color-indigo-50:#eff6ff; --color-indigo-100:#dbeafe; --color-indigo-200:#bfdbfe; --color-indigo-300:#93c5fd; --color-indigo-400:#60a5fa; --color-indigo-500:#3b82f6; --color-indigo-600:#2563eb; --color-indigo-700:#1d4ed8; --color-indigo-800:#1e40af; --color-indigo-900:#1e3a8a; --color-indigo-950:#172554;
+  --color-violet-50:#eef2ff; --color-violet-100:#e0e7ff; --color-violet-200:#c7d2fe; --color-violet-300:#a5b4fc; --color-violet-400:#818cf8; --color-violet-500:#6366f1; --color-violet-600:#4f46e5; --color-violet-700:#4338ca; --color-violet-800:#3730a3; --color-violet-900:#312e81; --color-violet-950:#1e1b4b;
+}
+/* purple, fuchsia and pink join the same indigo family: one accent colour across the whole app */
+:root {
+  --color-purple-50:#eef2ff; --color-purple-100:#e0e7ff; --color-purple-200:#c7d2fe; --color-purple-300:#a5b4fc; --color-purple-400:#818cf8; --color-purple-500:#6366f1; --color-purple-600:#4f46e5; --color-purple-700:#4338ca; --color-purple-800:#3730a3; --color-purple-900:#312e81;
+  --color-fuchsia-50:#eff6ff; --color-fuchsia-100:#dbeafe; --color-fuchsia-200:#bfdbfe; --color-fuchsia-300:#93c5fd; --color-fuchsia-400:#60a5fa; --color-fuchsia-500:#3b82f6; --color-fuchsia-600:#2563eb; --color-fuchsia-700:#1d4ed8; --color-fuchsia-800:#1e40af; --color-fuchsia-900:#1e3a8a;
+  --color-pink-50:#eef2ff; --color-pink-100:#e0e7ff; --color-pink-200:#c7d2fe; --color-pink-300:#a5b4fc; --color-pink-400:#818cf8; --color-pink-500:#6366f1; --color-pink-600:#4f46e5; --color-pink-700:#4338ca; --color-pink-800:#3730a3; --color-pink-900:#312e81;
+}
 /* Colour tokens for Projects, My Tasks and Team: light values on :root, dark values on html.dark.
    Utilities: text-pj-fg, bg-pj-panel, border-pj-line ... so one class works in both themes. */
 @theme inline {
@@ -11,35 +23,38 @@
   --color-pj-acc: var(--pj-acc); --color-pj-link: var(--pj-link); --color-pj-link2: var(--pj-link2); --color-pj-page: var(--pj-page);
 }
 :root {
-  --pj-page: #eef0fb; --pj-fg: #1e2235; --pj-fg2: #2b3252; --pj-mute: #475569; --pj-dim: #64748b;
-  --pj-panel: rgba(255, 255, 255, .88); --pj-card: #ffffff; --pj-field: #f5f6ff; --pj-modal: #ffffff; --pj-tile: #ffffff;
-  --pj-btn: #eef0ff; --pj-btnh: #e0e4ff; --pj-line: rgba(99, 102, 241, .24); --pj-hair: rgba(30, 34, 53, .10);
-  --pj-soft: rgba(99, 102, 241, .07); --pj-soft2: rgba(99, 102, 241, .13);
-  --pj-acc: #7c3aed; --pj-link: #4f46e5; --pj-link2: #4338ca;
-  --pj-cardbg: linear-gradient(160deg, #ffffff, #f2f3ff); --pj-chart-text: #475569; --pj-chart-grid: rgba(30, 34, 53, .10); --pj-donut-track: rgba(30, 34, 53, .10);
-  --st-total-bg: linear-gradient(135deg, #eef2ff, #ffffff); --st-total-bd: #c7d2fe; --st-total-hint: #059669;
-  --st-active-bg: linear-gradient(135deg, #ecfdf5, #ffffff); --st-active-bd: #a7f3d0; --st-active-hint: #059669;
-  --st-done-bg: linear-gradient(135deg, #fff7ed, #ffffff); --st-done-bd: #fed7aa; --st-done-hint: #b45309;
-  --st-late-bg: linear-gradient(135deg, #fff1f2, #ffffff); --st-late-bd: #fecdd3; --st-late-hint: #e11d48;
+  --pj-page: #f4f7fb; --pj-fg: #0f172a; --pj-fg2: #1e293b; --pj-mute: #475569; --pj-dim: #64748b;
+  --pj-panel: rgba(255, 255, 255, .9); --pj-card: #ffffff; --pj-field: #f4f7fd; --pj-modal: #ffffff; --pj-tile: #ffffff;
+  --pj-btn: #f1f5fd; --pj-btnh: #e4ecfb; --pj-line: #e2e8f2; --pj-hair: rgba(15, 23, 42, .08);
+  --pj-soft: rgba(37, 99, 235, .06); --pj-soft2: rgba(37, 99, 235, .12);
+  --pj-acc: #2563eb; --pj-link: #2563eb; --pj-link2: #1d4ed8;
+  --pj-cardbg: linear-gradient(160deg, #ffffff, #fafcff); --pj-chart-text: #475569; --pj-chart-grid: rgba(15, 23, 42, .09); --pj-donut-track: rgba(15, 23, 42, .09);
+  --st-total-bg: linear-gradient(135deg, #f1f6ff, #ffffff); --st-total-bd: #d6e4fb; --st-total-hint: #059669;
+  --st-active-bg: linear-gradient(135deg, #ecfdf5, #ffffff); --st-active-bd: #c6f0de; --st-active-hint: #059669;
+  --st-done-bg: linear-gradient(135deg, #fff7ed, #ffffff); --st-done-bd: #fde2c4; --st-done-hint: #b45309;
+  --st-late-bg: linear-gradient(135deg, #fff1f2, #ffffff); --st-late-bd: #fbd5da; --st-late-hint: #e11d48;
 }
 html.dark {
-  --pj-page: #0a0e2b; --pj-fg: #ffffff; --pj-fg2: #e2e8f0; --pj-mute: #cbd5e1; --pj-dim: #94a3b8;
-  --pj-panel: rgba(15, 21, 56, .8); --pj-card: #121a4a; --pj-field: #101744; --pj-modal: #0f1538; --pj-tile: #0f1538;
-  --pj-btn: #141b4d; --pj-btnh: #1b2461; --pj-line: rgba(129, 140, 248, .24); --pj-hair: rgba(255, 255, 255, .10);
-  --pj-soft: rgba(255, 255, 255, .05); --pj-soft2: rgba(255, 255, 255, .10);
-  --pj-acc: #a78bfa; --pj-link: #a5b4fc; --pj-link2: #c7d2fe;
-  --pj-cardbg: linear-gradient(160deg, #141c4e, #0e1438); --pj-chart-text: #c7cdf5; --pj-chart-grid: rgba(255, 255, 255, .09); --pj-donut-track: rgba(255, 255, 255, .08);
-  --st-total-bg: linear-gradient(135deg, #141d57, #0e1546); --st-total-bd: #34439e; --st-total-hint: #4ade80;
-  --st-active-bg: linear-gradient(135deg, #0d2f37, #0b2230); --st-active-bd: #157a63; --st-active-hint: #4ade80;
-  --st-done-bg: linear-gradient(135deg, #2e1d22, #221a26); --st-done-bd: #8f4f20; --st-done-hint: #fbbf24;
-  --st-late-bg: linear-gradient(135deg, #34103e, #2a0f33); --st-late-bd: #a02c70; --st-late-hint: #fb7185;
+  --pj-page: #0b0e14; --pj-fg: #eef2f9; --pj-fg2: #d6deea; --pj-mute: #9aa5b8; --pj-dim: #7b879c;
+  --pj-panel: rgba(18, 23, 34, .85); --pj-card: #121722; --pj-field: #0e121a; --pj-modal: #121722; --pj-tile: #121722;
+  --pj-btn: #181e2b; --pj-btnh: #1e2534; --pj-line: rgba(96, 165, 250, .22); --pj-hair: rgba(255, 255, 255, .09);
+  --pj-soft: rgba(255, 255, 255, .045); --pj-soft2: rgba(255, 255, 255, .09);
+  --pj-acc: #60a5fa; --pj-link: #93c5fd; --pj-link2: #bfdbfe;
+  --pj-cardbg: linear-gradient(160deg, #151b27, #111621); --pj-chart-text: #9aa5b8; --pj-chart-grid: rgba(255, 255, 255, .08); --pj-donut-track: rgba(255, 255, 255, .08);
+  --st-total-bg: linear-gradient(135deg, #131a28, #121722); --st-total-bd: #26324a; --st-total-hint: #4ade80;
+  --st-active-bg: linear-gradient(135deg, #12201f, #121722); --st-active-bd: #1f3a36; --st-active-hint: #4ade80;
+  --st-done-bg: linear-gradient(135deg, #211c16, #121722); --st-done-bd: #3b2f20; --st-done-hint: #fbbf24;
+  --st-late-bg: linear-gradient(135deg, #21151a, #121722); --st-late-bd: #3d2430; --st-late-hint: #fb7185;
 }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; overflow-x: clip; }
-body { font-family: Inter, system-ui, sans-serif; background: #eef0fb; color: #1e2235; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; -webkit-font-smoothing: antialiased; }
+body { font-family: Inter, system-ui, sans-serif; background: #f4f7fb; color: #0f172a; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; -webkit-font-smoothing: antialiased; }
 button, a, [role="button"] { touch-action: manipulation; }
 /* iOS zooms into inputs under 16px; keep them readable on phones */
 @media (max-width: 767px) { input, select, textarea { font-size: 16px !important } }
 * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+html.dark { color-scheme: dark; background: #0b0e14 }
+html.dark body { background: #0b0e14; color: #e8edf5 }
+html.dark * { scrollbar-color: #2f3a4f transparent }
 
 /* ---- feedback motion: only answers to something the person did or is waiting for ---- */
 @keyframes toast-in { from { opacity: 0; transform: translateY(12px) scale(.98) } to { opacity: 1; transform: none } }
@@ -79,13 +94,10 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 body::before {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(circle at 94% 4%, rgba(99,102,241,.16) 0 calc(var(--u) * 130), transparent calc(var(--u) * 131)),
-    radial-gradient(circle at 2% 62%, rgba(217,70,239,.12) 0 calc(var(--u) * 90), transparent calc(var(--u) * 91)),
-    radial-gradient(circle at 88% 92%, rgba(56,189,248,.14) 0 calc(var(--u) * 110), transparent calc(var(--u) * 111)),
-    radial-gradient(120% 60% at 0% 0%, rgba(165,180,252,.45), transparent 60%),
-    radial-gradient(100% 55% at 100% 100%, rgba(125,211,252,.40), transparent 60%),
-    linear-gradient(165deg, #eef1ff 0%, #f5eeff 50%, #e8f5ff 100%);
+    radial-gradient(90% 50% at 50% -10%, rgba(37,99,235,.07), transparent 70%),
+    linear-gradient(180deg, #f6f8fc 0%, #f3f6fb 100%);
 }
+html.dark body::before { background: linear-gradient(180deg, #0c0f16 0%, #0b0e14 100%) }
 @media (min-width: 768px) {
   /* leave room for the sidebar on desktop so the circles sit in the content area */
   body::before { left: 14rem }
@@ -108,7 +120,7 @@ button, a, input, select, textarea, [role="button"], summary {
 button:not(:disabled):active, [role="button"]:active { transform: scale(.97) }
 button:disabled { cursor: not-allowed; opacity: .55 }
 textarea { resize: none }
-::selection { background: rgba(99, 102, 241, .22) }
+::selection { background: rgba(37, 99, 235, .22) }
 }
 
 /* page change: new screen fades and rises in (Layout keys it on the route) */
@@ -247,36 +259,92 @@ textarea { resize: none }
   .stack-table td[data-label]::before { content: attr(data-label); flex: none; font-size: 0.75rem; color: #64748b; text-align: left; }
 }
 
-/* dark mode: flip the page, then flip back what is already dark or is a picture */
-html.dark { filter: invert(.92) hue-rotate(180deg); background: #fff }
-html.dark :is(img, video, aside, .bg-gradient-to-r.text-white) { filter: invert(1) hue-rotate(180deg) }
-html.dark :is(aside, .bg-gradient-to-r.text-white) img { filter: none }
+/* dark mode: real dark colours (src/dark.css for the colour classes, the --pj-* tokens for Projects / Tasks / Team). No page-wide colour filter any more. */
+.skeleton { background: linear-gradient(90deg, #e8edf6 25%, #f5f8fd 50%, #e8edf6 75%); background-size: 200% 100% }
+html.dark .skeleton { background: linear-gradient(90deg, #181e2b 25%, #222a3b 50%, #181e2b 75%); background-size: 200% 100% }
+.typing i { background: #94a3b8 }
+/* Light mode cards: a hairline border and a soft layered shadow instead of a heavy drop shadow */
+html:not(.dark) :is(.bg-white, .bg-pj-card, .bg-pj-panel):is(.rounded-xl, .rounded-2xl, .rounded-3xl):not(button, a, input, select, textarea, span, i) {
+  border-color: #e2e8f2; box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 10px 28px -14px rgba(15, 23, 42, .12)
+}
+html:not(.dark) :is(.bg-white, .bg-pj-card):is(.rounded-xl, .rounded-2xl):not(button, a, input, select, textarea, span, i):not([class*="border"]) { border: 1px solid #e2e8f2 }
+html:not(.dark) input:not([type=checkbox], [type=radio]), html:not(.dark) select, html:not(.dark) textarea { border-color: #d9e1ee }
+html:not(.dark) input:not([type=checkbox], [type=radio]):focus, html:not(.dark) select:focus, html:not(.dark) textarea:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .15); outline: none }
+html:not(.dark) body { -webkit-font-smoothing: antialiased }
+/* coloured top edge of a card must survive the neutral card border above */
+.border-t-red-500 { border-top-color: #ef4444 !important } .border-t-amber-500 { border-top-color: #f59e0b !important }
+.border-t-blue-500 { border-top-color: #3b82f6 !important } .border-t-slate-300 { border-top-color: #cbd5e1 !important }
+html.dark .border-t-slate-300 { border-top-color: #3a4558 !important }
+.lift { transition: transform var(--t-base) var(--ease), box-shadow var(--t-base) var(--ease), border-color var(--t-base) var(--ease) }
+@media (hover: hover) { html:not(.dark) .lift:hover { border-color: #bcd0f5; box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 16px 32px -14px rgba(37, 99, 235, .25) } }
+
+/* Sidebar (member app and admin panel): clean white in light mode, deep navy in dark mode, one blue accent */
+aside.drawer { transition: background-color var(--t-base) var(--ease), border-color var(--t-base) var(--ease) }
+html:not(.dark) aside.drawer { background-color: #ffffff; border-right: 1px solid #e3e9f3; box-shadow: 4px 0 24px -16px rgba(15, 23, 42, .18); color: #475569 }
+html.dark aside.drawer { background-color: #0d1118; border-right: 1px solid rgba(148, 163, 184, .13); box-shadow: none }
+html:not(.dark) aside.drawer :is(.text-white, .text-slate-100, .text-slate-200) { color: #0f172a }
+html:not(.dark) aside.drawer .text-slate-300 { color: #475569 }
+html:not(.dark) aside.drawer :is(.text-slate-400, .text-slate-500) { color: #64748b }
+html:not(.dark) aside.drawer .border-white\/10 { border-color: #e3e9f3 }
+html:not(.dark) aside.drawer a.nav-link:not(.is-active):hover { background-color: #eef3fc; color: #0f172a }
+html:not(.dark) aside.drawer button:hover { background-color: #eef3fc }
+/* things that stay white on a coloured fill */
+html:not(.dark) aside.drawer :is(a.is-active, a.is-active *, .bg-gradient-to-br, .bg-gradient-to-br *, .bg-gradient-to-r, .bg-gradient-to-r *, span.bg-red-500) { color: #ffffff }
+/* admin panel: same blue accent instead of orange */
+aside.drawer a.is-active.bg-amber-500 { background-color: #2563eb; box-shadow: 0 6px 16px -6px rgba(37, 99, 235, .6) }
+aside.drawer .bg-gradient-to-br.from-amber-400 { --tw-gradient-from: #3b82f6; --tw-gradient-to: #4f46e5; box-shadow: 0 8px 18px -8px rgba(37, 99, 235, .6) }
+aside.drawer .text-amber-400 { color: #2563eb }
+html.dark aside.drawer .text-amber-400 { color: #60a5fa }
+/* the little tip card in the sidebar */
+html:not(.dark) aside[aria-label="Tip"] { background-image: linear-gradient(180deg, #eef4ff, #f3f0ff); border-color: #d5e2fb }
+/* stat tiles on Tasks and Team: a quiet tint and a hairline border instead of a loud gradient */
+html.dark :is([class*="from-blue-600/25"], [class*="from-emerald-600/25"], [class*="from-amber-600/25"], [class*="from-red-600/25"]) { --tw-gradient-from: rgba(255, 255, 255, .02); border-color: #26324a }
+html.dark [class*="from-emerald-600/25"] { --tw-gradient-from: rgba(16, 185, 129, .08); border-color: #1f3a36 }
+html.dark [class*="from-amber-600/25"] { --tw-gradient-from: rgba(245, 158, 11, .08); border-color: #3b2f20 }
+html.dark [class*="from-red-600/25"] { --tw-gradient-from: rgba(239, 68, 68, .09); border-color: #3d2430 }
+html.dark [class*="from-blue-600/25"] { --tw-gradient-from: rgba(59, 130, 246, .09) }
+/* Audit Trail banner: a deep, calm navy gradient in dark mode instead of the bright royal blue */
+html.dark [class*="from-[#0a1248]"] { --tw-gradient-from: #0e1730; --tw-gradient-via: #132350; --tw-gradient-to: #1a3470 }
+html.dark [class*="from-[#0a1248]"] [class*="bg-indigo-500/25"], html.dark [class*="from-[#0a1248]"] [class*="bg-sky-400/25"] { opacity: .5 }
+html.dark aside[aria-label="Tip"] { background-image: none; background-color: #121722; border-color: #232b3b }
+html.dark :is(.shadow-sm, .shadow-md, .shadow-lg, .shadow-xl):is([class*="shadow-indigo"], [class*="shadow-blue"], [class*="shadow-violet"], [class*="shadow-emerald"], [class*="shadow-amber"], [class*="shadow-red"]) { --tw-shadow-color: rgba(0, 0, 0, .4) }
+html.dark .lift:hover { border-color: #2c4a8a; box-shadow: 0 14px 30px -12px rgba(0, 0, 0, .55) }
+html.dark input, html.dark select, html.dark textarea { color-scheme: dark }
+html.dark ::placeholder { color: #6b768b }
+html.dark ::selection { background: rgba(96, 165, 250, .32) }
+html.dark select option { background: #0e121a; color: #d6deea }
+html.dark hr { border-color: #232b3b }
+html.dark .bg-\[\#f6f7fb\]\/85 { background-color: rgba(11, 14, 20, .85) }
+html.dark .bg-\[\#f6f7fb\] { background-color: #0b0e14 }
+html.dark .ring-\[\#f6f7fb\] { --tw-ring-color: #0b0e14 }
+/* charts (Recharts) and SVG rings that carry light colours as attributes */
+html.dark .recharts-cartesian-grid line, html.dark .recharts-polar-grid-concentric-polygon { stroke: #232b3b }
+html.dark .recharts-cartesian-axis-line, html.dark .recharts-cartesian-axis-tick-line { stroke: #2f3a4f }
+html.dark .recharts-cartesian-axis-tick-value, html.dark .recharts-text:not(.recharts-label) { fill: #8e9ab0 }
+html.dark .recharts-default-tooltip { background-color: #181e2b !important; border-color: #2f3a4f !important }
+html.dark .recharts-tooltip-label, html.dark .recharts-tooltip-item { color: #d6deea !important }
+html.dark .recharts-legend-item-text { color: #9aa5b8 !important }
+html.dark circle[stroke="#e2e8f0"] { stroke: #232b3b }
 
 /* ================= Projects, My Tasks, Team: follow the light / dark switch =================
    The global dark mode is a colour filter on <html>. These pages carry their own dark colours (the tokens above),
    so the filter is switched off for them and the tokens do the work. Layout adds .pj-shell on these routes. */
-html.dark:has(.pj-shell) { filter: none; background: #0a0e2b }
-html.dark:has(.pj-shell) :is(img, video, aside, .bg-gradient-to-r.text-white) { filter: none }
-.pj-shell > nav[aria-label="Main"] { background: rgba(255, 255, 255, .92) }
+.pj-shell > nav[aria-label="Main"] { background: rgba(255, 255, 255, .94) }
 .pj-shell > main > header button[aria-label="New project"] { display: none } /* the page has its own New Project button */
 .pj-page select option { background: var(--pj-field); color: var(--pj-fg2) }
 .pj-page .skeleton { background: linear-gradient(90deg, var(--pj-soft) 25%, var(--pj-soft2) 50%, var(--pj-soft) 75%); background-size: 200% 100% }
-.pj-page ::selection { background: rgba(99, 102, 241, .3) }
+.pj-page ::selection { background: rgba(37, 99, 235, .3) }
 .pj-card-bg { background: var(--pj-cardbg) }
-html.dark .pj-shell > main { background: radial-gradient(900px 480px at 75% -12%, rgba(99, 70, 255, .20), transparent 62%), radial-gradient(700px 420px at 0% 100%, rgba(37, 99, 235, .10), transparent 60%), #0a0e2b; color: #e8ebff }
-html.dark .pj-shell > main > header { border-color: rgba(255, 255, 255, .08); background: rgba(10, 14, 43, .85) }
+html.dark .pj-shell > main { background: radial-gradient(900px 420px at 70% -14%, rgba(59, 130, 246, .07), transparent 62%), #0b0e14; color: #e8edf5 }
+html.dark .pj-shell > main > header { border-color: rgba(255, 255, 255, .08); background: rgba(11, 14, 20, .88) }
 @media (min-width: 768px) { html.dark .pj-shell > main > header { background: transparent } }
-html.dark .pj-shell > main > header [class*="max-w-md"] { background: #101744; border-color: rgba(129, 140, 248, .3); box-shadow: none }
+html.dark .pj-shell > main > header [class*="max-w-md"] { background: #0e121a; border-color: rgba(96, 165, 250, .28); box-shadow: none }
 html.dark .pj-shell > main > header [class*="max-w-md"] :is(input, .text-slate-800) { color: #e2e8f0 }
 html.dark .pj-shell > main > header [class*="max-w-md"] :is(kbd, .bg-slate-50) { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .12); color: #9aa3d0 }
-html.dark .pj-shell > main > header button[aria-label$="mode"] { width: 3.9rem; height: 2.6rem; border-radius: 9999px; background: #3226a6; color: #fff }
+html.dark .pj-shell > main > header button[aria-label$="mode"] { width: 2.25rem; height: 2.25rem; border-radius: 9999px; background: #181e2b; color: #e8edf5; border: 1px solid #232b3b }
 html.dark .pj-shell > main > header button[aria-label="Notifications"] { color: #cbd5e1 }
-html.dark .pj-shell > main > header button[aria-label="Notifications"] b { --tw-ring-color: #0a0e2b }
+html.dark .pj-shell > main > header button[aria-label="Notifications"] b { --tw-ring-color: #0b0e14 }
 html.dark .pj-shell > main > header button[aria-label="Account menu"] { background: transparent; border-color: transparent }
 html.dark .pj-shell > main > header button[aria-label="Account menu"] :is(span, svg) { color: #e2e8f0 }
 html.dark .pj-shell > main > header .text-sm:not(button *):not(input) { color: #e2e8f0 }
-html.dark .pj-shell > nav[aria-label="Main"] { background: rgba(15, 21, 56, .95); border-color: rgba(255, 255, 255, .1) }
-/* The admin panel keeps the global dark filter. Pages that carry their own dark colours (Team, AI Impact Analyzer) cancel it for themselves,
-   and pictures inside them are left alone so the two inversions add up to the original look. */
-html.dark:not(:has(.pj-shell)) .pj-page { filter: invert(1) hue-rotate(180deg) }
-html.dark:not(:has(.pj-shell)) .pj-page :is(img, video) { filter: none }
+html.dark .pj-shell > nav[aria-label="Main"] { background: rgba(13, 17, 24, .96); border-color: rgba(255, 255, 255, .09) }

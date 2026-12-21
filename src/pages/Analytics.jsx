@@ -8,7 +8,7 @@ import { ago } from './notifUi'
 const grid = 'var(--pj-chart-grid)', txt = 'var(--pj-chart-text)'
 const axis = { tick: { fontSize: 11, fill: txt }, axisLine: false, tickLine: false }
 const tip = { contentStyle: { background: 'var(--pj-card)', border: '1px solid var(--pj-line)', borderRadius: 12, fontSize: 12, color: 'var(--pj-fg)' }, labelStyle: { color: 'var(--pj-fg)', fontWeight: 600 }, itemStyle: { color: 'var(--pj-fg2)' }, cursor: { fill: 'rgba(129,140,248,.12)' } }
-const STATUS_COLOR = { 'To Do': '#94a3b8', 'In Progress': '#38bdf8', Review: '#a78bfa', Done: '#22c55e' }
+const STATUS_COLOR = { 'To Do': '#94a3b8', 'In Progress': '#38bdf8', Review: '#60a5fa', Done: '#22c55e' }
 const RANGES = [[7, 'Last 7 Days'], [30, 'Last 30 Days'], [90, 'Last 90 Days']]
 const TABS = [['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly']]
 const dmy = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
@@ -204,12 +204,12 @@ export function Analytics() {
           <div className="h-60 w-full">
             <ResponsiveContainer><AreaChart data={d.trend.points} margin={{ left: 0, right: 8, top: 8 }}>
               <defs>
-                <linearGradient id="an-done" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#8b5cf6" stopOpacity={0.45} /><stop offset="100%" stopColor="#8b5cf6" stopOpacity={0} /></linearGradient>
+                <linearGradient id="an-done" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#3b82f6" stopOpacity={0.45} /><stop offset="100%" stopColor="#3b82f6" stopOpacity={0} /></linearGradient>
                 <linearGradient id="an-made" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#3b82f6" stopOpacity={0.35} /><stop offset="100%" stopColor="#3b82f6" stopOpacity={0} /></linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={grid} /><XAxis dataKey="label" {...axis} interval="preserveStartEnd" minTickGap={18} /><YAxis allowDecimals={false} width={34} {...axis} />
               <Tooltip {...tip} cursor={{ stroke: grid }} /><Legend iconType="circle" wrapperStyle={{ fontSize: 12, color: txt }} />
-              <Area type="monotone" dataKey="completed" name="Tasks Completed" stroke="#8b5cf6" strokeWidth={2.5} fill="url(#an-done)" dot={d.trend.points.length <= 14 ? { r: 3.5, fill: '#8b5cf6', strokeWidth: 0 } : false} />
+              <Area type="monotone" dataKey="completed" name="Tasks Completed" stroke="#3b82f6" strokeWidth={2.5} fill="url(#an-done)" dot={d.trend.points.length <= 14 ? { r: 3.5, fill: '#3b82f6', strokeWidth: 0 } : false} />
               <Area type="monotone" dataKey="created" name="Tasks Created" stroke="#3b82f6" strokeWidth={2.5} fill="url(#an-made)" dot={d.trend.points.length <= 14 ? { r: 3.5, fill: '#3b82f6', strokeWidth: 0 } : false} />
             </AreaChart></ResponsiveContainer>
           </div>
@@ -224,7 +224,7 @@ export function Analytics() {
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={grid} /><XAxis dataKey="name" {...axis} interval={0} tickFormatter={(n) => n.split(' ')[0]} /><YAxis allowDecimals={false} width={34} {...axis} />
                 <Tooltip {...tip} formatter={(v, _n, i) => [`${v} completed · ${i.payload.rate}% of ${i.payload.assigned} assigned overall`, i.payload.name]} labelFormatter={() => `Last ${d.meta.days} days`} />
                 <Bar dataKey="completedInPeriod" name="Completed" radius={[8, 8, 0, 0]} maxBarSize={44}>
-                  {team.map((m, i) => <Cell key={m.id} fill={i % 2 ? '#3b82f6' : '#7c3aed'} />)}<LabelList dataKey="completedInPeriod" position="top" style={{ fontSize: 11, fill: txt, fontWeight: 600 }} />
+                  {team.map((m, i) => <Cell key={m.id} fill={i % 2 ? '#3b82f6' : '#2563eb'} />)}<LabelList dataKey="completedInPeriod" position="top" style={{ fontSize: 11, fill: txt, fontWeight: 600 }} />
                 </Bar>
               </BarChart></ResponsiveContainer>
             </div>
@@ -268,7 +268,7 @@ export function Analytics() {
             <ResponsiveContainer><BarChart data={cmp.months} margin={{ left: 0, right: 6, top: 6 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={grid} /><XAxis dataKey="label" {...axis} /><YAxis allowDecimals={false} width={34} {...axis} />
               <Tooltip {...tip} /><Legend iconType="circle" wrapperStyle={{ fontSize: 11, color: txt }} />
-              <Bar dataKey="created" name="Created" fill="#3b82f6" radius={[5, 5, 0, 0]} maxBarSize={22} /><Bar dataKey="completed" name="Completed" fill="#8b5cf6" radius={[5, 5, 0, 0]} maxBarSize={22} />
+              <Bar dataKey="created" name="Created" fill="#3b82f6" radius={[5, 5, 0, 0]} maxBarSize={22} /><Bar dataKey="completed" name="Completed" fill="#3b82f6" radius={[5, 5, 0, 0]} maxBarSize={22} />
             </BarChart></ResponsiveContainer>
           </div>
         </Panel>

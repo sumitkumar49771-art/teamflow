@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ArrowRight, ArrowUpRight, BarChart3, CheckCircle2, Clock, Cpu, FlaskConical, Flag, History, Info, Lightbulb, Maximize2, Minimize2, Sparkles, Users, Wand2, X, Zap, ZoomIn, ZoomOut, FolderKanban } from 'lucide-react'
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
+import { useDispatch } from 'react-redux'
 import { api } from '../api'
+import { fetchTasks } from '../store'
 import { ask } from '../ui'
 import { useDark } from '../theme'
 import NoProjects from './NoProjects'
@@ -15,7 +17,7 @@ const longYear = (d) => new Date(d).toLocaleString('en-US', { year: 'numeric', m
 const fixed = [['priority:High', 'Change priority to High'], ['priority:Low', 'Change priority to Low'], ['delay:2', 'Delay by 2 days'], ['delay:7', 'Delay by 7 days']]
 const RANGES = [7, 30, 90]
 const LEVEL = { Low: ['text-emerald-600 dark:text-emerald-400', 'Looking good'], Medium: ['text-amber-600 dark:text-amber-400', 'Monitor closely'], High: ['text-rose-600 dark:text-rose-400', 'Act now'] }
-const PARTS = [['delay', 'Schedule Delay', '#f43f5e'], ['team', 'Team Impact', '#f59e0b'], ['work', 'Task Workload', '#38bdf8'], ['risk', 'Risk Level', '#a78bfa']]
+const PARTS = [['delay', 'Schedule Delay', '#f43f5e'], ['team', 'Team Impact', '#f59e0b'], ['work', 'Task Workload', '#38bdf8'], ['risk', 'Risk Level', '#60a5fa']]
 
 function Spark({ values, color }) { // a small area line behind the number of a stat card
   const v = values?.length > 1 ? values : [40, 40]
@@ -29,7 +31,7 @@ function Donut({ value, empty }) {
   const R = 52, C = 2 * Math.PI * R
   return (
     <svg viewBox="0 0 132 132" className="h-36 w-36 shrink-0 -rotate-90" role="img" aria-label={empty ? 'No analysis yet' : `Total impact ${value}%`}>
-      <defs><linearGradient id="dn" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#a855f7" /><stop offset="1" stopColor="#22d3ee" /></linearGradient></defs>
+      <defs><linearGradient id="dn" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#4f46e5" /><stop offset="1" stopColor="#22d3ee" /></linearGradient></defs>
       <circle cx="66" cy="66" r={R} fill="none" strokeWidth="13" style={{ stroke: 'var(--pj-donut-track)' }} />
       {!empty && <circle cx="66" cy="66" r={R} fill="none" stroke="url(#dn)" strokeWidth="13" strokeLinecap="round" strokeDasharray={`${(C * value) / 100} ${C}`} />}
     </svg>
@@ -88,7 +90,7 @@ function Graph({ r, task, tasks, zoom, setZoom, full, setFull }) {
 }
 
 export default function Impact() {
-  const dark = useDark()
+  const dark = useDark(); const dispatch = useDispatch()
   const [projects, setProjects] = useState(null); const [pid, setPid] = useState(''); const [data, setData] = useState({ tasks: [], members: [] })
   const [taskId, setTaskId] = useState(''); const [change, setChange] = useState('priority:High'); const [r, setR] = useState(null)
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [note, setNote] = useState('')
@@ -128,7 +130,7 @@ export default function Impact() {
     try {
       await api.patch(`/tasks/${taskId}`, body)
       if (r.runId) await api.patch(`/projects/${pid}/impact/history/${r.runId}`).catch(() => {})
-      setNote('Change applied to the task.'); setR(null); await load(pid); loadRuns()
+      setNote('Change applied to the task.'); setR(null); dispatch(fetchTasks()); await load(pid); loadRuns() // refresh the shared task list so Projects and My Tasks show the change without a reload
     } catch (e) { fail(e) }
     setApplying(false)
   }
@@ -141,7 +143,7 @@ export default function Impact() {
   const scoreTrend = [...runs].reverse().map((x) => x.score)
   const memberCount = new Set(data.members.map((m) => m._id)).size
   const stats = [
-    ['Impact Score', Zap, 'border-violet-500/50 from-violet-600/25', 'bg-violet-600', '#a78bfa', r ? <>{total} <span className="text-lg font-semibold text-pj-dim">/ 100</span></> : '—', delta === null ? (r ? 'first run' : 'run an analysis') : delta === 0 ? 'same as last run' : `${delta > 0 ? '↑' : '↓'} ${Math.abs(delta)} pts vs last run`, delta !== null && delta > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400', r ? [...scoreTrend, total] : null],
+    ['Impact Score', Zap, 'border-violet-500/50 from-violet-600/25', 'bg-violet-600', '#60a5fa', r ? <>{total} <span className="text-lg font-semibold text-pj-dim">/ 100</span></> : '—', delta === null ? (r ? 'first run' : 'run an analysis') : delta === 0 ? 'same as last run' : `${delta > 0 ? '↑' : '↓'} ${Math.abs(delta)} pts vs last run`, delta !== null && delta > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400', r ? [...scoreTrend, total] : null],
     ['Risk Level', AlertTriangle, 'border-amber-500/50 from-amber-600/25', 'bg-amber-500', '#fbbf24', r ? <span className={lvl[0]}>{r.riskAfter.level}</span> : '—', r ? (r.riskBefore.level !== r.riskAfter.level ? `was ${r.riskBefore.level}` : lvl[1]) : 'run an analysis', 'text-pj-mute', r?.forecast.map((x) => x.current)],
     ['Affected Tasks', FolderKanban, 'border-sky-500/50 from-sky-600/25', 'bg-sky-500', '#38bdf8', r ? <>{r.affected.length + 1} <span className="text-lg font-semibold text-pj-dim">/ {open.length}</span></> : '—', r ? (moved ? `${moved} move later` : 'no date moves') : 'open tasks', 'text-sky-600 dark:text-sky-400', r?.forecast.map((x) => x.after)],
     ['Affected Members', Users, 'border-emerald-500/50 from-emerald-600/25', 'bg-emerald-500', '#34d399', r ? <>{r.people.length} <span className="text-lg font-semibold text-pj-dim">/ {memberCount}</span></> : '—', r ? r.people.slice(0, 2).map((x) => x.name.split(' ')[0]).join(', ') : 'team members', 'text-emerald-600 dark:text-emerald-400', r?.forecast.map((x) => x.after - x.current + 50)],
@@ -228,7 +230,7 @@ export default function Impact() {
               <div className="flex items-start gap-2"><i className="mt-1.5 h-3 w-3 rounded-full bg-violet-400" /><div><p className="font-medium text-pj-fg">After Change</p><p className="text-xs text-pj-mute">{short(r.target.to)}</p><p className="text-xs font-semibold text-violet-600 dark:text-violet-300">{last.after}% done in 7 days</p></div></div>
             </div>
             <div className="mt-2 h-28"><ResponsiveContainer><AreaChart data={r.forecast} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}><CartesianGrid stroke={grid} vertical={false} /><XAxis dataKey="date" tick={tick} tickLine={false} axisLine={false} /><YAxis domain={[0, 100]} tick={tick} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} width={40} /><Tooltip contentStyle={{ borderRadius: 12, fontSize: 12 }} />
-              <Area type="monotone" dataKey="current" name="Current Plan" stroke="#38bdf8" fill="#38bdf8" fillOpacity={0.12} strokeWidth={2} /><Area type="monotone" dataKey="after" name="After Change" stroke="#a78bfa" fill="#a78bfa" fillOpacity={0.14} strokeWidth={2} /></AreaChart></ResponsiveContainer></div>
+              <Area type="monotone" dataKey="current" name="Current Plan" stroke="#38bdf8" fill="#38bdf8" fillOpacity={0.12} strokeWidth={2} /><Area type="monotone" dataKey="after" name="After Change" stroke="#60a5fa" fill="#60a5fa" fillOpacity={0.14} strokeWidth={2} /></AreaChart></ResponsiveContainer></div>
             <p className={`mt-1 flex items-center justify-end gap-1 text-xs font-semibold ${last.after >= last.current ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}><ArrowUpRight size={13} className={last.after < last.current ? 'rotate-90' : ''} />{last.after === last.current ? 'No change in completion' : `${Math.abs(last.after - last.current)}% ${last.after > last.current ? 'Better' : 'Worse'} completion`}</p>
           </> : <p className="mt-4 rounded-xl border border-dashed border-pj-line px-3 py-6 text-center text-xs text-pj-dim">Current plan and the plan after the change are compared here.</p>}
         </section>

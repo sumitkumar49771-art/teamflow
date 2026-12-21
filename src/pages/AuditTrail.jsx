@@ -27,7 +27,7 @@ const verb = (a) => (/^Login blocked/.test(a) ? 'Blocked' : a.split(' ')[0])
 const resIcon = { Task: CheckSquare, Project: FolderKanban, Document: FileText, User: Users, Security: ShieldCheck, Automation: Zap, Chat: MessageSquare, Settings: Settings2 }
 const chartRanges = [[1, 'Today'], [7, 'This Week'], [30, 'This Month'], [90, 'Last 3 Months'], [365, 'This Year']]
 const secs = (ms) => (ms === null || ms === undefined ? '—' : `${(ms / 1000).toFixed(1)}s`)
-const barColors = ['#3b82f6', '#10b981', '#a855f7', '#f59e0b', '#94a3b8']
+const barColors = ['#3b82f6', '#10b981', '#4f46e5', '#f59e0b', '#94a3b8']
 
 // banner artwork: the shield-with-clock tile icon and the document + shield picture on the right
 function ShieldClock({ size = 46 }) {
@@ -243,12 +243,12 @@ export default function AuditTrail() {
             <h2 className="mb-2 flex items-center gap-2 font-semibold text-slate-800"><BarChart3 size={18} className="text-indigo-600" />Activity Overview<span className="relative ml-auto"><select aria-label="Activity range" value={f.days} onChange={(e) => set('days')(Number(e.target.value))} className="appearance-none rounded-lg border border-slate-200 bg-white py-1 pl-3 pr-7 text-xs font-semibold text-slate-700 shadow-sm outline-none">{chartRanges.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select><ChevronDown size={13} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-500" /></span></h2>
             {!ov ? <div className="h-44 animate-pulse rounded-xl bg-slate-100" /> : ov.total === 0 ? <p className="grid h-44 place-items-center text-sm text-slate-500">No activity in this period.</p> : (
               <div className="h-44"><ResponsiveContainer><AreaChart data={ov.series} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
-                <defs><linearGradient id="auditFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#8b5cf6" stopOpacity={0.35} /><stop offset="100%" stopColor="#8b5cf6" stopOpacity={0.02} /></linearGradient></defs>
+                <defs><linearGradient id="auditFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#3b82f6" stopOpacity={0.35} /><stop offset="100%" stopColor="#3b82f6" stopOpacity={0.02} /></linearGradient></defs>
                 <CartesianGrid vertical={false} stroke="#e2e8f0" />
                 <XAxis dataKey="date" tickFormatter={(v) => tick(v, hourly)} minTickGap={36} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
                 <YAxis allowDecimals={false} width={40} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
                 <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} labelFormatter={(v) => tick(v, hourly)} formatter={(v) => [v, 'Actions']} />
-                <Area dataKey="actions" stroke="#7c3aed" strokeWidth={2.5} fill="url(#auditFill)" dot={ov.series.length <= 31 ? { r: 2.5, fill: '#7c3aed', strokeWidth: 0 } : false} isAnimationActive={false} />
+                <Area dataKey="actions" stroke="#2563eb" strokeWidth={2.5} fill="url(#auditFill)" dot={ov.series.length <= 31 ? { r: 2.5, fill: '#2563eb', strokeWidth: 0 } : false} isAnimationActive={false} />
               </AreaChart></ResponsiveContainer></div>)}
           </div>
           {/* top actions */}
