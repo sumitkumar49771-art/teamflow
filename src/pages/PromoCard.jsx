@@ -15,7 +15,7 @@ const FALLBACK = ['Work Smarter with TeamFlow!', 'Explore AI Features', '/impact
 
 function Robot() {
   return (
-    <svg aria-hidden viewBox="0 0 80 72" className="h-14 w-14">
+    <svg aria-hidden viewBox="0 0 80 72" className="h-11 w-11">
       <path d="M40 6v8" stroke="#a5b4fc" strokeWidth="2.5" strokeLinecap="round" /><circle cx="40" cy="5" r="3.2" fill="#22d3ee" />
       <rect x="12" y="14" width="56" height="40" rx="18" fill="#e0e7ff" /><rect x="18" y="21" width="44" height="26" rx="13" fill="#1e1b4b" />
       <circle cx="31" cy="34" r="4.5" fill="#22d3ee" /><circle cx="49" cy="34" r="4.5" fill="#22d3ee" /><path d="M35 42q5 4 10 0" stroke="#22d3ee" strokeWidth="2" fill="none" strokeLinecap="round" />
@@ -30,10 +30,10 @@ export default function PromoCard() {
   const [title, label, to] = COPY[pathname] || FALLBACK
   // shown only when the window is tall enough, so it never pushes the menu into a scroll
   return (
-    <aside aria-label="Tip" className="mt-4 hidden shrink-0 flex-col items-center rounded-2xl border border-indigo-400/25 bg-gradient-to-b from-indigo-500/25 to-violet-500/10 p-3 text-center [@media(min-height:760px)]:flex">
+    <aside aria-label="Tip" className="mt-3 hidden shrink-0 flex-col items-center rounded-2xl border border-indigo-400/25 bg-gradient-to-b from-indigo-500/25 to-violet-500/10 p-2.5 text-center [@media(min-height:780px)]:flex">
       <Robot />
       <p className="mt-1 text-sm font-semibold leading-snug text-white">{title}</p>
-      <Link to={to} className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-500 to-violet-500 px-3 py-2 text-xs font-semibold text-white shadow-md shadow-indigo-900/40 hover:brightness-110">{label}<ArrowRight size={13} /></Link>
+      <Link to={to} className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-500 to-violet-500 px-3 py-1.5 text-xs font-semibold text-white shadow-md shadow-indigo-900/40 hover:brightness-110">{label}<ArrowRight size={13} /></Link>
     </aside>
   )
 }

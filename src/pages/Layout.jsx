@@ -56,11 +56,11 @@ export default function Layout() {
   return (
     <div className={`flex min-h-screen ${['/projects', '/tasks', '/team', '/chat', '/impact', '/notifications', '/analytics', '/settings'].some((x) => pathname.startsWith(x)) ? 'pj-shell' : ''}`}>
       <aside className={`drawer aside-in ${open ? 'is-open' : ''} flex md:sticky md:top-0 md:h-screen w-64 md:w-56 shrink-0 flex-col overflow-y-auto bg-[#1b1f3b] text-slate-300 p-4 pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl md:shadow-none`}>
-        <div className="mb-8 flex items-center gap-2.5 px-2">{ws.logo ? <img src={ws.logo} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover" /> : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-indigo-400 to-violet-500 text-xs font-bold text-white shadow-lg shadow-indigo-500/30">{initialsOf(ws.name)}</span>}<span className="min-w-0 truncate text-xl font-bold text-white">{ws.name}</span></div>
+        <div className="mb-8 flex items-center gap-2.5 px-2 [@media(max-height:900px)]:mb-5">{ws.logo ? <img src={ws.logo} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover" /> : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-indigo-400 to-violet-500 text-xs font-bold text-white shadow-lg shadow-indigo-500/30">{initialsOf(ws.name)}</span>}<span className="min-w-0 truncate text-xl font-bold text-white">{ws.name}</span></div>
         <nav className="flex flex-col gap-1">
           {links.map(([to, label, Icon, badge]) => (
             <NavLink key={to} to={to} end={to === '/'} onClick={() => setOpen(false)}
-              className={({ isActive }) => `nav-link flex items-center gap-3 rounded-lg px-3 py-2 text-sm ${isActive ? 'is-active bg-indigo-500 text-white shadow-md shadow-indigo-900/30' : 'hover:bg-white/10 hover:text-white'}`}>
+              className={({ isActive }) => `nav-link flex items-center gap-3 rounded-lg px-3 py-2 [@media(max-height:900px)]:py-1.5 text-sm ${isActive ? 'is-active bg-indigo-500 text-white shadow-md shadow-indigo-900/30' : 'hover:bg-white/10 hover:text-white'}`}>
               <Icon size={16} /><span className="flex-1">{label}</span>
               {badge > 0 && <span className="badge-pulse rounded-full bg-red-500 px-1.5 text-[10px] text-white">{badge}</span>}
             </NavLink>
