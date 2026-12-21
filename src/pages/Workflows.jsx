@@ -158,7 +158,7 @@ export default function Workflows() {
           <section className={`${card} min-w-0 xl:col-start-2 xl:row-start-3 wf:row-start-2`} aria-label="Automation templates">
             <div className="flex items-center gap-2.5"><span className="grid h-8 w-8 place-items-center rounded-lg bg-violet-100 text-violet-600"><LayoutGrid size={17} /></span><h2 className="text-lg font-bold text-slate-900">Automation Templates</h2>
               <button type="button" onClick={() => setTplAll(true)} className="ml-auto text-sm font-semibold text-blue-600 hover:underline">View All</button></div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2 wf:grid-cols-4">{S.TEMPLATES.slice(0, 4).map((t) => <TemplateCard key={t.id} t={t} onUse={useTemplate} disabled={!canEdit} />)}</div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 min-[1900px]:grid-cols-4">{S.TEMPLATES.slice(0, 4).map((t) => <TemplateCard key={t.id} t={t} onUse={useTemplate} disabled={!canEdit} />)}</div>
           </section>
         </div>)}
 
