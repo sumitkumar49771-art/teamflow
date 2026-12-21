@@ -7,7 +7,7 @@ const helmet = require('helmet')
 const compression = require('compression')
 const { notFound, errorHandler } = require('./middleware/error')
 const metrics = require('./utils/metrics')
-const { auditR, adminR, authR, userR, projR, taskR, notifR, chatR, anaR, aiR, brainR, hookR, formR } = require('./routes')
+const { auditR, adminR, authR, userR, settingsR, projR, taskR, notifR, chatR, anaR, aiR, brainR, hookR, formR } = require('./routes')
 
 const app = express()
 // behind Render's proxy every request would look like it came from ONE ip: the admin brute-force lock (10 tries / ip) would then lock out everybody at once
@@ -37,7 +37,7 @@ app.use(metrics.middleware)
 app.get('/api/health', (_req, res) => res.json({ ok: true, db: dbUp() ? 'up' : 'down' }))
 // database unreachable: answer at once instead of making every request wait 10 seconds. It reconnects by itself.
 app.use('/api', (_req, res, next) => (dbUp() ? next() : res.status(503).json({ message: 'The database is reconnecting. Please try again in a moment.' })))
-app.use('/api/admin', adminR); app.use('/api/audit', auditR); app.use('/api/auth', authR); app.use('/api/users', userR); app.use('/api/projects', projR); app.use('/api/tasks', taskR)
+app.use('/api/admin', adminR); app.use('/api/audit', auditR); app.use('/api/auth', authR); app.use('/api/users', userR); app.use('/api/settings', settingsR); app.use('/api/projects', projR); app.use('/api/tasks', taskR)
 app.use('/api/brain', brainR)
 app.use('/api/hooks', hookR); app.use('/api/forms', formR)
 app.use('/api/notifications', notifR); app.use('/api/chat', chatR); app.use('/api/analytics', anaR); app.use('/api/ai', aiR)

@@ -2,9 +2,9 @@ import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { Cpu, LayoutDashboard, FolderKanban, CheckSquare, Users, MessageSquare, Bell, BarChart3, Settings, Plus, Menu, X, CheckCircle2, AlertCircle, Brain, Activity, Zap, ClipboardList } from 'lucide-react'
-import { ThemeToggle } from '../theme'
-import { useMe, clearToast, clearNotice } from '../store'
-import { PageLoader, useLeaving } from '../ui'
+import { ThemeToggle, adoptAccountTheme } from '../theme'
+import { useMe, clearToast, clearNotice, loadSettings } from '../store'
+import { PageLoader, initialsOf, useLeaving } from '../ui'
 import CommandPalette from './CommandPalette'
 import HeaderSearch from './HeaderSearch'
 import { NotificationBell } from './notifUi'
@@ -35,8 +35,10 @@ export function Toast() {
 }
 
 export default function Layout() {
-  const me = useMe(); const nav = useNavigate(); const { pathname } = useLocation()
+  const me = useMe(); const nav = useNavigate(); const { pathname } = useLocation(); const dispatch = useDispatch()
+  const ws = useSelector((s) => s.settings.workspace) // the company name and logo an admin set in Settings
   const [open, setOpen] = useState(false)
+  useEffect(() => { dispatch(loadSettings()); adoptAccountTheme(me.prefs?.theme) }, [dispatch, me.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setOpen(false) }, [pathname]) // drawer closes itself after navigating
   useEffect(() => { if (!open) return; const k = (e) => e.key === 'Escape' && setOpen(false); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [open])
   const mine = useSelector((s) => s.tasks.filter((t) => t.assignee === me.id && t.col !== 'Done').length)
@@ -52,9 +54,9 @@ export default function Layout() {
   useEffect(() => { document.title = pageName ? `${pageName} · TeamFlow` : 'TeamFlow' }, [pageName])
   useEffect(() => () => { document.title = 'TeamFlow' }, [])
   return (
-    <div className={`flex min-h-screen ${['/projects', '/tasks', '/team', '/chat', '/impact', '/notifications', '/analytics'].some((x) => pathname.startsWith(x)) ? 'pj-shell' : ''}`}>
+    <div className={`flex min-h-screen ${['/projects', '/tasks', '/team', '/chat', '/impact', '/notifications', '/analytics', '/settings'].some((x) => pathname.startsWith(x)) ? 'pj-shell' : ''}`}>
       <aside className={`drawer aside-in ${open ? 'is-open' : ''} flex md:sticky md:top-0 md:h-screen w-64 md:w-56 shrink-0 flex-col overflow-y-auto bg-[#1b1f3b] text-slate-300 p-4 pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl md:shadow-none`}>
-        <div className="mb-8 flex items-center gap-2.5 px-2"><span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-indigo-400 to-violet-500 text-xs font-bold text-white shadow-lg shadow-indigo-500/30">TF</span><span className="text-xl font-bold text-white">TeamFlow</span></div>
+        <div className="mb-8 flex items-center gap-2.5 px-2">{ws.logo ? <img src={ws.logo} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover" /> : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-indigo-400 to-violet-500 text-xs font-bold text-white shadow-lg shadow-indigo-500/30">{initialsOf(ws.name)}</span>}<span className="min-w-0 truncate text-xl font-bold text-white">{ws.name}</span></div>
         <nav className="flex flex-col gap-1">
           {links.map(([to, label, Icon, badge]) => (
             <NavLink key={to} to={to} end={to === '/'} onClick={() => setOpen(false)}

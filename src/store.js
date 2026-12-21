@@ -8,7 +8,7 @@ export const ACCESS = ['admin', 'member']
 
 // ---- backend → frontend shapes -------------------------------------------
 const day = (d) => (d ? String(d).slice(0, 10) : '')
-const nUser = (u) => ({ id: u.id || u._id, name: u.name, email: u.email, role: u.title || 'Member', access: u.role, avatar: u.avatar, joined: u.createdAt || '' })
+const nUser = (u) => ({ id: u.id || u._id, name: u.name, email: u.email, role: u.title || 'Member', access: u.role, avatar: u.avatar, joined: u.createdAt || '', timezone: u.timezone || '', prefs: u.prefs || {} })
 const nProject = (p) => ({ id: p._id, name: p.name, desc: p.description || '', status: p.status, due: day(p.dueDate), created: p.createdAt || '', owner: p.owner?._id || p.owner, ownerName: p.owner?.name || '', members: (p.members || []).map((m) => ({ id: m._id || m.id, name: m.name })) })
 const nTask = (t) => ({
   id: t._id, title: t.title, project: t.project?._id || t.project || '', assignee: t.assignee?._id || t.assignee || '',
@@ -67,6 +67,18 @@ export const setPassword = T('auth/password', async (b) => {
   await api.patch('/users/me/password', b, { headers: { 'x-socket-id': socketId() } })
   setSession(true) // every other device is signed out; the answer carried a new login cookie, so this one carries on
 })
+// preferences (notification switches, theme) and the profile photo
+export const savePrefs = T('auth/prefs', async (prefs) => nUser((await api.patch('/users/me', { prefs })).data.user))
+export const uploadAvatar = T('auth/avatar', async (file) => { const fd = new FormData(); fd.append('file', file); return nUser((await api.post('/users/me/avatar', fd)).data.user) })
+export const logoutOthers = T('auth/logoutAll', async () => {
+  await api.post('/users/me/logout-all', null, { headers: { 'x-socket-id': socketId() } })
+  setSession(true) // every other device is signed out; the answer carried a new login cookie, so this one carries on
+})
+// workspace settings (name, logo, who may invite) and what each role may do; read by every signed-in person, changed by admins
+export const loadSettings = T('settings/load', async () => (await api.get('/settings')).data)
+export const saveWorkspace = T('settings/workspace', async (b) => (await api.patch('/settings/workspace', b)).data.workspace)
+export const uploadLogo = T('settings/logo', async (file) => { const fd = new FormData(); fd.append('file', file); return (await api.post('/settings/workspace/logo', fd)).data.workspace })
+export const removeLogo = T('settings/logoRemove', async () => (await api.delete('/settings/workspace/logo')).data.workspace)
 export const deleteAccount = T('auth/delete', async (_a, dispatch) => { await api.delete('/users/me'); dispatch(logout()) })
 export const markAllRead = T('notifs/readAll', async () => { await api.patch('/notifications/read-all') })
 export const clearNotifications = T('notifs/clear', async () => { await api.delete('/notifications') })
@@ -142,8 +154,16 @@ const authSlice = createSlice({
     .addCase(boot.rejected, (s) => { s.ready = true; s.offline = true })
     .addCase(boot.pending, (s) => { s.ready = false; s.offline = false })
     .addCase(updateProfile.fulfilled, (s, { payload }) => { s.user = payload })
+    .addCase(savePrefs.fulfilled, (s, { payload }) => { s.user = payload })
+    .addCase(uploadAvatar.fulfilled, (s, { payload }) => { s.user = payload })
     .addMatcher(isAnyOf(login.fulfilled, register.fulfilled, adminLogin.fulfilled, adminRegister.fulfilled), (s, { payload }) => { s.user = payload; s.error = null })
     .addMatcher(isAnyOf(login.rejected, register.rejected, adminLogin.rejected, adminRegister.rejected), (s, a) => { s.error = a.payload || 'Something went wrong' }),
+})
+const settingsSlice = createSlice({
+  name: 'settings', initialState: { workspace: { name: 'TeamFlow', logo: '', invitePolicy: 'owners' }, roles: [], matrix: [], integrations: null, canEdit: false, loaded: false },
+  extraReducers: (b) => b
+    .addCase(loadSettings.fulfilled, (s, { payload }) => ({ ...payload, loaded: true }))
+    .addMatcher(isAnyOf(saveWorkspace.fulfilled, uploadLogo.fulfilled, removeLogo.fulfilled), (s, { payload }) => { s.workspace = payload }),
 })
 const teamSlice = createSlice({
   name: 'team', initialState: [],
@@ -151,6 +171,7 @@ const teamSlice = createSlice({
     .addCase(loadAll.fulfilled, (_s, { payload }) => payload.team)
     .addCase(setRole.fulfilled, (s, { payload }) => { replace(s, payload) })
     .addCase(updateProfile.fulfilled, (s, { payload }) => { replace(s, payload) })
+    .addCase(uploadAvatar.fulfilled, (s, { payload }) => { replace(s, payload) })
     .addCase(removeMember.fulfilled, (s, { payload }) => s.filter((m) => m.id !== payload)),
 })
 const projectsSlice = createSlice({
@@ -243,7 +264,8 @@ const onlineSlice = createSlice({
 })
 const OK = {
   'tasks/add': 'Task created', 'projects/add': 'Project created', 'tasks/update': 'Task saved', 'projects/update': 'Project saved', 'projects/leave': 'You left the project',
-  'tasks/remove': 'Task deleted', 'projects/remove': 'Project deleted', 'auth/profile': 'Profile updated', 'auth/password': 'Password changed',
+  'tasks/remove': 'Task deleted', 'projects/remove': 'Project deleted', 'auth/profile': 'Profile updated', 'auth/password': 'Password changed', 'auth/prefs': 'Preferences saved', 'auth/avatar': 'Photo updated', 'auth/logoutAll': 'Signed out of all other devices',
+  'settings/workspace': 'Workspace settings saved', 'settings/logo': 'Logo updated', 'settings/logoRemove': 'Logo removed',
   'chat/delete': 'Message deleted', 'team/role': 'Role updated', 'team/remove': 'Member removed', 'notifs/clear': 'Notifications cleared', 'notifs/readAll': 'All caught up', 'notifs/delete': 'Notification deleted', 'notifs/prefsSave': 'Preferences saved',
 }
 const uiSlice = createSlice({
@@ -265,7 +287,7 @@ export const { clearError } = authSlice.actions
 export const { clearToast, clearNotice, notify } = uiSlice.actions
 
 const root = combineReducers({
-  auth: authSlice.reducer, team: teamSlice.reducer, projects: projectsSlice.reducer, tasks: tasksSlice.reducer,
+  auth: authSlice.reducer, settings: settingsSlice.reducer, team: teamSlice.reducer, projects: projectsSlice.reducer, tasks: tasksSlice.reducer,
   notifications: notifSlice.reducer, chat: chatSlice.reducer, typing: typingSlice.reducer, online: onlineSlice.reducer, ui: uiSlice.reducer,
 })
 export const store = configureStore({

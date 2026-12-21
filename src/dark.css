@@ -4,6 +4,7 @@
   :where(html.dark) .bg-amber-50{background-color:rgba(245,158,11,0.05)}
   :where(html.dark) .bg-blue-100{background-color:rgba(59,130,246,0.1)}
   :where(html.dark) .bg-blue-50{background-color:rgba(59,130,246,0.05)}
+  :where(html.dark) .bg-blue-50\/70{background-color:rgba(59,130,246,0.035)}
   :where(html.dark) .bg-blue-50\/80{background-color:rgba(59,130,246,0.04)}
   :where(html.dark) .bg-emerald-100{background-color:rgba(16,185,129,0.1)}
   :where(html.dark) .bg-emerald-200{background-color:rgba(16,185,129,0.16)}
@@ -23,11 +24,14 @@
   :where(html.dark) .bg-purple-50{background-color:rgba(99,102,241,0.05)}
   :where(html.dark) .bg-red-100{background-color:rgba(239,68,68,0.1)}
   :where(html.dark) .bg-red-50{background-color:rgba(239,68,68,0.05)}
+  :where(html.dark) .bg-rose-100{background-color:rgba(244,63,94,0.1)}
   :where(html.dark) .bg-sky-100{background-color:rgba(14,165,233,0.1)}
   :where(html.dark) .bg-sky-50{background-color:rgba(14,165,233,0.05)}
   :where(html.dark) .bg-slate-100{background-color:#181e2b}
   :where(html.dark) .bg-slate-200{background-color:#232b3b}
   :where(html.dark) .bg-slate-50{background-color:#0e121a}
+  :where(html.dark) .bg-slate-50\/40{background-color:rgba(14,18,26,0.4)}
+  :where(html.dark) .bg-slate-50\/60{background-color:rgba(14,18,26,0.6)}
   :where(html.dark) .bg-slate-50\/70{background-color:rgba(14,18,26,0.7)}
   :where(html.dark) .bg-slate-50\/80{background-color:rgba(14,18,26,0.8)}
   :where(html.dark) .bg-teal-100{background-color:rgba(20,184,166,0.1)}
@@ -47,6 +51,7 @@
   :where(html.dark) .border-amber-300{border-color:rgba(245,158,11,0.26)}
   :where(html.dark) .border-blue-100{border-color:rgba(59,130,246,0.14)}
   :where(html.dark) .border-blue-200{border-color:rgba(59,130,246,0.18)}
+  :where(html.dark) .border-blue-300{border-color:rgba(59,130,246,0.26)}
   :where(html.dark) .border-emerald-100{border-color:rgba(16,185,129,0.14)}
   :where(html.dark) .border-emerald-200{border-color:rgba(16,185,129,0.18)}
   :where(html.dark) .border-indigo-100{border-color:rgba(59,130,246,0.14)}
@@ -54,6 +59,7 @@
   :where(html.dark) .border-indigo-300{border-color:rgba(59,130,246,0.26)}
   :where(html.dark) .border-orange-100{border-color:rgba(249,115,22,0.14)}
   :where(html.dark) .border-orange-200{border-color:rgba(249,115,22,0.18)}
+  :where(html.dark) .border-purple-200{border-color:rgba(99,102,241,0.18)}
   :where(html.dark) .border-red-200{border-color:rgba(239,68,68,0.18)}
   :where(html.dark) .border-sky-200{border-color:rgba(14,165,233,0.18)}
   :where(html.dark) .border-slate-100{border-color:#1b2231}
@@ -76,9 +82,11 @@
   :where(html.dark) .from-white{--tw-gradient-from:#121722}
   :where(html.dark) .hover\:bg-amber-50:hover{background-color:rgba(245,158,11,0.05)}
   :where(html.dark) .hover\:bg-amber-50\/50:hover{background-color:rgba(245,158,11,0.025)}
-  :where(html.dark) .hover\:bg-blue-100:hover{background-color:rgba(59,130,246,0.1)}
+  :where(html.dark) .hover\:bg-blue-50:hover{background-color:rgba(59,130,246,0.05)}
+  :where(html.dark) .hover\:bg-blue-50\/50:hover{background-color:rgba(59,130,246,0.025)}
   :where(html.dark) .hover\:bg-indigo-100:hover{background-color:rgba(59,130,246,0.1)}
   :where(html.dark) .hover\:bg-indigo-50:hover{background-color:rgba(59,130,246,0.05)}
+  :where(html.dark) .hover\:bg-purple-50:hover{background-color:rgba(99,102,241,0.05)}
   :where(html.dark) .hover\:bg-red-50:hover{background-color:rgba(239,68,68,0.05)}
   :where(html.dark) .hover\:bg-slate-100:hover{background-color:#181e2b}
   :where(html.dark) .hover\:bg-slate-200:hover{background-color:#232b3b}
@@ -86,19 +94,19 @@
   :where(html.dark) .hover\:bg-slate-50:hover{background-color:#0e121a}
   :where(html.dark) .hover\:bg-white:hover{background-color:#121722}
   :where(html.dark) .hover\:border-amber-300:hover{border-color:rgba(245,158,11,0.26)}
+  :where(html.dark) .hover\:border-blue-300:hover{border-color:rgba(59,130,246,0.26)}
   :where(html.dark) .hover\:border-indigo-300:hover{border-color:rgba(59,130,246,0.26)}
   :where(html.dark) .hover\:border-slate-300:hover{border-color:#2f3a4f}
   :where(html.dark) .hover\:border-violet-300:hover{border-color:rgba(99,102,241,0.26)}
-  :where(html.dark) .hover\:text-blue-600:hover{color:#60a5fa}
   :where(html.dark) .hover\:text-indigo-600:hover{color:#60a5fa}
   :where(html.dark) .hover\:text-indigo-700:hover{color:#60a5fa}
+  :where(html.dark) .hover\:text-red-700:hover{color:#f87171}
   :where(html.dark) .hover\:text-slate-500:hover{color:#8e9ab0}
   :where(html.dark) .hover\:text-slate-600:hover{color:#a6b1c4}
   :where(html.dark) .hover\:text-slate-700:hover{color:#bdc7d8}
   :where(html.dark) .hover\:text-slate-800:hover{color:#d6deea}
   :where(html.dark) .hover\:text-slate-900:hover{color:#eaeff7}
   :where(html.dark) .placeholder\:text-slate-400::placeholder{color:#7b879c}
-  :where(html.dark) .placeholder\:text-slate-500::placeholder{color:#8e9ab0}
   :where(html.dark) .ring-amber-200{--tw-ring-color:rgba(245,158,11,0.18)}
   :where(html.dark) .ring-amber-300{--tw-ring-color:rgba(245,158,11,0.26)}
   :where(html.dark) .ring-blue-200{--tw-ring-color:rgba(59,130,246,0.18)}
@@ -130,6 +138,7 @@
   :where(html.dark) .text-orange-700{color:#fb923c}
   :where(html.dark) .text-pink-600{color:#818cf8}
   :where(html.dark) .text-purple-600{color:#818cf8}
+  :where(html.dark) .text-purple-700{color:#818cf8}
   :where(html.dark) .text-red-600{color:#f87171}
   :where(html.dark) .text-red-700{color:#f87171}
   :where(html.dark) .text-red-800{color:#fca5a5}

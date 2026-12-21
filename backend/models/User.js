@@ -7,6 +7,8 @@ const schema = new mongoose.Schema({
   role: { type: String, enum: ['admin', 'member'], default: 'member' },
   title: { type: String, default: 'Member' },
   avatar: String,
+  timezone: { type: String, default: '' },
+  prefs: { theme: { type: String, enum: ['light', 'dark', 'system'] } }, // used on devices where this person has not picked a theme yet
   // which kinds of notification this person wants (all on by default); read by services/notify.js
   notifPrefs: {
     task: { type: Boolean, default: true }, team: { type: Boolean, default: true }, risk: { type: Boolean, default: true },

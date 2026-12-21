@@ -703,6 +703,90 @@ describe('access rules: who may change tasks, who may join a team chat, live soc
   })
 })
 
+describe('settings: profile, preferences, workspace, security, data export', () => {
+  it('profile saves job title, time zone and theme; nobody promotes themselves', async () => {
+    const P = await reg('Pref Person', 'pref@t.com')
+    const r = await as('patch', '/api/users/me', P.token).send({ title: 'Designer', timezone: 'Asia/Kolkata', prefs: { theme: 'dark' } })
+    assert.equal(r.status, 200); assert.equal(r.body.user.title, 'Designer'); assert.equal(r.body.user.timezone, 'Asia/Kolkata'); assert.equal(r.body.user.prefs.theme, 'dark')
+    const again = await as('patch', '/api/users/me', P.token).send({ title: 'Lead' }) // saving one thing keeps the others
+    assert.equal(again.body.user.timezone, 'Asia/Kolkata'); assert.equal(again.body.user.prefs.theme, 'dark')
+    assert.equal((await as('patch', '/api/users/me', P.token).send({ prefs: { theme: 'neon' } })).status, 400)
+    assert.equal((await as('patch', '/api/users/me', P.token).send({ role: 'admin' })).body.user.role, 'member')
+  })
+  it('notification preferences really stop that kind of notification (and nothing else)', async () => {
+    const O = await reg('Notif Owner', 'prefo@t.com'), M = await reg('Notif Member', 'prefm@t.com'); const room = await mkTeam(O.token, M, 'Notif project')
+    const inbox = async () => (await as('get', '/api/notifications', M.token)).body.notifications.map((n) => n.text)
+    const task = (title) => as('post', '/api/tasks', O.token).send({ title, project: room.slice('project:'.length), assignee: M.user.id })
+    await as('patch', '/api/notifications/preferences', M.token).send({ task: false, chat: false })
+    await task('Muted task'); await as('post', '/api/chat/messages', O.token).send({ channel: room, text: 'hello there' })
+    await as('post', '/api/projects', O.token).send({ name: 'Second team', members: [M.user.id] }) // "team" is still on
+    let texts = await inbox()
+    assert.ok(!texts.some((t) => /Muted task/.test(t)), 'task alert should be skipped'); assert.ok(!texts.some((t) => /New messages|sent you a message/.test(t)), 'chat alert should be skipped')
+    assert.ok(texts.some((t) => /added to the "Second team" team/.test(t)), 'team alert still arrives')
+    await as('patch', '/api/notifications/preferences', M.token).send({ task: true })
+    await task('Loud task'); texts = await inbox()
+    assert.ok(texts.some((t) => /assigned you "Loud task"/.test(t)))
+  })
+  it('workspace: everyone reads it, only admins change it, the invite rule is enforced', async () => {
+    const M = await reg('Ws Member', 'wsm@t.com'), Adm = await regAdmin('Ws Admin', 'wsa@t.com')
+    assert.equal((await api.get('/api/settings')).status, 401)
+    const g = (await as('get', '/api/settings', M.token)).body
+    assert.equal(g.workspace.name, 'TeamFlow'); assert.equal(g.workspace.invitePolicy, 'owners'); assert.equal(g.canEdit, false)
+    assert.ok(g.roles.length && g.matrix.length); assert.deepEqual(Object.keys(g.integrations).sort(), ['ai', 'email', 'storage'])
+    assert.equal((await as('patch', '/api/settings/workspace', M.token).send({ name: 'Mine now' })).status, 403)
+    assert.equal((await as('post', '/api/settings/workspace/logo', M.token)).status, 403)
+    assert.equal((await as('patch', '/api/settings/workspace', Adm.token).send({})).status, 400)
+    assert.equal((await as('patch', '/api/settings/workspace', Adm.token).send({ name: '' })).status, 400)
+    assert.equal((await as('get', '/api/settings', Adm.token)).body.canEdit, true)
+    // a project owner may invite while the rule is "owners" (the server has no email, so the link comes back)
+    await as('post', '/api/projects', M.token).send({ name: 'Owned by member' })
+    assert.equal((await as('post', '/api/users/invite', M.token).send({ email: 'friend1@t.com' })).status, 200)
+    const set = await as('patch', '/api/settings/workspace', Adm.token).send({ name: 'Acme Co', invitePolicy: 'admins' })
+    assert.equal(set.status, 200); assert.equal(set.body.workspace.name, 'Acme Co')
+    assert.equal((await as('get', '/api/settings', M.token)).body.workspace.name, 'Acme Co') // members see the new name
+    assert.equal((await as('post', '/api/users/invite', M.token).send({ email: 'friend2@t.com' })).status, 403)
+    assert.equal((await as('post', '/api/users/invite', Adm.token).send({ email: 'friend3@t.com' })).status, 200) // admins always may
+    await as('patch', '/api/settings/workspace', Adm.token).send({ name: 'TeamFlow', invitePolicy: 'owners' })
+    assert.equal((await as('post', '/api/users/invite', M.token).send({ email: 'friend4@t.com' })).status, 200)
+  })
+  it('workspace logo: upload and remove (admin only)', async () => {
+    const cloud = require('../services/cloudinary'); const real = { upload: cloud.upload, remove: cloud.remove }; const gone = []
+    cloud.upload = async () => ({ secure_url: 'https://res.test/logo.png', public_id: 'teamflow/logos/l1' }); cloud.remove = async (id) => { gone.push(id) }
+    try {
+      const Adm = await regAdmin('Logo Admin', 'logoa@t.com')
+      const up = await as('post', '/api/settings/workspace/logo', Adm.token).attach('file', Buffer.from('x'), { filename: 'logo.png', contentType: 'image/png' })
+      assert.equal(up.status, 200); assert.equal(up.body.workspace.logo, 'https://res.test/logo.png')
+      const del = await as('delete', '/api/settings/workspace/logo', Adm.token)
+      assert.equal(del.body.workspace.logo, ''); assert.deepEqual(gone, ['teamflow/logos/l1'])
+    } finally { cloud.upload = real.upload; cloud.remove = real.remove }
+  })
+  it('security: recent sign-ins, and "sign out all devices" ends every other login', async () => {
+    const U1 = await reg('Sec Person', 'sec@t.com')
+    const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0 Safari/537.36'
+    const second = (await api.post('/api/auth/login').set('User-Agent', ua).send({ email: 'sec@t.com', password: 'secret123' })).body.token
+    const list = await as('get', '/api/users/me/sessions', second).set('User-Agent', ua)
+    assert.equal(list.status, 200); assert.equal(list.body.current, 'Chrome on Windows'); assert.equal(list.body.sessions[0].device, 'Chrome on Windows'); assert.equal(list.body.sessions[0].kind, 'login')
+    assert.equal((await as('get', '/api/users/me', U1.token)).status !== 401, true)
+    const out = await as('post', '/api/users/me/logout-all', second)
+    assert.equal(out.status, 200); assert.ok((out.headers['set-cookie'] || []).some((c) => /^tf_?/i.test(c) || c.length > 20), 'this device gets a fresh login')
+    assert.equal((await as('get', '/api/users/me/sessions', U1.token)).status, 401) // the other device is out
+    assert.equal((await as('get', '/api/users/me/sessions', second)).status, 401)    // old tokens all stop working
+    const again = await api.post('/api/auth/login').send({ email: 'sec@t.com', password: 'secret123' }); assert.equal(again.status, 200)
+    assert.equal((await api.get('/api/users/me/sessions')).status, 401)
+  })
+  it('data export: everything of mine, nothing secret, one download', async () => {
+    const O = await reg('Exp Owner', 'eo@t.com'), M = await reg('Exp Member', 'em@t.com'); const room = await mkTeam(O.token, M, 'Export project')
+    await as('post', '/api/chat/messages', M.token).send({ channel: room, text: 'my exported words' })
+    assert.equal((await api.get('/api/users/me/export')).status, 401)
+    const r = await as('get', '/api/users/me/export', M.token)
+    assert.equal(r.status, 200); assert.match(r.headers['content-disposition'], /attachment; filename="teamflow-my-data\.json"/)
+    assert.equal(r.body.profile.email, 'em@t.com'); assert.equal(r.body.profile.password, undefined)
+    assert.ok(r.body.projects.some((p) => p.name === 'Export project')); assert.ok(r.body.tasks.some((t) => t.title === 'Export project task'))
+    assert.ok(r.body.chatMessagesSent.some((m) => m.text === 'my exported words')); assert.ok(r.body.exportedAt)
+    assert.ok(!JSON.stringify(r.body).includes('Exp Owner private')) // nothing from other people's accounts
+  })
+})
+
 describe('admin brute-force protection (runs last)', () => {
   it('locks out repeated wrong admin codes with 429', async () => {
     let got429 = false

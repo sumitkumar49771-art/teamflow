@@ -13,7 +13,7 @@ const locked = (ip) => { const f = fails.get(ip); return !!f && Date.now() - f.t
 const fail = (ip) => { const f = fails.get(ip); const fresh = !f || Date.now() - f.t >= WINDOW; fails.set(ip, { n: fresh ? 1 : f.n + 1, t: fresh ? Date.now() : f.t }) }
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y) }
 // "Chrome on Windows" style label from the browser's user-agent text
-const deviceOf = (ua = '') => {
+const deviceOf = exports.deviceOf = (ua = '') => {
   const b = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Browser'
   const o = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad|iOS/.test(ua) ? 'iOS' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : ''
   return o ? `${b} on ${o}` : b

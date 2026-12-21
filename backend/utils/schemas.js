@@ -31,7 +31,11 @@ module.exports = {
   login: z.object({ email, password: z.string().min(1), remember: z.boolean().optional() }),
   forgot: z.object({ email }),
   reset: z.object({ email, token: z.string().regex(/^[a-f\d]{64}$/i, 'Invalid reset link'), password: z.string().min(6).max(100) }),
-  profile: z.object({ name: name.optional(), email: email.optional(), title: z.string().trim().max(40).optional() }),
+  profile: z.object({
+    name: name.optional(), email: email.optional(), title: z.string().trim().max(40).optional(), timezone: z.string().trim().max(60).optional(),
+    prefs: z.object({ theme: z.enum(['light', 'dark', 'system']).optional() }).optional(),
+  }),
+  workspace: z.object({ name: z.string().trim().min(1).max(60).optional(), invitePolicy: z.enum(['owners', 'admins']).optional() }).refine((b) => b.name || b.invitePolicy, 'Nothing to change'),
   password: z.object({ current: z.string().min(1), next: z.string().min(6).max(100) }),
   role: z.object({ role: z.enum(['admin', 'member']).optional(), title: z.string().trim().min(1).max(40).optional() }).refine((b) => b.role || b.title, 'Send a role or a title'),
   invite: z.object({ email, name: name.optional(), title: z.string().trim().max(40).optional(), project: z.string().regex(/^[a-f\d]{24}$/i).optional() }),

@@ -1,10 +1,10 @@
 // Pieces of the automation builder: block catalogue, canvas node shapes and small helpers.
 import { Handle, Position } from '@xyflow/react'
-import { AlertTriangle, ArrowRightLeft, Bell, CalendarClock, CheckCheck, CheckCircle2, ClipboardPlus, Clock, Columns3, Database, Eye, FileText, FolderPlus, GitBranch, Globe, ListPlus, Mail, Repeat, Send, Timer, UserCheck, UserPlus, Webhook } from 'lucide-react'
+import { AlertTriangle, ArrowRightLeft, Bell, CalendarClock, CheckCheck, CheckCircle2, ClipboardPlus, Clock, Columns3, Database, Eye, FileText, Flag, FolderPlus, GitBranch, Globe, ListPlus, Mail, Minus, Repeat, Send, Timer, UserCheck, UserPlus, Webhook } from 'lucide-react'
 
 export const TONE = {
-  emerald: 'bg-emerald-500/15 text-emerald-400', amber: 'bg-amber-400/15 text-amber-300', rose: 'bg-rose-500/15 text-rose-400', blue: 'bg-blue-500/15 text-blue-400',
-  sky: 'bg-sky-500/15 text-sky-400', violet: 'bg-violet-500/15 text-violet-400', slate: 'bg-slate-500/20 text-slate-300',
+  emerald: 'bg-emerald-100 text-emerald-600', amber: 'bg-amber-100 text-amber-600', rose: 'bg-rose-100 text-rose-500', blue: 'bg-blue-100 text-blue-600',
+  sky: 'bg-sky-100 text-sky-600', violet: 'bg-violet-100 text-violet-600', slate: 'bg-slate-100 text-slate-600',
 }
 export const uid = (p = 'n') => p + Math.random().toString(36).slice(2, 9)
 export const OPS = [['eq', 'is'], ['ne', 'is not'], ['contains', 'contains'], ['gt', 'is greater than'], ['lt', 'is less than'], ['exists', 'has a value'], ['empty', 'is empty']]
@@ -76,13 +76,21 @@ export const SPEC = {
 export const isTrigger = (t) => !!SPEC[t]?.trigger
 export const HANDLES = { if: ['yes', 'no'], loop: ['each', 'done'] }
 
-// [label, icon, tone, block type, settings to start with]
+// [label, icon, tone, block type, settings to start with]. Every entry is a block the server already runs; "Priority Check" is an If / else
+// that starts out checking the task priority, and "Send to Slack" is an HTTP request to a Slack incoming-webhook address.
 export const PALETTE = [
-  ['Triggers', [['Task done', CheckCircle2, 'emerald', 'task_done'], ['Schedule', Clock, 'emerald', 'schedule'], ['Form submit', FileText, 'emerald', 'form'], ['Webhook', Webhook, 'violet', 'webhook']]],
-  ['Actions', [['Create task', ClipboardPlus, 'amber', 'task'], ['Notify', Bell, 'rose', 'notify'], ['Assign task', UserCheck, 'blue', 'assign'], ['Task status', ArrowRightLeft, 'violet', 'task_status'], ['Project status', Columns3, 'amber', 'project_status'], ['Email', Mail, 'blue', 'email'], ['HTTP request', Globe, 'sky', 'http'], ['Database', Database, 'amber', 'database']]],
-  ['Logic', [['If / else', GitBranch, 'blue', 'if'], ['Loop', Repeat, 'emerald', 'loop'], ['Wait', Timer, 'slate', 'wait']]],
-  ['Webhooks', [['Incoming', Webhook, 'violet', 'webhook'], ['Outgoing', Send, 'emerald', 'http', { method: 'POST', body: '{"automation": "{{automation.name}}"}' }]]],
-  ['Events', [['Task created', ListPlus, 'emerald', 'task_created'], ['Moved to Review', Eye, 'emerald', 'task_review'], ['Deadline near', CalendarClock, 'emerald', 'deadline_near'], ['All tasks done', CheckCheck, 'emerald', 'all_tasks_done'], ['New project', FolderPlus, 'emerald', 'project_created'], ['User sign-up', UserPlus, 'emerald', 'user_signup']]],
+  ['Triggers', [
+    ['Task Created', ListPlus, 'emerald', 'task_created'], ['Task Deadline Near', CalendarClock, 'emerald', 'deadline_near'], ['Task Completed', CheckCircle2, 'emerald', 'task_done'],
+    ['Moved to Review', Eye, 'emerald', 'task_review'], ['All Tasks Done', CheckCheck, 'emerald', 'all_tasks_done'], ['Project Created', FolderPlus, 'emerald', 'project_created'],
+    ['Schedule', Clock, 'emerald', 'schedule'], ['Form Submit', FileText, 'emerald', 'form'], ['Webhook', Webhook, 'violet', 'webhook'], ['User Sign-up', UserPlus, 'emerald', 'user_signup'],
+  ]],
+  ['Conditions', [['If / Else', GitBranch, 'violet', 'if'], ['Priority Check', Flag, 'violet', 'if', { field: 'task.priority', op: 'eq', value: 'High' }]]],
+  ['Actions', [
+    ['Send Notification', Bell, 'rose', 'notify'], ['Send Email', Mail, 'blue', 'email'], ['Create Task', ClipboardPlus, 'amber', 'task'], ['Assign Task', UserCheck, 'blue', 'assign'],
+    ['Update Task', ArrowRightLeft, 'violet', 'task_status'], ['Update Project', Columns3, 'amber', 'project_status'],
+    ['Send to Slack', Send, 'sky', 'http', { method: 'POST', body: '{"text": "{{automation.name}}: {{task.title}}"}' }], ['HTTP Request', Globe, 'sky', 'http'], ['Save Record', Database, 'amber', 'database'],
+  ]],
+  ['Logic', [['Loop', Repeat, 'emerald', 'loop'], ['Wait / Delay', Timer, 'slate', 'wait']]],
 ]
 
 // values a block can use, depending on what starts the automation
@@ -125,45 +133,58 @@ export const problemOf = ({ type, config: c = {} }) => ({
 }[type] || '')
 
 // ---- canvas nodes -------------------------------------------------------------------------------------------------
-const dot = { width: 8, height: 8, background: '#14171c', border: '1.5px solid #3b82f6' }
-const glow = 'border-blue-500 shadow-[0_0_0_1px_#3b82f6,0_0_22px_rgba(59,130,246,.45)]'
-const Warn = () => <span className="flex items-center gap-1 text-amber-300"><AlertTriangle size={11} />Needs setup</span>
+const dot = { width: 10, height: 10, background: '#ffffff', border: '2px solid #6366f1' }
+const Warn = () => <span className="flex items-center gap-1 text-amber-600"><AlertTriangle size={11} />Needs setup</span>
+const Pill = ({ tone, children, style }) => <span style={style} className={`absolute -bottom-6 -translate-x-1/2 rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-white shadow-sm ${tone}`}>{children}</span>
+// colour of the frame: starting block blue, condition purple, everything else light blue; the selected one is ringed
+const frame = (kind, selected) => `${kind === 'trigger' ? 'border-blue-500' : kind === 'if' ? 'border-violet-500' : 'border-blue-300'} ${selected ? 'shadow-[0_0_0_4px_rgba(99,102,241,.22)]' : 'shadow-sm shadow-slate-300/60'}`
 
 export function CardNode({ data, selected }) {
   const s = SPEC[data.type]; const Icon = s.Icon
   return (
-    <div className={`relative flex h-14 w-[220px] items-center gap-2.5 rounded-xl border bg-[#1a1d24] px-3 text-left ${selected ? glow : 'border-white/10'}`}>
+    <div className={`relative flex h-[68px] w-[250px] items-center gap-3 rounded-2xl border-2 bg-white px-3 text-left ${frame(s.trigger ? 'trigger' : 'action', selected)}`}>
       {!s.trigger && <Handle type="target" position={Position.Top} style={dot} />}
-      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${TONE[s.tone]}`}><Icon size={17} /></span>
+      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${TONE[s.tone]}`}><Icon size={20} /></span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-medium text-slate-100">{s.title}</span>
-        <span className="block truncate text-[11px] leading-4 text-slate-400">
-          {data.problem ? <Warn /> : <>{data.live !== undefined && <span className={data.live ? 'text-emerald-400' : 'text-slate-500'}>● </span>}{data.sub}</>}
+        <span className="block truncate text-[14px] font-semibold text-slate-900">{s.trigger ? `Trigger: ${s.title}` : s.title}</span>
+        <span className="block truncate text-[12px] leading-4 text-slate-500">
+          {data.problem ? <Warn /> : <>{data.live !== undefined && <span className={data.live ? 'text-emerald-500' : 'text-slate-400'}>● </span>}{data.sub}</>}
         </span>
       </span>
       {data.type === 'loop' ? <>
         <Handle type="source" id="each" position={Position.Bottom} style={{ ...dot, left: '28%' }} /><Handle type="source" id="done" position={Position.Bottom} style={{ ...dot, left: '72%' }} />
-        <span className="absolute -bottom-5 left-[28%] -translate-x-1/2 text-[10px] text-emerald-400">Each</span><span className="absolute -bottom-5 left-[72%] -translate-x-1/2 text-[10px] text-slate-400">Done</span>
+        <Pill tone="bg-emerald-500" style={{ left: '28%' }}>Each</Pill><Pill tone="bg-slate-400" style={{ left: '72%' }}>Done</Pill>
       </> : <Handle type="source" id="out" position={Position.Bottom} style={dot} />}
     </div>
   )
 }
 
+// the condition: a card like the others, with a green "Yes" and a red "No" branch point at the bottom
 export function IfNode({ data, selected }) {
+  const s = SPEC.if; const Icon = s.Icon
   return (
-    <div className="relative h-24 w-[190px]">
+    <div className={`relative flex h-[68px] w-[250px] items-center gap-3 rounded-2xl border-2 bg-white px-3 text-left ${frame('if', selected)}`}>
       <Handle type="target" position={Position.Top} style={dot} />
-      <Handle type="source" id="yes" position={Position.Left} style={dot} />
-      <Handle type="source" id="no" position={Position.Right} style={dot} />
-      <svg viewBox="0 0 190 96" className={`absolute inset-0 ${selected ? 'drop-shadow-[0_0_10px_rgba(59,130,246,.7)]' : ''}`}>
-        <polygon points="95,1 189,48 95,95 1,48" fill="#1a1d24" stroke={selected ? '#3b82f6' : 'rgba(255,255,255,.14)'} strokeWidth="1.5" />
-      </svg>
-      <span className="absolute inset-0 flex flex-col items-center justify-center px-11 text-center">
-        <GitBranch size={14} className="text-blue-400" /><span className="mt-0.5 text-[11px] font-medium leading-tight text-slate-100">If / else</span>
-        <span className="max-w-[110px] truncate text-[10px] text-slate-400">{data.problem ? <Warn /> : data.sub}</span>
+      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${TONE.violet}`}><Icon size={20} /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[14px] font-semibold text-slate-900">Condition</span>
+        <span className="block truncate text-[12px] leading-4 text-slate-500">{data.problem ? <Warn /> : data.sub}</span>
       </span>
-      <span className="absolute -left-8 top-[34px] text-[10px] text-emerald-400">Yes</span><span className="absolute -right-6 top-[34px] text-[10px] text-rose-400">No</span>
+      <Handle type="source" id="yes" position={Position.Bottom} style={{ ...dot, left: '25%' }} /><Handle type="source" id="no" position={Position.Bottom} style={{ ...dot, left: '75%' }} />
+      <Pill tone="bg-emerald-500" style={{ left: '25%' }}>Yes</Pill><Pill tone="bg-rose-500" style={{ left: '75%' }}>No</Pill>
     </div>
   )
 }
-export const nodeTypes = { card: CardNode, if: IfNode }
+
+// not a saved block: shows where a path stops. "finish" ends a path that was built; "skip" is a Yes / No branch left empty (nothing happens there).
+export function EndNode({ data }) {
+  const skip = data.kind === 'skip'
+  return (
+    <div className={`flex h-[52px] w-[170px] items-center gap-2.5 rounded-2xl border-2 bg-white px-3 ${skip ? 'border-slate-300' : 'border-emerald-400'}`}>
+      <Handle type="target" position={Position.Top} style={{ ...dot, opacity: 0 }} isConnectable={false} />
+      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${skip ? 'bg-slate-200 text-slate-500' : 'bg-emerald-500 text-white'}`}>{skip ? <Minus size={16} /> : <CheckCircle2 size={17} />}</span>
+      <span className="min-w-0"><span className="block text-[13px] font-semibold leading-4 text-slate-800">End</span>{skip && <span className="block text-[11px] leading-3 text-slate-500">Do nothing</span>}</span>
+    </div>
+  )
+}
+export const nodeTypes = { card: CardNode, if: IfNode, end: EndNode }

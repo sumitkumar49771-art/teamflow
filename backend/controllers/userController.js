@@ -9,6 +9,10 @@ const { asyncHandler, httpError, signToken, setSession } = require('../utils/htt
 const { upload } = require('../services/cloudinary')
 const live = require('../services/liveAccess')
 const mail = require('../services/email')
+const Workspace = require('../models/Workspace')
+const { projectFilter } = require('../utils/visibility')
+const Message = require('../models/Message')
+const { deviceOf } = require('./authController')
 
 // heir: who takes over the projects this person owned (otherwise those projects would be left with a deleted owner)
 const cleanup = async (id, heir) => {
@@ -20,9 +24,11 @@ const cleanup = async (id, heir) => {
 }
 exports.list = asyncHandler(async (_req, res) => res.json({ users: await User.find().sort('name') }))
 exports.updateMe = asyncHandler(async (req, res) => {
-  const { email } = req.body
+  const { prefs, ...rest } = req.body; const { email } = rest
   if (email && (await User.exists({ email, _id: { $ne: req.user._id } }))) throw httpError(409, 'Email already in use')
-  Object.assign(req.user, req.body); await req.user.save()
+  Object.assign(req.user, rest)
+  if (prefs?.theme) req.user.set('prefs.theme', prefs.theme) // notification switches live in notifPrefs (see /notifications/preferences)
+  await req.user.save()
   res.json({ user: req.user })
 })
 exports.changePassword = asyncHandler(async (req, res) => {
@@ -72,6 +78,7 @@ exports.invite = asyncHandler(async (req, res) => {
   const { email, name, project } = req.body
   const owns = req.user.role === 'admin' || (await Project.exists({ owner: req.user._id }))
   if (!owns) throw httpError(403, 'Only admins and project owners can invite people')
+  if (req.user.role !== 'admin' && (await Workspace.fetch()).invitePolicy === 'admins') throw httpError(403, 'Your workspace lets only admins invite people')
   if (await User.exists({ email })) throw httpError(409, 'This person already has an account')
   let where = ''
   if (project) {
@@ -89,4 +96,31 @@ exports.invite = asyncHandler(async (req, res) => {
     html: `<p>${hello}</p><p><b>${esc(req.user.name)}</b> invited you to join their team on TeamFlow${where ? ` (project <b>${esc(where)}</b>)` : ''}.</p><p><a href="${link}">Create your account</a></p><p style="color:#64748b;font-size:12px">If you were not expecting this, you can ignore this email.</p>`,
   }).catch(() => { throw httpError(502, 'The invitation email could not be sent. Check the server email settings.') })
   res.json({ sent: true, link, message: `Invitation sent to ${email}` })
+})
+
+// ---- Settings > Security and Data & Privacy ----
+// The last sign-ins of this account (newest first). Sessions are cookies, not rows, so this is the honest list: "where was I signed in".
+exports.sessions = asyncHandler(async (req, res) => {
+  const rows = await LoginLog.find({ user: req.user._id }).sort({ _id: -1 }).limit(10).lean()
+  res.json({ current: deviceOf(req.get('user-agent') || ''), sessions: rows.map((l) => ({ id: String(l._id), kind: l.kind, device: l.device, ip: l.ip, at: l.createdAt })) })
+})
+// every other device is signed out at once (the same trick as a password change); this one carries on
+exports.logoutAll = asyncHandler(async (req, res) => {
+  const u = await User.findById(req.user._id); u.tokenVersion = (u.tokenVersion || 0) + 1; await u.save()
+  live.signedOutElsewhere(u.id, String(req.get('x-socket-id') || ''))
+  setSession(res, signToken(u.id, u.tokenVersion))
+  res.json({ message: 'Signed out of all other devices' })
+})
+// a download of everything this person has in TeamFlow
+exports.exportMe = asyncHandler(async (req, res) => {
+  const id = req.user._id
+  const [projects, tasks, notifications, assistant, messages] = await Promise.all([
+    Project.find(await projectFilter(req.user)).select('name description status dueDate createdAt').lean(), // the projects this person can see: owned, joined, or holding a task in
+    Task.find({ $or: [{ assignee: id }, { createdBy: id }] }).select('title description status priority dueDate createdAt').limit(5000).lean(),
+    Notification.find({ user: id }).select('text link read createdAt').sort('-createdAt').limit(1000).lean(),
+    HelpMessage.find({ user: id }).select('role text createdAt').sort('createdAt').limit(1000).lean(),
+    Message.find({ sender: id, deletedForAll: false }).select('channel text createdAt').sort('createdAt').limit(5000).lean(),
+  ])
+  res.setHeader('Content-Disposition', 'attachment; filename="teamflow-my-data.json"')
+  res.json({ exportedAt: new Date().toISOString(), profile: req.user, projects, tasks, notifications, assistantConversation: assistant, chatMessagesSent: messages })
 })

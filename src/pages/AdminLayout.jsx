@@ -1,8 +1,9 @@
 import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { useSelector } from 'react-redux'
+import { useDispatch, useSelector } from 'react-redux'
 import { Cpu, LayoutDashboard, Users, FolderKanban, CheckSquare, BarChart3, MessageSquare, Settings, Menu, ShieldCheck, Zap, History, Brain, Activity, ClipboardList, Server } from 'lucide-react'
-import { ThemeToggle } from '../theme'
+import { ThemeToggle, adoptAccountTheme } from '../theme'
+import { loadSettings, useMe } from '../store'
 import { api } from '../api'
 import { Toast } from './Layout'
 import ErrorBoundary from '../ErrorBoundary'
@@ -20,7 +21,9 @@ const groups = [
 const links = groups.flatMap(([, items]) => items)
 
 export default function AdminLayout() {
-  const [open, setOpen] = useState(false); const { pathname } = useLocation()
+  const [open, setOpen] = useState(false); const { pathname } = useLocation(); const dispatch = useDispatch(); const me = useMe()
+  const ws = useSelector((s) => s.settings.workspace)
+  useEffect(() => { dispatch(loadSettings()); adoptAccountTheme(me.prefs?.theme) }, [dispatch, me.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setOpen(false) }, [pathname])
   useEffect(() => { const page = links.find(([to]) => to === pathname)?.[1]; document.title = page ? `${page} · TeamFlow Admin` : 'TeamFlow' }, [pathname])
   useEffect(() => () => { document.title = 'TeamFlow' }, [])
@@ -34,11 +37,11 @@ export default function AdminLayout() {
     return () => { clearTimeout(t); window.removeEventListener('chat-read', load) }
   }, [msgCount])
   return (
-    <div className="flex min-h-screen">
+    <div className={`flex min-h-screen ${pathname === '/admin/settings' ? 'pj-shell' : ''}`}>
       <aside className={`drawer aside-in ${open ? 'is-open' : ''} flex md:sticky md:top-0 md:h-screen w-56 shrink-0 flex-col overflow-y-auto bg-slate-900 text-slate-300 p-4 shadow-2xl md:shadow-none`}>
         <div className="mb-4 flex items-center gap-2.5 px-2">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 text-white shadow-lg shadow-amber-500/20"><Zap size={18} /></span>
-          <div><p className="text-xl font-bold leading-none text-white">TeamFlow</p><p className="mt-1 text-[10px] font-semibold tracking-widest text-amber-400">ADMIN PANEL</p></div>
+          {ws.logo ? <img src={ws.logo} alt="" className="h-9 w-9 shrink-0 rounded-xl object-cover" /> : <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 text-white shadow-lg shadow-amber-500/20"><Zap size={18} /></span>}
+          <div className="min-w-0"><p className="truncate text-xl font-bold leading-none text-white">{ws.name}</p><p className="mt-1 text-[10px] font-semibold tracking-widest text-amber-400">ADMIN PANEL</p></div>
         </div>
         <nav className="flex flex-col gap-0.5">
           {groups.map(([group, items]) => (<div key={group} role="group" aria-label={group} className="flex flex-col gap-0.5">

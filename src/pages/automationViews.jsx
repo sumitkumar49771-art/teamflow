@@ -1,10 +1,10 @@
-// The look of the "Workflow Automation" screen: banner, builder panel, rule rows, templates, execution history, settings, details.
+// Pieces of the "Workflow Automation" screen: automation rows, templates, recent runs, execution history, settings, details.
 // All state and API calls live in Workflows.jsx; these pieces only draw and report clicks.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertTriangle, ArrowDown, Bell, Check, CheckCircle2, ClipboardPlus, Columns3, Copy, ExternalLink, Eye, Globe, Mail, MoreVertical, Pencil, Play, Plus, PlusSquare, RefreshCw, Share2, Timer, X, Zap } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Bell, Check, Clock, ClipboardPlus, Columns3, Copy, Globe, History, Mail, MoreVertical, Pencil, Play, PlusSquare, RefreshCw, Timer, X, Zap } from 'lucide-react'
 import { api, API_URL } from '../api'
 import { Modal } from '../ui'
-import { ROLES, SPEC, TASK_TRIGGERS, problemOf } from './flowParts'
+import { SPEC } from './flowParts'
 import * as S from './simple'
 
 export const control = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none placeholder:text-slate-400 hover:border-slate-300 focus:border-blue-400 focus:ring-4 focus:ring-blue-500/15 disabled:bg-slate-50 disabled:text-slate-500'
@@ -38,44 +38,6 @@ const TONES = {
   orange: ['border-orange-100 bg-orange-50/80', 'bg-orange-100 text-orange-500'], purple: ['border-violet-100 bg-violet-50/80', 'bg-violet-100 text-violet-600'],
 }
 
-// ---- banner --------------------------------------------------------------------------------------------------------------
-function Robot() {
-  return (
-    <svg viewBox="0 0 120 120" className="h-28 w-28 shrink-0" aria-hidden="true">
-      <defs>
-        <linearGradient id="rb-body" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffffff" /><stop offset="1" stopColor="#c7d2fe" /></linearGradient>
-        <linearGradient id="rb-visor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1e3a8a" /><stop offset="1" stopColor="#0f172a" /></linearGradient>
-      </defs>
-      <line x1="60" y1="8" x2="60" y2="22" stroke="#a5b4fc" strokeWidth="3" strokeLinecap="round" /><circle cx="60" cy="8" r="4.5" fill="#22d3ee" />
-      <rect x="14" y="48" width="10" height="24" rx="5" fill="#22d3ee" /><rect x="96" y="48" width="10" height="24" rx="5" fill="#22d3ee" />
-      <rect x="22" y="22" width="76" height="62" rx="26" fill="url(#rb-body)" />
-      <rect x="31" y="35" width="58" height="36" rx="16" fill="url(#rb-visor)" />
-      <circle cx="48" cy="53" r="6" fill="#38bdf8" /><circle cx="72" cy="53" r="6" fill="#38bdf8" />
-      <circle cx="48" cy="53" r="2.4" fill="#e0f2fe" /><circle cx="72" cy="53" r="2.4" fill="#e0f2fe" />
-      <path d="M26 112c0-17 14-26 34-26s34 9 34 26z" fill="url(#rb-body)" /><rect x="50" y="84" width="20" height="8" rx="4" fill="#a5b4fc" />
-    </svg>
-  )
-}
-export function Banner() {
-  const points = ['Automate Task Management', 'Send Smart Notifications', 'Update Project Status']
-  return (
-    <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0f1d5c] via-[#1b2a8c] to-[#4a3fd0] p-4 text-white shadow-lg shadow-indigo-900/20 sm:p-6">
-      <div className="flex flex-wrap items-center gap-4 sm:gap-6">
-        <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-950/40 sm:h-20 sm:w-20"><Share2 size={34} /></span>
-        <div className="min-w-[14rem] flex-1">
-          <h1 className="text-2xl font-bold sm:text-3xl">Workflow Automation</h1>
-          <p className="mt-1 text-sm text-blue-100 sm:text-base">Automate repetitive tasks, save time and keep your projects on track</p>
-        </div>
-        <ul className="hidden space-y-2 rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm backdrop-blur md:block">
-          {points.map((p) => <li key={p} className="flex items-center gap-2"><CheckCircle2 size={18} className="text-emerald-400" />{p}</li>)}
-        </ul>
-        <div className="hidden lg:block"><Robot /></div>
-      </div>
-    </section>
-  )
-}
-
-// ---- small controls --------------------------------------------------------------------------------------------------------
 export function Switch({ on, onClick, disabled, label }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={onClick}
@@ -109,146 +71,57 @@ export function RowMenu({ items, label }) {
 
 // ---- templates -------------------------------------------------------------------------------------------------------------
 export function TemplateCard({ t, onUse, disabled }) {
-  const [box, icon] = TONES[t.tone]; const [Icon] = iconFor(t.rule.actions[0]?.type)
+  const [, icon] = TONES[t.tone]; const [Icon] = iconFor(t.rule.actions[0]?.type)
   return (
-    <button type="button" onClick={() => onUse(t)} disabled={disabled} title={disabled ? 'Only the project owner or an admin can create automations' : `Use “${t.name}”`}
-      className={`flex flex-col items-start rounded-xl border p-3 text-left hover:-translate-y-0.5 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60 ${box}`}>
-      <span className={`grid h-11 w-11 place-items-center rounded-full ${icon}`}><Icon size={20} /></span>
-      <span className="mt-3 text-sm font-semibold text-slate-900">{t.name}</span>
-      <span className="mt-0.5 text-xs leading-snug text-slate-600">{t.blurb}</span>
-    </button>
+    <div className="flex min-w-0 flex-col justify-between rounded-xl border border-slate-200 bg-white p-3 shadow-sm shadow-slate-200/60">
+      <div className="flex items-start gap-3">
+        <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${icon}`}><Icon size={22} /></span>
+        <div className="min-w-0"><p className="text-sm font-semibold text-slate-900">{t.name}</p><p className="mt-0.5 text-xs leading-snug text-slate-500">{t.blurb}</p></div>
+      </div>
+      <button type="button" onClick={() => onUse(t)} disabled={disabled} title={disabled ? 'Only the project owner or an admin can create automations' : `Use “${t.name}”`}
+        className="mt-3 inline-flex items-center justify-center gap-1.5 rounded-lg bg-indigo-50 px-3 py-1.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-50">Use Template<ArrowRight size={15} /></button>
+    </div>
   )
 }
 
-// ---- rule row ----------------------------------------------------------------------------------------------------------------
-export function RuleRow({ r, people, canEdit, busy, onToggle, onEdit, menu, onOpen }) {
-  const pills = S.pillsOf(r); const [Icon, tone] = iconFor(pills.first)
+// ---- one automation in the left list -------------------------------------------------------------------------------
+const STATUS = { success: ['Success', 'bg-emerald-100 text-emerald-700'], failed: ['Failed', 'bg-red-100 text-red-700'], waiting: ['Waiting', 'bg-amber-100 text-amber-700'], running: ['Running', 'bg-blue-100 text-blue-700'] }
+export function AutomationRow({ r, people, active, canEdit, busy, last, onToggle, onOpen, menu }) {
+  const [Icon, tone] = iconFor(S.pillsOf(r).first); const st = STATUS[last]
   return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-t border-slate-100 py-3 first:border-t-0 lg:grid-cols-[auto_minmax(0,1.2fr)_minmax(0,1.5fr)_auto]">
-      <span className={`grid h-11 w-11 place-items-center rounded-full ${tone}`}><Icon size={20} /></span>
-      <div className="min-w-0">
-        <button type="button" onClick={() => onOpen(r)} className="block max-w-full truncate text-left text-[15px] font-semibold text-slate-900 hover:text-blue-600">{r.name}</button>
-        <p className="truncate text-xs text-slate-500" title={S.sentenceOf(r, people)}>{S.sentenceOf(r, people)}</p>
-      </div>
-      <div className="col-span-3 flex flex-wrap items-center gap-2 lg:col-span-1 lg:col-start-3 lg:row-start-1">
-        <span className="rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">Trigger: {pills.trigger}</span>
-        <span className="rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700">Action: {pills.action}</span>
-      </div>
-      <div className="col-start-3 row-start-1 flex items-center gap-1 lg:col-start-4">
+    <li className={`rounded-xl border p-3 transition ${active ? 'border-blue-400 bg-blue-50/70 shadow-sm shadow-blue-200/60' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
+      <div className="flex items-start gap-2">
+        <button type="button" onClick={() => onOpen(r)} aria-current={active ? 'true' : undefined} className="flex min-w-0 flex-1 items-start gap-2.5 text-left">
+          <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${tone}`}><Icon size={19} /></span>
+          <span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-900">{r.name}</span><span className="mt-0.5 line-clamp-2 text-xs leading-snug text-slate-500">{S.sentenceOf(r, people)}</span></span>
+        </button>
         <Switch on={r.enabled} disabled={!canEdit || busy} onClick={() => onToggle(r)} label={`${r.name} is ${r.enabled ? 'on' : 'off'}`} />
-        {canEdit && <button type="button" aria-label={`Edit ${r.name}`} onClick={() => onEdit(r)} className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><Pencil size={16} /></button>}
-        <RowMenu label={`More for ${r.name}`} items={menu(r)} />
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5 text-xs text-slate-500">
+        <span className="inline-flex min-w-0 items-center gap-1 truncate"><Clock size={12} className="shrink-0" />{r.lastRunAt ? `Last run: ${ago(r.lastRunAt)}` : 'Never run'}</span>
+        <span className="flex shrink-0 items-center gap-1">{st ? <span className={`rounded-md px-2 py-0.5 font-semibold ${st[1]}`}>{st[0]}</span> : !r.enabled && <span className="rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-500">Draft</span>}<RowMenu label={`More for ${r.name}`} items={menu(r)} /></span>
       </div>
     </li>
   )
 }
 
-// ---- builder -----------------------------------------------------------------------------------------------------------------
-// one block's settings, drawn from the same field list the canvas editor uses
-function SpecFields({ type, config, onChange, people, hasTask, disabled }) {
-  const spec = SPEC[type]; if (!spec?.fields) return null
-  return spec.fields.map((f) => {
-    if (f.show && !f.show(config)) return null
-    const kind = type === 'notify' && f.k === 'message' ? 'area' : f.kind
-    const v = config[f.k] ?? ''; const on = (e) => onChange({ [f.k]: kind === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value })
-    const opts = f.kind === 'person' ? [...(v ? [] : [['', 'Choose a person']]), ...ROLES.filter(([r]) => r !== '@assignee' || hasTask), ...people.map((p) => [p._id, p.name])] : f.options
-    const control = opts ? <select className={field} value={v} onChange={on} disabled={disabled}>{opts.map(([val, t]) => <option key={val} value={val}>{t}</option>)}</select>
-      : kind === 'area' ? <textarea className={`${field} resize-y ${f.mono ? 'font-mono text-xs' : ''}`} rows={f.rows || 3} value={v} onChange={on} placeholder={f.placeholder} disabled={disabled} spellCheck={false} />
-        : <input className={field} type={kind === 'number' ? 'number' : kind === 'time' ? 'time' : 'text'} min={f.min} value={v} onChange={on} placeholder={f.placeholder} disabled={disabled} />
-    return <label key={f.k} className="mt-2.5 block text-xs font-medium text-slate-600">{f.label}{control}{f.hint && <span className="mt-1 block font-normal text-slate-400">{f.hint}</span>}</label>
-  })
-}
-const Arrow = () => <div className="flex justify-center py-2 text-blue-500"><ArrowDown size={18} /></div>
-const Select = ({ icon: Icon, children, ...p }) => (
-  <div className="relative">{Icon && <Icon size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />}
-    <select {...p} className={`${control} appearance-none ${Icon ? 'pl-9' : ''}`}>{children}</select></div>
-)
-
-export function Builder({ draft, setDraft, people, canEdit, saving, tried, nameRef, onSave, onCancel, onAdvanced, onCopy, onPreview, onTest, acting, result, sample, onSample, onCloseResult }) {
-  const hasTask = TASK_TRIGGERS.includes(draft.trigger.type); const t = draft.trigger
-  const patch = (p) => setDraft({ ...draft, ...p })
-  // a trigger without a task cannot offer task blocks, task conditions or "the task assignee": drop or fix what no longer fits
-  const setTrigger = (type) => {
-    const task = TASK_TRIGGERS.includes(type)
-    const fix = (c) => ({ ...c, ...(c.user === '@assignee' && { user: '@lead' }), ...(c.assignee === '@assignee' && { assignee: '@lead' }) })
-    const actions = draft.actions.filter((a) => task || !S.ACTIONS.find(([x]) => x === a.type)?.[2]).map((a) => (task ? a : { ...a, config: fix(a.config) }))
-    setDraft({ ...draft, trigger: { type, config: { ...S.TRIGGER_INIT[type] } }, conditions: task ? draft.conditions : draft.conditions.filter((c) => c.field === 'project.name'), actions: actions.length ? actions : [S.newAction('notify')] })
-  }
-  const setAction = (i, p) => patch({ actions: draft.actions.map((a, j) => (j === i ? { ...a, ...p } : a)) })
-  const setCond = (i, p) => patch({ conditions: draft.conditions.map((c, j) => (j === i ? { ...c, ...p } : c)) })
-  const availableActions = S.ACTIONS.filter(([, , needsTask]) => !needsTask || hasTask)
-  const issues = [!draft.name.trim() && 'Give the rule a name', ...[draft.trigger, ...draft.actions].map((b) => problemOf(b)).filter(Boolean)].filter(Boolean)
-  const off = !canEdit
+// ---- recent runs (right column) --------------------------------------------------------------------------------------
+export function RunsCard({ runs, canEdit, onViewAll }) {
+  const dot = { success: ['bg-emerald-500', Check], failed: ['bg-red-500', X], waiting: ['bg-amber-400', Clock], running: ['bg-blue-500', Play] }
   return (
-    <section aria-label="Workflow Builder" className={`${card} xl:sticky xl:top-4`}>
-      <div className="flex items-center gap-2 border-b border-slate-100 pb-3"><Share2 size={20} className="text-blue-600" /><h2 className="text-lg font-bold text-slate-900">Workflow Builder</h2>
-        {draft._id && <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-700">Editing</span>}</div>
-      <div className="mt-3">
-        <label className="block text-sm font-semibold text-slate-800">Rule Name <span className="text-red-500">*</span>
-          <input ref={nameRef} className={`${field} font-normal`} value={draft.name} maxLength={100} disabled={off} placeholder="e.g. Send Review Notification" onChange={(e) => patch({ name: e.target.value })} /></label>
-        <p className="mt-4 text-sm font-semibold text-slate-800">Trigger (When this happens) <span className="text-red-500">*</span></p>
-        <div className="mt-1">
-          <Select aria-label="Trigger" icon={SPEC[t.type].Icon} value={t.type} disabled={off} onChange={(e) => setTrigger(e.target.value)}>
-            {S.TRIGGERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
-        </div>
-        <SpecFields type={t.type} config={t.config} onChange={(p) => patch({ trigger: { ...t, config: { ...t.config, ...p } } })} people={people} hasTask={hasTask} disabled={off} />
-        {SPEC[t.type].note && <p className="mt-2 text-xs leading-snug text-slate-500">{SPEC[t.type].note}</p>}
-        {(t.type === 'webhook' || t.type === 'form') && (draft.hookToken ? (
-          <div className="mt-2 flex gap-1.5"><input readOnly aria-label="Address" className={`${control} font-mono text-[11px]`} value={addressOf(t.type, draft.hookToken)} onFocus={(e) => e.target.select()} />
-            <button type="button" aria-label="Copy address" onClick={() => onCopy(addressOf(t.type, draft.hookToken))} className={`${quiet} px-2`}><Copy size={14} /></button></div>
-        ) : <p className="mt-2 text-xs text-slate-500">Save the automation to get its address.</p>)}
-
-        <Arrow />
-        <p className="text-sm font-semibold text-slate-800">Conditions <span className="font-normal text-slate-500">(Optional)</span></p>
-        {draft.conditions.map((c, i) => {
-          const def = S.CONDITION_FIELDS[c.field]
-          return (
-            <div key={c.id} className="mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,.8fr)_minmax(0,1fr)_auto] items-center gap-1.5">
-              <Select aria-label="Condition field" value={c.field} disabled={off} onChange={(e) => setCond(i, { field: e.target.value, value: S.CONDITION_FIELDS[e.target.value].options?.[0] || '' })}>
-                {S.conditionFieldsFor(t.type).map((f) => <option key={f} value={f}>{S.CONDITION_FIELDS[f].label}</option>)}</Select>
-              <Select aria-label="Condition" value={c.op} disabled={off} onChange={(e) => setCond(i, { op: e.target.value })}>{S.COND_OPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
-              {def.options ? <Select aria-label="Condition value" value={c.value} disabled={off} onChange={(e) => setCond(i, { value: e.target.value })}>{def.options.map((o) => <option key={o}>{o}</option>)}</Select>
-                : <input aria-label="Condition value" className={control} value={c.value} disabled={off} onChange={(e) => setCond(i, { value: e.target.value })} />}
-              <button type="button" aria-label="Remove condition" disabled={off} onClick={() => patch({ conditions: draft.conditions.filter((_x, j) => j !== i) })} className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-red-500"><X size={15} /></button>
-            </div>)
-        })}
-        <button type="button" disabled={off || draft.conditions.length >= 4} onClick={() => patch({ conditions: [...draft.conditions, S.newCondition(t.type)] })}
-          className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-50"><Plus size={14} />Add Condition</button>
-
-        <Arrow />
-        <p className="text-sm font-semibold text-slate-800">Action (Then do this) <span className="text-red-500">*</span></p>
-        {draft.actions.map((a, i) => {
-          const issue = tried && problemOf(a)
-          return (
-            <div key={a.id} className={`${i ? 'mt-3 border-t border-dashed border-slate-200 pt-3' : 'mt-1'}`}>
-              <div className="flex items-center gap-1.5">
-                <div className="min-w-0 flex-1"><Select aria-label={`Action ${i + 1}`} icon={iconFor(a.type)[0]} value={a.type} disabled={off} onChange={(e) => setAction(i, { type: e.target.value, config: { ...S.ACTION_INIT[e.target.value] } })}>
-                  {availableActions.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></div>
-                {draft.actions.length > 1 && <button type="button" aria-label={`Remove action ${i + 1}`} disabled={off} onClick={() => patch({ actions: draft.actions.filter((_x, j) => j !== i) })} className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-red-500"><X size={15} /></button>}
-              </div>
-              <SpecFields type={a.type} config={a.config} onChange={(p) => setAction(i, { config: { ...a.config, ...p } })} people={people} hasTask={hasTask} disabled={off} />
-              {issue && <p className="mt-1.5 flex items-center gap-1 text-xs text-amber-600"><AlertTriangle size={12} />{issue}</p>}
-            </div>)
-        })}
-        <button type="button" disabled={off || draft.actions.length >= 6} onClick={() => patch({ actions: [...draft.actions, S.newAction(availableActions[0][0])] })}
-          className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-50"><Plus size={14} />Add Another Action</button>
-        {tried && issues[0] && !draft.actions.some((a) => problemOf(a)) && <p className="mt-2 flex items-center gap-1 text-xs text-amber-600"><AlertTriangle size={12} />{issues[0]}</p>}
-      </div>
-
-      {canEdit ? (<>
-        <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-sm text-slate-700"><span>Turn on right away</span>
-          <Switch on={draft.enabled} onClick={() => patch({ enabled: !draft.enabled })} label="Turn on right away" /></div>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button type="button" onClick={onPreview} disabled={!!acting} title="See what it would do, without saving or changing anything" className={quiet}><Eye size={15} />{acting === 'preview' ? 'Checking…' : 'Preview'}</button>
-          <button type="button" onClick={onTest} disabled={!!acting} title="Saves a draft, then really runs it once with sample data" className={quiet}><Play size={15} />{acting === 'test' ? 'Running…' : 'Test run'}</button>
-        </div>
-        {result && <ResultPanel r={result} sample={sample} onSample={onSample} onClose={onCloseResult} />}
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button type="button" onClick={onCancel} className={quiet}>Cancel</button>
-          <button type="button" onClick={onSave} disabled={saving} className={primary}>{saving ? 'Saving…' : 'Save Automation'}</button>
-        </div>
-        <button type="button" onClick={onAdvanced} className="mt-3 inline-flex items-center gap-1 text-xs text-slate-500 underline hover:text-slate-800"><ExternalLink size={12} />Need loops, waits, branches or a drawing board? Open the advanced editor</button>
-      </>) : <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">Only the project owner or an admin can change automations.</p>}
+    <section className={card} aria-label="Recent runs">
+      <div className="flex items-center justify-between"><h3 className="inline-flex items-center gap-2 text-base font-bold text-slate-900"><History size={18} className="text-slate-500" />Recent Runs</h3>
+        <button type="button" onClick={onViewAll} className="text-xs font-semibold text-blue-600 hover:underline">View All</button></div>
+      {!canEdit ? <p className="mt-3 text-sm text-slate-500">Only the project owner or an admin can see what ran.</p>
+        : runs === null ? <p className="mt-3 text-sm text-slate-400">Loading…</p>
+          : !runs.length ? <p className="mt-3 text-sm text-slate-500">Nothing has run yet. Publish a workflow, or use Test Run.</p> : (
+            <ul className="mt-3 space-y-3">{runs.slice(0, 4).map((r) => { const [bg, Mark] = dot[r.status] || dot.running; const st = STATUS[r.status] || STATUS.running
+              return (
+                <li key={r._id} className="flex items-center gap-2.5">
+                  <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-white ${bg}`}><Mark size={15} strokeWidth={3} /></span>
+                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-slate-800">{r.workflowName}{r.test && <span className="ml-1.5 rounded bg-slate-100 px-1 text-[10px] font-normal text-slate-500">test</span>}</span><span className="block text-xs text-slate-500">{ago(r.startedAt)}</span></span>
+                  <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold ${st[1]}`}>{st[0]}</span>
+                </li>) })}</ul>)}
     </section>
   )
 }
@@ -276,7 +149,7 @@ export function ResultPanel({ r, sample, onSample, onClose }) {
 export function DetailsModal({ r, people, projectId, canEdit, onClose, onEdit, onTest, onHistory }) {
   const [runs, setRuns] = useState(null)
   useEffect(() => { if (canEdit) api.get(`/projects/${projectId}/workflows/${r._id}/runs`).then((x) => setRuns(x.data.runs.slice(0, 4))).catch(() => setRuns([])) }, [r._id, projectId, canEdit])
-  const pills = S.pillsOf(r); const trig = r.nodes.find((n) => SPEC[n.type]?.trigger); const simple = !!S.fromRule(r)
+  const pills = S.pillsOf(r); const trig = r.nodes.find((n) => SPEC[n.type]?.trigger)
   const row = (k, v) => <div className="flex justify-between gap-4 border-b border-slate-100 py-2 text-sm last:border-0"><dt className="text-slate-500">{k}</dt><dd className="text-right font-medium text-slate-800">{v}</dd></div>
   return (
     <Modal title="Workflow details" onClose={onClose}>
@@ -292,7 +165,6 @@ export function DetailsModal({ r, people, projectId, canEdit, onClose, onEdit, o
           {r.enabled && r.nextRunAt && trig?.type === 'schedule' && row('Next run', when(r.nextRunAt))}
           {row('Trigger', pills.trigger)}
           {row('Action', pills.action)}
-          {row('Editor', simple ? 'Simple builder' : 'Advanced editor (branches, loops or waits)')}
         </dl>
         {canEdit && <div className="mt-3"><p className="text-xs font-medium text-slate-500">Latest runs</p>
           {runs === null ? <p className="mt-1 text-xs text-slate-400">Loading…</p> : !runs.length ? <p className="mt-1 text-xs text-slate-400">Nothing has run yet.</p> : (

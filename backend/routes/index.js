@@ -54,10 +54,21 @@ userR.get('/logins', authorize('admin'), users.logins)
 userR.patch('/me', validate(s.profile), users.updateMe)
 userR.patch('/me/password', audited('Changed password', 'Security', { detail: () => 'Own password' }), validate(s.password), users.changePassword)
 userR.post('/me/avatar', imageUpload.single('file'), users.avatar)
+userR.get('/me/sessions', users.sessions)
+userR.get('/me/export', limited('export', 6, 36e5, 'You exported your data too often. Try again in an hour.'), users.exportMe)
+userR.post('/me/logout-all', audited('Signed out all devices', 'Security', { detail: () => 'Own account' }), users.logoutAll)
 userR.delete('/me', audited('Deleted own account', 'Users', { detail: (req) => req.user.email }), users.removeMe)
 userR.post('/invite', limited('invite', 20, 36e5, 'You sent too many invitations. Try again in an hour.'), audited('Invited Member', 'Users', { detail: (req) => req.body.email }), validate(s.invite), users.invite)
 userR.patch('/:id/role', authorize('admin'), audited('Changed Role', 'Security', { model: User, detail: (req, name) => `${name || 'User'} → ${req.body.role || req.body.title}` }), validate(s.role), users.setRole)
 userR.delete('/:id', authorize('admin'), audited('Removed User', 'Users', { model: User }), users.remove)
+
+// workspace settings: everyone reads them, only admins change them
+const settings = require('../controllers/settingsController')
+const settingsR = r(); settingsR.use(protect)
+settingsR.get('/', settings.get)
+settingsR.patch('/workspace', authorize('admin'), validate(s.workspace), audited('Changed workspace settings', 'Security', { detail: (req) => Object.keys(req.body).join(', ') }), settings.update)
+settingsR.post('/workspace/logo', authorize('admin'), imageUpload.single('file'), audited('Changed workspace logo', 'Security', { detail: () => 'Uploaded a new logo' }), settings.logo)
+settingsR.delete('/workspace/logo', authorize('admin'), audited('Removed workspace logo', 'Security', { detail: () => 'Logo removed' }), settings.removeLogo)
 
 const projR = r(); projR.use(protect)
 projR.route('/').get(projects.list).post(audited('Created Project', 'Projects', { detail: (req) => req.body.name }), validate(s.project), projects.create)
@@ -152,4 +163,4 @@ const auditR = r(); auditR.use(protect)
 auditR.get('/', auditC.list); auditR.get('/overview', auditC.overview); auditR.get('/security', auditC.security); auditR.get('/export', auditC.export)
 adminR.get('/security', adminC.security); adminR.get('/system', adminC.system)
 
-module.exports = { auditR, adminR, hookR, formR, brainR, authR, userR, projR, taskR, notifR, chatR, anaR, aiR }
+module.exports = { auditR, adminR, hookR, formR, brainR, authR, userR, settingsR, projR, taskR, notifR, chatR, anaR, aiR }

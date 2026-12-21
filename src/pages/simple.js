@@ -32,12 +32,9 @@ export const CONDITION_FIELDS = {
 }
 export const COND_OPS = [['eq', 'is'], ['ne', 'is not'], ['contains', 'contains']]
 export const conditionFieldsFor = (trigger) => (TASK_TRIGGERS.includes(trigger) ? Object.keys(CONDITION_FIELDS) : ['project.name'])
-export const newCondition = (trigger) => { const field = conditionFieldsFor(trigger)[0]; return { id: uid('c'), field, op: 'eq', value: CONDITION_FIELDS[field].options?.[0] || '' } }
 export const newAction = (type = 'notify') => ({ id: uid('a'), type, config: { ...ACTION_INIT[type] } })
-export const blankDraft = () => ({ name: '', enabled: true, trigger: { type: 'task_review', config: {} }, conditions: [], actions: [newAction('notify')] })
 
 const SIMPLE_TRIGGERS = new Set(TRIGGERS.map(([t]) => t))
-const SIMPLE_ACTIONS = new Set(ACTIONS.map(([t]) => t))
 const ALL_TRIGGERS = new Set([...SIMPLE_TRIGGERS, 'user_signup'])
 
 // draft -> { nodes, edges } in the shape the server wants
@@ -54,29 +51,6 @@ export function toGraph(d, tz = 0) {
   return { nodes, edges }
 }
 
-// saved automation -> draft, or null when it is not a straight line the simple panel can show
-export function fromRule(r) {
-  const nodes = r.nodes || [], edges = r.edges || []
-  const trig = nodes.find((n) => ALL_TRIGGERS.has(n.type)); if (!trig || !SIMPLE_TRIGGERS.has(trig.type)) return null
-  const byId = new Map(nodes.map((n) => [n.id, n])), seen = new Set([trig.id]), conditions = [], actions = []
-  let cur = trig
-  for (;;) {
-    const handle = cur.type === 'if' ? 'yes' : 'out'
-    const outs = edges.filter((e) => e.source === cur.id), next = outs.filter((e) => (e.sourceHandle || 'out') === handle)
-    if (outs.length !== next.length || next.length > 1) return null // a branch, or something hanging off the "No" side
-    if (!next.length) break
-    const n = byId.get(next[0].target); if (!n || seen.has(n.id)) return null
-    seen.add(n.id); const c = n.config || {}
-    if (n.type === 'if') {
-      if (actions.length || !CONDITION_FIELDS[c.field] || !COND_OPS.some(([o]) => o === c.op)) return null
-      conditions.push({ id: n.id, field: c.field, op: c.op, value: c.value ?? '' })
-    } else if (SIMPLE_ACTIONS.has(n.type)) actions.push({ id: n.id, type: n.type, config: { ...ACTION_INIT[n.type], ...c } })
-    else return null
-    cur = n
-  }
-  if (seen.size !== nodes.length) return null // blocks that are not on the line
-  return { _id: r._id, name: r.name, enabled: r.enabled, trigger: { type: trig.type, config: { ...TRIGGER_INIT[trig.type], ...(trig.config || {}) } }, conditions, actions: actions.length ? actions : [newAction('notify')], hookToken: r.hookToken }
-}
 
 // ---- words ---------------------------------------------------------------------------------------------------------
 const TRIGGER_WORDS = {

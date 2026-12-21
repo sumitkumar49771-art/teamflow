@@ -10,6 +10,8 @@ export const card = 'bg-white rounded-xl p-4 border border-slate-100 shadow-sm'
 // the date on the person's own calendar (toISOString gives yesterday in India until 5:30 am)
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 export const today = () => dayKey()
+// two letters for a tile: "Acme Studio" -> AS, "TeamFlow" -> TF
+export const initialsOf = (name = '') => name.replace(/([a-z])([A-Z])/g, '$1 $2').split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'TF'
 export const fmt = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '')
 export const clock = (d) => new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 export const initials = (n = '?') => n.split(' ').map((x) => x[0]).join('').slice(0, 2).toUpperCase()
