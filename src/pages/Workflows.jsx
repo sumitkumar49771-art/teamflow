@@ -124,14 +124,14 @@ export default function Workflows() {
         <div role="tablist" aria-label="Automation sections" className="flex gap-1 rounded-xl border border-slate-200 bg-white/85 p-1 shadow-sm">
           {VIEWS.map(([k, label, Icon]) => (
             <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => { setHistRule(''); setView(k) }}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium ${view === k ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}><Icon size={15} />{label}</button>))}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium sm:px-3 sm:text-sm ${view === k ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}><Icon size={15} className="hidden min-[400px]:block" />{label}</button>))}
         </div>
         <select aria-label="Project" className={`${control} w-auto max-w-[12rem]`} value={id} onChange={async (e) => { if (await leave()) setId(e.target.value) }}>{projects.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}</select>
       </div>
       {msg && <p role={msg.kind === 'error' ? 'alert' : 'status'} className={`rounded-xl border px-4 py-2.5 text-sm ${msg.kind === 'error' ? 'border-red-200 bg-red-50 text-red-700' : 'border-blue-200 bg-blue-50 text-blue-700'}`}>{msg.text}</p>}
 
       {view === 'builder' && (
-        <div className="grid gap-4 xl:grid-cols-[16.5rem_minmax(0,1fr)] wf:grid-cols-[16rem_minmax(0,1fr)_18.5rem]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[16.5rem_minmax(0,1fr)] wf:grid-cols-[16rem_minmax(0,1fr)_18.5rem]">
           <section className={`${card} h-fit xl:col-start-1 xl:row-span-3 xl:row-start-1 wf:row-span-2`} aria-label="My automations">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg font-bold text-slate-900">My Automations ({rules.length})</h2>
