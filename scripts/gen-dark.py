@@ -8,9 +8,9 @@ PROP = 'bg|text|border|divide|ring|from|via|to|fill'
 tok = re.compile(r'(?<![\w\-\[])((?:[a-z\-]+:)*)(' + PROP + r')-(' + FAM + r')(?:-(\d{2,3}))?(?:/(\d{1,3}))?(?![\w\-\[/])')
 RGB = {'red': (239,68,68), 'rose': (244,63,94), 'emerald': (16,185,129), 'green': (34,197,94), 'amber': (245,158,11), 'orange': (249,115,22), 'yellow': (234,179,8),
        'sky': (14,165,233), 'cyan': (6,182,212), 'teal': (20,184,166), 'blue': (59,130,246), 'indigo': (59,130,246), 'violet': (99,102,241),
-       'purple': (168,85,247), 'fuchsia': (217,70,239), 'pink': (236,72,153), 'lime': (132,204,22)}
-T300 = {'red':'#fca5a5','rose':'#fda4af','emerald':'#6ee7b7','green':'#86efac','amber':'#fcd34d','orange':'#fdba74','yellow':'#fde047','sky':'#7dd3fc','cyan':'#67e8f9','teal':'#5eead4','blue':'#93c5fd','indigo':'#93c5fd','violet':'#a5b4fc','purple':'#d8b4fe','fuchsia':'#f0abfc','pink':'#f9a8d4','lime':'#bef264'}
-T400 = {'red':'#f87171','rose':'#fb7185','emerald':'#34d399','green':'#4ade80','amber':'#fbbf24','orange':'#fb923c','yellow':'#facc15','sky':'#38bdf8','cyan':'#22d3ee','teal':'#2dd4bf','blue':'#60a5fa','indigo':'#60a5fa','violet':'#818cf8','purple':'#c084fc','fuchsia':'#e879f9','pink':'#f472b6','lime':'#a3e635'}
+       'purple': (99,102,241), 'fuchsia': (59,130,246), 'pink': (99,102,241), 'lime': (132,204,22)}
+T300 = {'red':'#fca5a5','rose':'#fda4af','emerald':'#6ee7b7','green':'#86efac','amber':'#fcd34d','orange':'#fdba74','yellow':'#fde047','sky':'#7dd3fc','cyan':'#67e8f9','teal':'#5eead4','blue':'#93c5fd','indigo':'#93c5fd','violet':'#a5b4fc','purple':'#a5b4fc','fuchsia':'#93c5fd','pink':'#a5b4fc','lime':'#bef264'}
+T400 = {'red':'#f87171','rose':'#fb7185','emerald':'#34d399','green':'#4ade80','amber':'#fbbf24','orange':'#fb923c','yellow':'#facc15','sky':'#38bdf8','cyan':'#22d3ee','teal':'#2dd4bf','blue':'#60a5fa','indigo':'#60a5fa','violet':'#818cf8','purple':'#818cf8','fuchsia':'#60a5fa','pink':'#818cf8','lime':'#a3e635'}
 SURF, SUNK, RAISED = '#111a2e', '#0e1628', '#16213a'
 SL_BG = {'50': SUNK, '100': RAISED, '200': '#22304d'}
 SL_BORDER = {'100': '#1a2641', '200': '#22304d', '300': '#2f3f63'}

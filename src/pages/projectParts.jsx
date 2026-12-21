@@ -26,7 +26,7 @@ export const btnDark = 'inline-flex items-center gap-1.5 rounded-lg border borde
 export const fmtLong = (d) => { if (!d) return ''; const [y, m, day] = d.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, day).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) }
 
 // every project gets its own colour (icon tile, progress bar, bottom edge of its card)
-const PALETTE = [['#7c3aed', '#a78bfa'], ['#2563eb', '#60a5fa'], ['#10b981', '#34d399'], ['#f59e0b', '#fbbf24'], ['#ec4899', '#f472b6'], ['#6366f1', '#818cf8']]
+const PALETTE = [['#2563eb', '#60a5fa'], ['#2563eb', '#60a5fa'], ['#10b981', '#34d399'], ['#f59e0b', '#fbbf24'], ['#6366f1', '#f472b6'], ['#6366f1', '#818cf8']]
 export const colorOf = (id) => PALETTE[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length]
 
 const pill = {

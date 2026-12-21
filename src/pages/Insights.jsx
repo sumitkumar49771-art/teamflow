@@ -6,7 +6,7 @@ import { weekly, progressOf, today } from '../ui'
 import { TeamPerformancePanel } from './Performance'
 
 const pc = { High: '#ef4444', Medium: '#f59e0b', Low: '#10b981' }
-const colTone = { 'To Do': '#94a3b8', 'In Progress': '#38bdf8', Review: '#a78bfa', Done: '#34d399' }
+const colTone = { 'To Do': '#94a3b8', 'In Progress': '#38bdf8', Review: '#60a5fa', Done: '#34d399' }
 const tip = { contentStyle: { borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 12 } }
 const axis = { tick: { fontSize: 11, fill: '#94a3b8' }, axisLine: false, tickLine: false }
 const box = 'rounded-2xl border border-slate-100 bg-white p-4 shadow-sm md:p-5'
@@ -75,7 +75,7 @@ export function Analytics() {
           <div className="flex max-h-60 flex-col gap-4 overflow-y-auto pr-1">
             {projects.map((p) => { const v = progressOf(tasks, p.id); const n = tasks.filter((t) => t.project === p.id); return (
               <div key={p.id}><div className="mb-1.5 flex items-baseline justify-between text-sm"><span className="truncate font-medium">{p.name}</span><span className="shrink-0 text-xs text-slate-400">{n.filter((t) => t.col === 'Done').length}/{n.length} tasks · <b className="text-slate-700">{v}%</b></span></div>
-                <div className="h-2 rounded-full bg-slate-100"><div className="bar h-full rounded-full" style={{ width: `${v}%`, background: `linear-gradient(90deg, ${accent}, ${admin ? '#ea580c' : '#8b5cf6'})` }} /></div></div>) })}
+                <div className="h-2 rounded-full bg-slate-100"><div className="bar h-full rounded-full" style={{ width: `${v}%`, background: `linear-gradient(90deg, ${accent}, ${admin ? '#ea580c' : '#3b82f6'})` }} /></div></div>) })}
           </div></div>
       </div>
       {admin && <TeamPerformancePanel />}

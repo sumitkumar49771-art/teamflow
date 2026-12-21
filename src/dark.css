@@ -9,7 +9,7 @@
   :where(html.dark) .bg-emerald-200{background-color:rgba(16,185,129,0.24)}
   :where(html.dark) .bg-emerald-50{background-color:rgba(16,185,129,0.1)}
   :where(html.dark) .bg-emerald-50\/80{background-color:rgba(16,185,129,0.08)}
-  :where(html.dark) .bg-fuchsia-100{background-color:rgba(217,70,239,0.16)}
+  :where(html.dark) .bg-fuchsia-100{background-color:rgba(59,130,246,0.16)}
   :where(html.dark) .bg-green-50{background-color:rgba(34,197,94,0.1)}
   :where(html.dark) .bg-indigo-100{background-color:rgba(59,130,246,0.16)}
   :where(html.dark) .bg-indigo-100\/60{background-color:rgba(59,130,246,0.096)}
@@ -19,8 +19,8 @@
   :where(html.dark) .bg-orange-100{background-color:rgba(249,115,22,0.16)}
   :where(html.dark) .bg-orange-50{background-color:rgba(249,115,22,0.1)}
   :where(html.dark) .bg-orange-50\/80{background-color:rgba(249,115,22,0.08)}
-  :where(html.dark) .bg-pink-100{background-color:rgba(236,72,153,0.16)}
-  :where(html.dark) .bg-purple-50{background-color:rgba(168,85,247,0.1)}
+  :where(html.dark) .bg-pink-100{background-color:rgba(99,102,241,0.16)}
+  :where(html.dark) .bg-purple-50{background-color:rgba(99,102,241,0.1)}
   :where(html.dark) .bg-red-100{background-color:rgba(239,68,68,0.16)}
   :where(html.dark) .bg-red-50{background-color:rgba(239,68,68,0.1)}
   :where(html.dark) .bg-sky-100{background-color:rgba(14,165,233,0.16)}
@@ -122,14 +122,14 @@
   :where(html.dark) .text-emerald-600{color:#34d399}
   :where(html.dark) .text-emerald-700{color:#34d399}
   :where(html.dark) .text-emerald-800{color:#6ee7b7}
-  :where(html.dark) .text-fuchsia-600{color:#e879f9}
+  :where(html.dark) .text-fuchsia-600{color:#60a5fa}
   :where(html.dark) .text-indigo-600{color:#60a5fa}
   :where(html.dark) .text-indigo-700{color:#60a5fa}
   :where(html.dark) .text-indigo-800{color:#93c5fd}
   :where(html.dark) .text-orange-600{color:#fb923c}
   :where(html.dark) .text-orange-700{color:#fb923c}
-  :where(html.dark) .text-pink-600{color:#f472b6}
-  :where(html.dark) .text-purple-600{color:#c084fc}
+  :where(html.dark) .text-pink-600{color:#818cf8}
+  :where(html.dark) .text-purple-600{color:#818cf8}
   :where(html.dark) .text-red-600{color:#f87171}
   :where(html.dark) .text-red-700{color:#f87171}
   :where(html.dark) .text-red-800{color:#fca5a5}

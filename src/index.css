@@ -7,6 +7,12 @@
   --color-indigo-50:#eff6ff; --color-indigo-100:#dbeafe; --color-indigo-200:#bfdbfe; --color-indigo-300:#93c5fd; --color-indigo-400:#60a5fa; --color-indigo-500:#3b82f6; --color-indigo-600:#2563eb; --color-indigo-700:#1d4ed8; --color-indigo-800:#1e40af; --color-indigo-900:#1e3a8a; --color-indigo-950:#172554;
   --color-violet-50:#eef2ff; --color-violet-100:#e0e7ff; --color-violet-200:#c7d2fe; --color-violet-300:#a5b4fc; --color-violet-400:#818cf8; --color-violet-500:#6366f1; --color-violet-600:#4f46e5; --color-violet-700:#4338ca; --color-violet-800:#3730a3; --color-violet-900:#312e81; --color-violet-950:#1e1b4b;
 }
+/* purple, fuchsia and pink join the same indigo family: one accent colour across the whole app */
+:root {
+  --color-purple-50:#eef2ff; --color-purple-100:#e0e7ff; --color-purple-200:#c7d2fe; --color-purple-300:#a5b4fc; --color-purple-400:#818cf8; --color-purple-500:#6366f1; --color-purple-600:#4f46e5; --color-purple-700:#4338ca; --color-purple-800:#3730a3; --color-purple-900:#312e81;
+  --color-fuchsia-50:#eff6ff; --color-fuchsia-100:#dbeafe; --color-fuchsia-200:#bfdbfe; --color-fuchsia-300:#93c5fd; --color-fuchsia-400:#60a5fa; --color-fuchsia-500:#3b82f6; --color-fuchsia-600:#2563eb; --color-fuchsia-700:#1d4ed8; --color-fuchsia-800:#1e40af; --color-fuchsia-900:#1e3a8a;
+  --color-pink-50:#eef2ff; --color-pink-100:#e0e7ff; --color-pink-200:#c7d2fe; --color-pink-300:#a5b4fc; --color-pink-400:#818cf8; --color-pink-500:#6366f1; --color-pink-600:#4f46e5; --color-pink-700:#4338ca; --color-pink-800:#3730a3; --color-pink-900:#312e81;
+}
 /* Colour tokens for Projects, My Tasks and Team: light values on :root, dark values on html.dark.
    Utilities: text-pj-fg, bg-pj-panel, border-pj-line ... so one class works in both themes. */
 @theme inline {
@@ -269,9 +275,25 @@ textarea { resize: none }
 .skeleton { background: linear-gradient(90deg, #e8edf6 25%, #f5f8fd 50%, #e8edf6 75%); background-size: 200% 100% }
 html.dark .skeleton { background: linear-gradient(90deg, #16213a 25%, #1d2b4a 50%, #16213a 75%); background-size: 200% 100% }
 .typing i { background: #94a3b8 }
-/* the sidebar is dark in both modes */
-.bg-\[\#1b1f3b\] { background-color: #0c1429 }
-html.dark .bg-\[\#1b1f3b\] { background-color: #080e1d; box-shadow: inset -1px 0 0 rgba(148, 163, 184, .10) }
+/* Sidebar (member app and admin panel): clean white in light mode, deep navy in dark mode, one blue accent */
+aside.drawer { transition: background-color var(--t-base) var(--ease), border-color var(--t-base) var(--ease) }
+html:not(.dark) aside.drawer { background-color: #ffffff; border-right: 1px solid #e3e9f3; box-shadow: 4px 0 24px -16px rgba(15, 23, 42, .18); color: #475569 }
+html.dark aside.drawer { background-color: #0d1527; border-right: 1px solid rgba(148, 163, 184, .13); box-shadow: none }
+html:not(.dark) aside.drawer :is(.text-white, .text-slate-100, .text-slate-200) { color: #0f172a }
+html:not(.dark) aside.drawer .text-slate-300 { color: #475569 }
+html:not(.dark) aside.drawer :is(.text-slate-400, .text-slate-500) { color: #64748b }
+html:not(.dark) aside.drawer .border-white\/10 { border-color: #e3e9f3 }
+html:not(.dark) aside.drawer a.nav-link:not(.is-active):hover { background-color: #eef3fc; color: #0f172a }
+html:not(.dark) aside.drawer button:hover { background-color: #eef3fc }
+/* things that stay white on a coloured fill */
+html:not(.dark) aside.drawer :is(a.is-active, a.is-active *, .bg-gradient-to-br, .bg-gradient-to-br *, .bg-gradient-to-r, .bg-gradient-to-r *, span.bg-red-500) { color: #ffffff }
+/* admin panel: same blue accent instead of orange */
+aside.drawer a.is-active.bg-amber-500 { background-color: #2563eb; box-shadow: 0 6px 16px -6px rgba(37, 99, 235, .6) }
+aside.drawer .bg-gradient-to-br.from-amber-400 { --tw-gradient-from: #3b82f6; --tw-gradient-to: #4f46e5; box-shadow: 0 8px 18px -8px rgba(37, 99, 235, .6) }
+aside.drawer .text-amber-400 { color: #2563eb }
+html.dark aside.drawer .text-amber-400 { color: #60a5fa }
+/* the little tip card in the sidebar */
+html:not(.dark) aside[aria-label="Tip"] { background-image: linear-gradient(180deg, #eef4ff, #f3f0ff); border-color: #d5e2fb }
 html.dark .lift:hover { border-color: #2c4a8a; box-shadow: 0 14px 30px -12px rgba(0, 0, 0, .55) }
 html.dark input, html.dark select, html.dark textarea { color-scheme: dark }
 html.dark ::placeholder { color: #6b7a9b }

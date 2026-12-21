@@ -14,7 +14,7 @@ const tones = {
   Low: { text: 'text-emerald-600', card: 'border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50', ring: '#10b981', chip: 'bg-emerald-100 text-emerald-700' },
 }
 const none = { text: 'text-slate-500', card: 'border-slate-200 bg-slate-50', ring: '#94a3b8', chip: 'bg-slate-100 text-slate-600' }
-const factorUi = { deadline: [Clock, '#ef4444', 'bg-red-50 text-red-500'], resource: [Users, '#3b82f6', 'bg-blue-50 text-blue-500'], dependencies: [Link2, '#f97316', 'bg-orange-50 text-orange-500'], scope: [RefreshCw, '#22c55e', 'bg-green-50 text-green-500'], workload: [Gauge, '#a855f7', 'bg-purple-50 text-purple-500'] }
+const factorUi = { deadline: [Clock, '#ef4444', 'bg-red-50 text-red-500'], resource: [Users, '#3b82f6', 'bg-blue-50 text-blue-500'], dependencies: [Link2, '#f97316', 'bg-orange-50 text-orange-500'], scope: [RefreshCw, '#22c55e', 'bg-green-50 text-green-500'], workload: [Gauge, '#4f46e5', 'bg-purple-50 text-purple-500'] }
 const periods = [[1, '1M', 'Last month'], [3, '3M', 'Last 3 months'], [6, '6M', 'Last 6 months'], [12, '1Y', 'Last 12 months']]
 const scenarios = [['Add 1 person', 1, 0], ['Add 2 people', 2, 0], ['Extend deadline by 7 days', 0, 7], ['Add 2 people and 7 days', 2, 7]]
 const date = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not enough data')
