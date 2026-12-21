@@ -163,7 +163,7 @@ export default function Predictor() {
             <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white/70 text-emerald-600"><Trophy size={28} /></span>
             <div className="min-w-0 flex-1"><p className="text-sm font-medium text-slate-700">On-Time Success Chance</p>
               <p className="text-3xl font-bold text-slate-800">{r.success === null ? '–' : `${r.success}%`}</p>
-              {r.success === null ? <p className="text-xs text-slate-500">{r.finish === null && r.stats.open ? 'No finished task in 14 days' : 'Needs a deadline and tasks'}</p> : <Change d={delta(hist.successChange, '%')} since={hist.since} goodWhenUp />}</div>
+              {r.success === null ? <p className="text-xs text-slate-500">Insufficient data: {r.finish === null && r.stats.open ? 'no finished task in 14 days' : 'needs a deadline and tasks'}</p> : r.success === 0 ? <p className="text-xs font-medium text-red-600">Deadline passed, work still open</p> : <Change d={delta(hist.successChange, '%')} since={hist.since} goodWhenUp />}</div>
             <Spark data={pts.filter((p) => p.success !== null).map((p) => ({ v: p.success }))} color="#10b981" />
           </div>
           <div className="flex items-center gap-3 rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 to-indigo-50 p-4">
@@ -172,7 +172,7 @@ export default function Predictor() {
               {r.delayRange ? <>
                 <p className="text-2xl font-bold text-slate-800">{r.delay > 0 ? `~ ${r.delayRange[0]}–${r.delayRange[1]} days` : 'On schedule'}</p>
                 <p className="text-xs text-slate-500">(± {r.spread} days{r.delay > 0 && ` · best guess ${r.delay}`})</p></> : <>
-                <p className="text-2xl font-bold text-slate-800">Can’t predict</p><p className="text-xs text-slate-500">{r.score === null ? 'Not enough data' : 'Needs a deadline and finished tasks'}</p></>}</div>
+                <p className="text-2xl font-bold text-slate-800">Can’t predict</p><p className="text-xs text-slate-500">{r.score === null ? 'Insufficient data' : 'Insufficient data: needs a deadline and finished tasks'}</p></>}</div>
           </div>
         </div>
 
@@ -288,7 +288,7 @@ export default function Predictor() {
                       <td className="pr-3 tabular-nums text-slate-700">{x.success === null ? '–' : `${x.success}%`}</td>
                       <td className="pr-3 tabular-nums text-slate-700">{x.delay === null ? '–' : x.delay > 0 ? `${x.delay} day(s)` : 'None'}</td>
                       <td className="text-slate-600">{x.top ? `${x.top.name} (${x.top.value}%)` : '–'}</td></tr>) })}</tbody></table></div>)}
-              <p className="mt-2 text-xs text-slate-500">Each row is the prediction as it was saved that day; it is never recalculated later. “Change” compares with the previous saved record.</p>
+              <p className="mt-2 text-xs text-slate-500">Each row is the prediction as it was saved that day; past days are never recalculated (today's row updates until the day ends). “Change” compares with the previous saved record.</p>
             </>
           })()}
         </div>
