@@ -1,5 +1,14 @@
 # Changelog
 
+## Risk Predictor: recommendations and early warning
+
+* New **AI Risk Recommendations** card on the Risk Predictor page. Every item comes from real task data and shows why: tasks with a critical deadline (overdue or due in 3 days), overloaded teammates (4+ open tasks and 1.5x the team average) with unstarted tasks suggested for the least busy teammate, and overdue tasks that other tasks are waiting for. A section appears only when its condition is found.
+* New **Affected Tasks** card: open tasks that add to the risk, with the reason (Overdue, Due soon, Waits for an overdue task, No owner, High priority).
+* **Top Risk Factors** details are open by default and show how the score is made up.
+* **Early warning**: the scheduler now also alerts the project manager (owner) and admins when the saved score rose 15 points or more in a week (only when a saved score from a week ago exists). A member can also send one by hand with the new `POST /projects/:id/risk/warn` (once a day per project).
+* New **Risk History** table: every saved prediction of the period (date, risk, change since the previous record, on-time chance, delay, biggest factor), newest first. Days with no saved record are not listed, and a no-data day shows no delay.
+* The risk response has new `recs` and `warning` fields. New code: `backend/utils/riskAdvice.js`.
+
 ## Workflow Automation screen
 
 * New **Workflow Automation** screen: banner, My Automations, Templates, Execution History, Settings, a simple Workflow Builder (trigger, conditions, actions) and per-rule details (who made it, status, last run).

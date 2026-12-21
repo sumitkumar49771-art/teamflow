@@ -5,6 +5,9 @@ const Task = require('../models/Task')
 const Notification = require('../models/Notification')
 const User = require('../models/User')
 const { assess } = require('../utils/risk')
+const { rise } = require('../utils/riskAdvice')
+const snapshots = require('../utils/riskSnapshots')
+const { escapeRegex } = require('../utils/http')
 const { notify } = require('./notify')
 
 const DAY = 864e5
@@ -18,9 +21,22 @@ async function riskScan(now = Date.now()) {
   if (!projects.length) return
   const byProject = {}
   for (const t of await Task.find({ project: { $in: projects.map((p) => p._id) } }).select('-description -attachments').lean()) (byProject[t.project] ||= []).push(t)
+  const saved = await snapshots.load(projects.map((p) => p._id), now - 7 * DAY) // the saved scores of about a week ago
   for (const p of projects) {
     const a = assess(p, byProject[p._id] || [], { now })
-    if (a.level !== 'High' || a.score == null) continue
+    if (a.score == null) continue
+    if (a.level !== 'High') {
+      // early warning: not High yet, but the saved score went up by 15 points or more in a week (utils/riskAdvice). Only the project manager (owner) and admins hear about it.
+      const up = rise(a.score, a.level, snapshots.on(saved.get(String(p._id)), now - 7 * DAY))
+      if (!up) continue
+      const head = `Early warning: project "${p.name}" risk rose` // the numbers change between scans, so a repeat is recognised by this start
+      const text = `${head} by ${up.by} points in a week (${Math.round(up.from)}% → ${Math.round(up.to)}%, now ${a.level}).${a.reasons[0] ? ` ${a.reasons[0]}` : ''}`
+      const stable = new RegExp(`^${escapeRegex(head)}`)
+      const heard = []
+      for (const u of new Set([p.owner, ...admins].map(String))) if (!(await Notification.exists({ user: u, type: 'risk', text: stable, createdAt: { $gte: new Date(now - DAY) } }))) heard.push(u)
+      if (heard.length) await notify(heard, text, `/projects/${p._id}`, null, { type: 'risk', title: 'Early Warning' })
+      continue
+    }
     const text = `Project "${p.name}" is at High Risk (${Math.round(a.score)}%).`
     const to = [p.owner, ...(p.members || []), ...admins].map(String)
     const fresh = []

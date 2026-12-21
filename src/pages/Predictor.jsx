@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ArrowRight, ArrowUp, ArrowDown, BookOpen, Brain, CheckCircle2, ChevronDown, Clock, Cpu, Download, FlaskConical, FolderOpen, Gauge, Info, LineChart as LineIcon, Link2, Loader2, RefreshCw, ShieldCheck, Sparkles, Trophy, Users, Lightbulb, CalendarDays } from 'lucide-react'
+import { AlertTriangle, ArrowRight, ArrowUp, ArrowDown, BookOpen, Brain, CheckCircle2, ChevronDown, Clock, Cpu, Download, FlaskConical, FolderOpen, Gauge, Info, LineChart as LineIcon, Link2, Loader2, RefreshCw, ShieldCheck, Sparkles, Trophy, Users, Lightbulb, CalendarDays, Bell, Send, ListChecks, History } from 'lucide-react'
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, ReferenceArea, ReferenceDot, CartesianGrid } from 'recharts'
 import { api } from '../api'
 import NoProjects from './NoProjects'
@@ -14,7 +14,7 @@ const tones = {
   Low: { text: 'text-emerald-600', card: 'border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50', ring: '#10b981', chip: 'bg-emerald-100 text-emerald-700' },
 }
 const none = { text: 'text-slate-500', card: 'border-slate-200 bg-slate-50', ring: '#94a3b8', chip: 'bg-slate-100 text-slate-600' }
-const factorUi = { deadline: [Clock, '#ef4444', 'bg-red-50 text-red-500'], resource: [Users, '#3b82f6', 'bg-blue-50 text-blue-500'], dependencies: [Link2, '#f97316', 'bg-orange-50 text-orange-500'], scope: [RefreshCw, '#22c55e', 'bg-green-50 text-green-500'], workload: [Gauge, '#a855f7', 'bg-purple-50 text-purple-500'] }
+const factorUi = { deadline: [Clock, '#ef4444', 'bg-red-50 text-red-500'], resource: [Users, '#3b82f6', 'bg-blue-50 text-blue-500'], dependencies: [Link2, '#f97316', 'bg-orange-50 text-orange-500'], scope: [RefreshCw, '#22c55e', 'bg-green-50 text-green-500'], workload: [Gauge, '#4f46e5', 'bg-purple-50 text-purple-500'] }
 const periods = [[1, '1M', 'Last month'], [3, '3M', 'Last 3 months'], [6, '6M', 'Last 6 months'], [12, '1Y', 'Last 12 months']]
 const scenarios = [['Add 1 person', 1, 0], ['Add 2 people', 2, 0], ['Extend deadline by 7 days', 0, 7], ['Add 2 people and 7 days', 2, 7]]
 const date = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not enough data')
@@ -30,6 +30,12 @@ function Change({ d, since, goodWhenUp }) {
   const bad = d.up !== !!goodWhenUp && d.text !== 'No change'
   return <p className={`flex items-center gap-1 text-xs font-medium ${d.text === 'No change' ? 'text-slate-500' : bad ? 'text-red-600' : 'text-emerald-600'}`}>{d.text !== 'No change' && (d.up ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}{d.text}<span className="font-normal text-slate-400">since {short(since)}</span></p>
 }
+// one block of "AI Risk Recommendations": a heading, a "why", and the real tasks or people behind it
+function Rec({ Icon, tint, title, children }) {
+  return <div className="flex gap-3"><span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${tint}`}><Icon size={17} /></span><div className="min-w-0 flex-1"><p className="text-sm font-semibold text-slate-800">{title}</p>{children}</div></div>
+}
+const flagTone = { Overdue: 'bg-red-100 text-red-700', 'Due soon': 'bg-amber-100 text-amber-700', 'Waits for an overdue task': 'bg-orange-100 text-orange-700', 'No owner': 'bg-slate-100 text-slate-600', 'High priority': 'bg-violet-100 text-violet-700' }
+
 function Ring({ score, color }) {
   const c = 2 * Math.PI * 38
   return (
@@ -64,11 +70,12 @@ export default function Predictor() {
   const [projects, setProjects] = useState([]); const [id, setId] = useState(''); const [loaded, setLoaded] = useState(false)
   const [r, setR] = useState(null); const [months, setMonths] = useState(3); const [add, setAdd] = useState(0); const [days, setDays] = useState(0); const [pick, setPick] = useState(0)
   const [thisMonth, setThisMonth] = useState(false)
-  const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [more, setMore] = useState(false); const [act, setAct] = useState(false); const [ranAt, setRanAt] = useState(null)
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [more, setMore] = useState(true); const [act, setAct] = useState(false); const [ranAt, setRanAt] = useState(null)
+  const [warned, setWarned] = useState(''); const [allHist, setAllHist] = useState(false); const [warnBusy, setWarnBusy] = useState(false)
   const fail = (e) => setErr(e.response?.data?.message || 'Something went wrong')
 
   useEffect(() => { api.get('/brain').then(({ data }) => { setProjects(data.projects); setId(data.projects[0]?._id || '') }).catch(fail).finally(() => setLoaded(true)) }, [])
-  useEffect(() => { setAdd(0); setDays(0); setR(null); setMore(false); setAct(false); setRanAt(null) }, [id])
+  useEffect(() => { setAdd(0); setDays(0); setR(null); setMore(true); setAct(false); setRanAt(null); setWarned(''); setAllHist(false) }, [id])
   useEffect(() => {
     if (!id) return
     let live = true
@@ -81,6 +88,11 @@ export default function Predictor() {
     setBusy(true); setErr('')
     try { setR((await api.post(`/projects/${id}/risk/analyze`, null, { params: { months } })).data); setRanAt(new Date()) } catch (e) { fail(e) }
     setBusy(false)
+  }
+  const sendWarn = async () => {
+    setWarnBusy(true); setErr('')
+    try { await api.post(`/projects/${id}/risk/warn`); setWarned('Early warning sent to the project manager.') } catch (e) { fail(e) }
+    setWarnBusy(false)
   }
   const report = () => {
     const name = projects.find((p) => p._id === id)?.name
@@ -189,8 +201,9 @@ export default function Predictor() {
           {/* top risk factors */}
           <div className={box}>
             <div className="mb-3 flex items-center gap-2"><h2 className="mr-auto flex items-center gap-2 font-semibold text-slate-800"><AlertTriangle size={18} className="text-orange-500" />Top Risk Factors</h2>
-              <button onClick={() => setMore(!more)} aria-expanded={more} className="flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline">View Details <ArrowRight size={14} className={more ? 'rotate-90' : ''} /></button></div>
+              <button onClick={() => setMore(!more)} aria-expanded={more} className="flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline">{more ? 'Hide Details' : 'View Details'} <ArrowRight size={14} className={more ? 'rotate-90' : ''} /></button></div>
             {!r.factors.length && <p className="text-sm text-slate-500">Not enough task data to measure risk factors yet.</p>}
+            {more && r.score !== null && <p className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">Score {r.score} = {r.breakdown.map((b) => `${b.name} ${b.value}/${b.max}`).join(' + ')}</p>}
             <div className="space-y-3">{r.factors.map((f) => { const [Icon, color, tint] = factorUi[f.key]; return (
               <div key={f.key}><div className="flex items-center gap-3"><span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${tint}`}><Icon size={17} /></span>
                 <span className="w-36 shrink-0 text-sm font-medium text-slate-700">{f.name}</span>
@@ -222,6 +235,62 @@ export default function Predictor() {
             {!r.actions.length && <p className="text-sm text-slate-500">No actions needed right now.</p>}
             <ul className="space-y-2.5">{r.actions.map((x) => <li key={x} className="flex items-center gap-2.5 text-sm text-slate-700"><CheckCircle2 size={18} className="shrink-0 text-emerald-500" />{x}</li>)}</ul>
           </div>
+        </div>
+
+        {/* AI Risk Recommendations + Affected Tasks: every line comes from the task data (backend/utils/riskAdvice.js), nothing is shown without a real condition behind it */}
+        <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+          <div className={box}>
+            <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-800"><Sparkles size={18} className="text-indigo-600" />AI Risk Recommendations</h2>
+            {r.score === null ? <p className="text-sm text-slate-500">Add tasks with owners and due dates first.</p> : <div className="space-y-4">
+              {!r.recs.any && <p className="text-sm text-slate-500">No critical deadline, overloaded teammate or blocking task found right now.</p>}
+              {r.recs.deadline.total > 0 && <Rec Icon={Clock} tint="bg-red-50 text-red-500" title={`Handle ${r.recs.deadline.total} task(s) with a critical deadline`}>
+                <p className="text-xs text-slate-500">Overdue or due within 3 days. Finish them, or agree a new date.</p>
+                <ul className="mt-1.5 space-y-1">{r.recs.deadline.items.map((x) => <li key={x.id} className="flex flex-wrap items-center gap-2 text-sm text-slate-700">{x.title}<span className={`rounded-full px-2 py-0.5 text-[11px] ${x.overdue ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>{x.why}</span><span className="text-xs text-slate-500">{x.assignee}</span></li>)}</ul>
+                {r.recs.deadline.total > r.recs.deadline.items.length && <p className="mt-1 text-xs text-slate-500">+ {r.recs.deadline.total - r.recs.deadline.items.length} more</p>}</Rec>}
+              {r.recs.overloaded.length > 0 && <Rec Icon={Users} tint="bg-blue-50 text-blue-500" title="Rebalance the workload">
+                <ul className="mt-1 space-y-2">{r.recs.overloaded.map((o) => <li key={o.id} className="text-sm text-slate-700"><p>{o.why}</p>
+                  {o.move.length ? <ul className="mt-1 space-y-0.5 text-xs text-slate-600">{o.move.map((m) => <li key={m.taskId}>→ Move “{m.title}” to <b>{m.to.name}</b> (then {m.toOpen} open)</li>)}</ul> : <p className="text-xs text-slate-500">No unstarted task can be moved to an emptier teammate yet.</p>}</li>)}</ul></Rec>}
+              {r.recs.blockers.length > 0 && <Rec Icon={Link2} tint="bg-orange-50 text-orange-500" title="Give these overdue tasks priority: others are waiting for them">
+                <ul className="mt-1 space-y-1">{r.recs.blockers.slice(0, 4).map((x) => <li key={x.id} className="text-sm text-slate-700">{x.title} <span className="text-xs text-slate-500">· {x.assignee}</span><p className="text-xs text-slate-500">{x.why}</p></li>)}</ul></Rec>}
+              {r.warning && <Rec Icon={Bell} tint="bg-purple-50 text-purple-500" title="Early warning">
+                <p className={`text-sm ${r.warning.high ? 'text-red-600' : r.warning.rise ? 'text-amber-600' : 'text-slate-600'}`}>{r.warning.high ? 'Risk is High: the team, project manager and admins are alerted automatically.' : r.warning.rise ? `Risk rose from ${r.warning.rise.from}% to ${r.warning.rise.to}% in a week: the project manager is alerted automatically.` : 'No warning needed right now.'}</p>
+                <p className="text-xs text-slate-500">Automatic rule: {r.warning.rule}.</p>
+                {r.warning.canSend ? <button onClick={sendWarn} disabled={warnBusy || !!warned} className="mt-2 flex items-center gap-1.5 rounded-lg border border-purple-200 bg-white px-3 py-1.5 text-xs font-semibold text-purple-700 hover:bg-purple-50 disabled:opacity-60">{warnBusy ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}Send early warning to the project manager</button> : <p className="mt-1 text-xs text-slate-500">You are the project manager of this project.</p>}
+                {warned && <p role="status" className="mt-1 text-xs text-emerald-600">{warned}</p>}</Rec>}
+            </div>}
+          </div>
+          <div className={box}>
+            <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-800"><ListChecks size={18} className="text-red-500" />Affected Tasks{r.recs.affected.total > 0 && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">{r.recs.affected.total}</span>}</h2>
+            {!r.recs.affected.total && <p className="text-sm text-slate-500">{r.score === null ? 'Add tasks first.' : 'No open task is overdue, due soon, blocked or without an owner.'}</p>}
+            <ul className="space-y-2">{r.recs.affected.items.map((x) => <li key={x.id} className="rounded-xl border border-slate-200 p-2.5 text-sm"><p className="font-medium text-slate-800">{x.title}</p>
+              <p className="text-xs text-slate-500">{x.assignee}{x.due ? ` · due ${short(x.due)}` : ' · no due date'}</p>
+              <p className="mt-1 flex flex-wrap gap-1">{x.flags.map((f) => <span key={f} className={`rounded-full px-2 py-0.5 text-[11px] ${flagTone[f] || 'bg-slate-100 text-slate-600'}`}>{f}</span>)}</p></li>)}</ul>
+            {r.recs.affected.total > r.recs.affected.items.length && <p className="mt-2 text-xs text-slate-500">+ {r.recs.affected.total - r.recs.affected.items.length} more, worst first shown</p>}
+          </div>
+        </div>
+
+        {/* Risk History: the saved records of this project, newest first. "Change" compares with the record before it; days with no saved record are not in the table. */}
+        <div className={box}>
+          {(() => {
+            const all = [...r.trend].reverse(), rows = allHist ? all : all.slice(0, 8)
+            const before = (i) => all.slice(i + 1).find((x) => x.score !== null) // the next older record that has a score
+            return <>
+              <div className="mb-3 flex items-center gap-2"><h2 className="mr-auto flex items-center gap-2 font-semibold text-slate-800"><History size={18} className="text-indigo-600" />Risk History<span className="text-xs font-normal text-slate-500">saved predictions, {periods.find(([v]) => v === months)?.[2].toLowerCase()}</span></h2>
+                {all.length > 8 && <button onClick={() => setAllHist(!allHist)} aria-expanded={allHist} className="text-sm font-medium text-blue-600 hover:underline">{allHist ? 'Show fewer' : `Show all ${all.length}`}</button>}</div>
+              {!all.length ? <p className="text-sm text-slate-500">No saved predictions in this period yet. One is saved automatically every day.</p> : (
+                <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm">
+                  <thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="py-2 pr-3 font-medium">Date</th><th className="pr-3 font-medium">Risk</th><th className="pr-3 font-medium">Change</th><th className="pr-3 font-medium">On-time chance</th><th className="pr-3 font-medium">Delay</th><th className="font-medium">Biggest factor</th></tr></thead>
+                  <tbody>{rows.map((x, i) => { const prev = x.score === null ? null : before(all.indexOf(x)); const d = prev ? x.score - prev.score : null; const tone = tones[x.level] || none; return (
+                    <tr key={x.date} className="border-b border-slate-100 last:border-0">
+                      <td className="py-2 pr-3 text-slate-700">{date(x.date)}{i === 0 && <span className="ml-2 rounded-full bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium text-blue-700">Latest</span>}</td>
+                      <td className="pr-3">{x.score === null ? <span className="text-slate-500">Not enough data</span> : <span className="flex items-center gap-2"><b className="tabular-nums text-slate-800">{x.score}%</b><span className={`rounded-full px-2 py-0.5 text-[11px] ${tone.chip}`}>{x.level}</span></span>}</td>
+                      <td className={`pr-3 tabular-nums ${d === null ? 'text-slate-400' : d > 0 ? 'text-red-600' : d < 0 ? 'text-emerald-600' : 'text-slate-500'}`}>{d === null ? '–' : d === 0 ? 'No change' : `${d > 0 ? '+' : '−'}${Math.abs(d)} pts`}</td>
+                      <td className="pr-3 tabular-nums text-slate-700">{x.success === null ? '–' : `${x.success}%`}</td>
+                      <td className="pr-3 tabular-nums text-slate-700">{x.delay === null ? '–' : x.delay > 0 ? `${x.delay} day(s)` : 'None'}</td>
+                      <td className="text-slate-600">{x.top ? `${x.top.name} (${x.top.value}%)` : '–'}</td></tr>) })}</tbody></table></div>)}
+              <p className="mt-2 text-xs text-slate-500">Each row is the prediction as it was saved that day; it is never recalculated later. “Change” compares with the previous saved record.</p>
+            </>
+          })()}
         </div>
 
         {/* Take Action: fix first + what-if */}

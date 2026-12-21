@@ -1,9 +1,13 @@
 const Project = require('../models/Project')
 const Task = require('../models/Task')
+const User = require('../models/User')
+const Notification = require('../models/Notification')
+const { notify } = require('../services/notify')
 const ai = require('../services/ai')
 const { assess, fixPlan, confidence } = require('../utils/risk')
 const snapshots = require('../utils/riskSnapshots')
 const links = require('../utils/riskLinks')
+const advice = require('../utils/riskAdvice')
 const { asyncHandler: h, httpError } = require('../utils/http')
 
 async function load(req) {
@@ -47,13 +51,18 @@ async function build(req) {
   const [rows, days] = await Promise.all([snapshots.series(p._id, months * 30, now), snapshots.savedDays(p._id, now)])
   const conf = confidence(a, days)
   // Only saved rows. A day with no saved row is simply missing from the graph; it is never worked out from today's tasks.
-  const trend = rows.map((r) => ({ date: new Date(r.day).toISOString().slice(0, 10), score: r.score, success: r.success ?? null, level: r.level || null }))
+  const team = (await User.find({ _id: { $in: [p.owner, ...p.members] } }).select('name').lean()).map((u) => ({ _id: u._id, name: u.name }))
+  const rose = advice.rise(a.score, a.level, snapshots.on(rows, now - 7 * DAYMS))
+  const trend = rows.map(advice.historyRow)
   const scored = rows.filter((r) => r.score !== null), won = rows.filter((r) => r.success != null)
   const change = (now_, list, k) => (list.length >= 2 && now_ !== null ? now_ - list[0][k] : null)
   return {
     ...a, level: a.level, months, fixes: fixPlan(p, tasks, { now }), trend,
     history: { points: scored.length, savedDays: days, since: scored[0]?.day || null, scoreChange: change(a.score, scored, 'score'), successChange: change(a.success, won, 'success') },
     confidence: conf, insights: insightsOf(p, a), analysis: summaryOf(a), confidenceNote: confidenceNote(conf), ai: false,
+    recs: advice.recommend(p, tasks, { now, team }),
+    // early warning: the scheduler (services/alerts.js) sends it by itself on the same two rules; "canSend" is for the manual button
+    warning: a.score === null ? null : { high: a.level === 'High', rise: rose, canSend: String(p.owner) !== String(req.user._id), rule: `High risk, or a rise of ${advice.RISE} points or more in a week` },
     brain: a.score === null ? [] : await links.brainHints(p, a.factors), impact: links.impactHints(p, tasks, now),
     simulated: addPeople || addDays ? assess(p, tasks, { now, addPeople, addDays }) : null,
     _p: p, _a: a,
@@ -111,6 +120,20 @@ exports.history = h(async (req, res) => {
     : level === 'Low' ? `Risk is low across ${live.length} active project${live.length === 1 ? '' : 's'}. Keep monitoring key tasks.`
     : `${top.p.name} carries the most risk (${top.a.score}/100). ${top.a.actions[0] || 'Review its open tasks.'}`
   res.json({ months, points, current: { score, level }, change: score !== null && before !== null ? score - before : null, activeProjects: live.length, highest: top ? { name: top.p.name, score: top.a.score } : null, factors, insight })
+})
+
+// "Send early warning": tells the project manager (the owner) why this project needs attention. Once per project per day.
+exports.warn = h(async (req, res) => {
+  const [p, tasks] = await load(req)
+  if (String(p.owner) === String(req.user._id)) throw httpError(400, 'You are the project manager of this project.')
+  const a = assess(p, tasks)
+  if (a.score === null) throw httpError(400, 'There is not enough task data to warn about yet.')
+  const link = `/projects/${p._id}`
+  const recent = { user: p.owner, type: 'risk', link, text: /^Early warning/, createdAt: { $gte: new Date(Date.now() - 864e5) } }
+  if (await Notification.exists(recent)) throw httpError(429, 'An early warning for this project was already sent in the last 24 hours.')
+  const why = a.reasons.slice(0, 2).join(' ')
+  await notify([p.owner], `Early warning for "${p.name}": risk is ${a.level} (${a.score}%).${why ? ` ${why}` : ''} Sent by ${req.user.name}.`, link, req.user._id, { type: 'risk', title: 'Early Warning' })
+  res.json({ sent: true })
 })
 
 exports.advice = h(async (req, res) => {
