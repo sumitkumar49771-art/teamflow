@@ -8,7 +8,7 @@ import { kind, ago } from './notifUi'
 import { useMe } from '../store'
 import { Avatar, Num, Bar, EmptyState, fmt, grad, progressOf, today, dayKey, weekly } from '../ui'
 
-const panel = 'rounded-2xl border border-slate-100 bg-white/95 p-4 shadow-sm md:p-5'
+const panel = 'rounded-2xl border border-slate-100 bg-white p-4 shadow-sm md:p-5'
 const prioTone = { High: 'bg-red-50 text-red-500', Medium: 'bg-amber-50 text-amber-600', Low: 'bg-emerald-50 text-emerald-600' }
 const dot = { High: 'text-red-500', Medium: 'text-amber-500', Low: 'text-emerald-500' }
 
@@ -20,7 +20,7 @@ const Head = ({ icon: Icon, title, to }) => (
 )
 
 const Stat = ({ to, icon: Icon, label, value, tone, hint, hintTone }) => (
-  <Link to={to} className="lift flex items-center gap-3.5 rounded-2xl border border-slate-100 bg-white/95 p-4 shadow-sm">
+  <Link to={to} className="lift flex items-center gap-3.5 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
     <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-full text-white shadow-lg ${tone}`}><Icon size={22} /></span>
     <div className="min-w-0"><p className="truncate text-sm text-slate-500">{label}</p><p className="text-3xl font-bold leading-tight"><Num value={value} /></p></div>
     <span className={`ml-auto shrink-0 text-xs font-semibold ${hintTone}`}>{hint}</span>

@@ -121,9 +121,9 @@ export function AdminSecurity() {
 const RANGES = [[1, 'Last 24 hours'], [7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days'], [365, 'Last year']]
 const Stat = ({ icon: Icon, tone, label, s }) => (
   <div className={`${card} flex items-center gap-3`}>
-    <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${tone}`}><Icon size={20} /></span>
-    <div><p className="text-xs text-slate-500">{label}</p>
-      <p className="text-xl font-bold">{s ? s.value.toLocaleString() : '–'}{s?.change != null && <span className={`ml-2 text-xs font-medium ${s.change > 0 ? (label === 'Failed logins' ? 'text-red-500' : 'text-emerald-600') : s.change < 0 ? (label === 'Failed logins' ? 'text-emerald-600' : 'text-red-500') : 'text-slate-400'}`}>{s.change > 0 ? '↑' : s.change < 0 ? '↓' : ''} {Math.abs(s.change)}%</span>}</p></div>
+    <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-full ${tone}`}><Icon size={20} /></span>
+    <div><p className="text-sm text-slate-500">{label}</p>
+      <p className="text-3xl font-bold leading-tight">{s ? s.value.toLocaleString() : '–'}{s?.change != null && <span className={`ml-2 text-xs font-medium ${s.change > 0 ? (label === 'Failed logins' ? 'text-red-500' : 'text-emerald-600') : s.change < 0 ? (label === 'Failed logins' ? 'text-emerald-600' : 'text-red-500') : 'text-slate-400'}`}>{s.change > 0 ? '↑' : s.change < 0 ? '↓' : ''} {Math.abs(s.change)}%</span>}</p></div>
   </div>)
 
 export function AdminAudit() {

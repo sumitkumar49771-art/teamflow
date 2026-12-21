@@ -125,9 +125,9 @@ function CardMenu({ items }) {
 const Stat = ({ icon: Icon, label, value, hint, look, onClick, active }) => (
   <button type="button" onClick={onClick} aria-pressed={active} style={{ background: look.bg, borderColor: look.border }}
     className={`lift flex items-center gap-4 rounded-2xl border p-4 text-left ${active ? 'ring-2 ring-indigo-400/70' : ''}`}>
-    <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full text-pj-fg" style={{ background: look.icon, boxShadow: `0 6px 20px -6px ${look.icon}` }}><Icon size={26} /></span>
+    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full text-pj-fg" style={{ background: look.icon, boxShadow: `0 6px 20px -6px ${look.icon}` }}><Icon size={22} /></span>
     <span className="min-w-0 flex-1"><span className="block text-[15px] font-medium text-pj-fg2">{label}</span>
-      <span className="flex items-end justify-between gap-2"><b className="text-4xl font-bold leading-tight text-pj-fg">{value}</b>
+      <span className="flex items-end justify-between gap-2"><b className="text-3xl font-bold leading-tight text-pj-fg">{value}</b>
         <span className="truncate pb-1.5 text-[11px] font-medium" style={{ color: look.hint }}>{hint}</span></span></span>
   </button>
 )

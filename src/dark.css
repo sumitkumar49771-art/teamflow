@@ -74,7 +74,6 @@
   :where(html.dark) .disabled\:text-slate-500:disabled{color:#8e9ab0}
   :where(html.dark) .divide-slate-100 > :not(:last-child){border-color:#1b2231}
   :where(html.dark) .fill-slate-800{fill:#d6deea}
-  :where(html.dark) .focus-within\:ring-indigo-100:focus-within{--tw-ring-color:rgba(59,130,246,0.14)}
   :where(html.dark) .from-amber-50{--tw-gradient-from:rgba(245,158,11,0.05)}
   :where(html.dark) .from-emerald-50{--tw-gradient-from:rgba(16,185,129,0.05)}
   :where(html.dark) .from-red-50{--tw-gradient-from:rgba(239,68,68,0.05)}

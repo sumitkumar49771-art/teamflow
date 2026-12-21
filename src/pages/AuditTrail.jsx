@@ -192,11 +192,11 @@ export default function AuditTrail() {
         {!cards && [0, 1, 2, 3, 4].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-slate-100" />)}
         {cards?.map(([label, v, tone, icon, Icon, badUp]) => {
           const inner = <>
-            <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl ${icon}`}><Icon size={24} /></span>
-            <div className="min-w-0"><p className="text-sm font-medium text-slate-700">{label}</p><p className="flex items-baseline gap-2 text-2xl font-bold text-slate-800">{label === 'Avg. Action Time' ? secs(v.value) : <>{v.value.toLocaleString()}<Change v={v.change} badUp={badUp} /></>}</p></div></>
+            <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-full ${icon}`}><Icon size={24} /></span>
+            <div className="min-w-0"><p className="text-sm font-medium text-slate-700">{label}</p><p className="flex items-baseline gap-2 text-3xl font-bold leading-tight text-slate-800">{label === 'Avg. Action Time' ? secs(v.value) : <>{v.value.toLocaleString()}<Change v={v.change} badUp={badUp} /></>}</p></div></>
           return badUp
-            ? <button key={label} type="button" onClick={() => setShowSec(!showSec)} aria-expanded={showSec} className={`flex items-center gap-3 rounded-2xl border p-4 text-left ${tone} ring-offset-2 hover:shadow-md focus-visible:ring-2 focus-visible:ring-orange-400`}>{inner}</button>
-            : <div key={label} className={`flex items-center gap-3 rounded-2xl border p-4 ${tone}`}>{inner}</div>
+            ? <button key={label} type="button" onClick={() => setShowSec(!showSec)} aria-expanded={showSec} className={`flex items-center gap-3.5 rounded-2xl border p-4 shadow-sm text-left ${tone} ring-offset-2 hover:shadow-md focus-visible:ring-2 focus-visible:ring-orange-400`}>{inner}</button>
+            : <div key={label} className={`flex items-center gap-3.5 rounded-2xl border p-4 shadow-sm ${tone}`}>{inner}</div>
         })}
       </div>
 

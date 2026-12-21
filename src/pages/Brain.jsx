@@ -5,7 +5,7 @@ import { api } from '../api'
 import { ask as confirmAsk, Modal } from '../ui'
 import { useMe } from '../store'
 
-const card = 'rounded-2xl border border-indigo-100 bg-white p-4 shadow-sm'
+const card = 'rounded-2xl border border-slate-100 bg-white p-4 shadow-sm md:p-5'
 const field = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm'
 const btn = 'rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50'
 const link = 'rounded-md px-2 py-1 text-xs font-semibold text-indigo-600 hover:bg-indigo-50 disabled:opacity-50'
