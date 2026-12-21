@@ -33,10 +33,10 @@ def color(prop, fam, shade, op):
         return rgba(hex2rgb(c), o) if op else c
     s = int(shade or 0)
     if prop in ('bg', 'from', 'via', 'to'):
-        a = {50: .07, 100: .12, 200: .18}.get(s)
+        a = {50: .05, 100: .10, 200: .16}.get(s)
         return rgba(RGB[fam], a * o) if a else None
     if prop in ('border', 'divide', 'ring'):
-        a = {50: .14, 100: .16, 200: .22, 300: .30}.get(s)
+        a = {50: .12, 100: .14, 200: .18, 300: .26}.get(s)
         return rgba(RGB[fam], a * o) if a else None
     if prop in ('text', 'fill'):
         if s in (600, 700): return T400[fam] if op is None else None

@@ -271,6 +271,10 @@ html:not(.dark) :is(.bg-white, .bg-pj-card):is(.rounded-xl, .rounded-2xl):not(bu
 html:not(.dark) input:not([type=checkbox], [type=radio]), html:not(.dark) select, html:not(.dark) textarea { border-color: #d9e1ee }
 html:not(.dark) input:not([type=checkbox], [type=radio]):focus, html:not(.dark) select:focus, html:not(.dark) textarea:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .15); outline: none }
 html:not(.dark) body { -webkit-font-smoothing: antialiased }
+/* coloured top edge of a card must survive the neutral card border above */
+.border-t-red-500 { border-top-color: #ef4444 !important } .border-t-amber-500 { border-top-color: #f59e0b !important }
+.border-t-blue-500 { border-top-color: #3b82f6 !important } .border-t-slate-300 { border-top-color: #cbd5e1 !important }
+html.dark .border-t-slate-300 { border-top-color: #3a4558 !important }
 .lift { transition: transform var(--t-base) var(--ease), box-shadow var(--t-base) var(--ease), border-color var(--t-base) var(--ease) }
 @media (hover: hover) { html:not(.dark) .lift:hover { border-color: #bcd0f5; box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 16px 32px -14px rgba(37, 99, 235, .25) } }
 
@@ -299,6 +303,9 @@ html.dark [class*="from-emerald-600/25"] { --tw-gradient-from: rgba(16, 185, 129
 html.dark [class*="from-amber-600/25"] { --tw-gradient-from: rgba(245, 158, 11, .08); border-color: #3b2f20 }
 html.dark [class*="from-red-600/25"] { --tw-gradient-from: rgba(239, 68, 68, .09); border-color: #3d2430 }
 html.dark [class*="from-blue-600/25"] { --tw-gradient-from: rgba(59, 130, 246, .09) }
+/* Audit Trail banner: a deep, calm navy gradient in dark mode instead of the bright royal blue */
+html.dark [class*="from-[#0a1248]"] { --tw-gradient-from: #0e1730; --tw-gradient-via: #132350; --tw-gradient-to: #1a3470 }
+html.dark [class*="from-[#0a1248]"] [class*="bg-indigo-500/25"], html.dark [class*="from-[#0a1248]"] [class*="bg-sky-400/25"] { opacity: .5 }
 html.dark aside[aria-label="Tip"] { background-image: none; background-color: #121722; border-color: #232b3b }
 html.dark :is(.shadow-sm, .shadow-md, .shadow-lg, .shadow-xl):is([class*="shadow-indigo"], [class*="shadow-blue"], [class*="shadow-violet"], [class*="shadow-emerald"], [class*="shadow-amber"], [class*="shadow-red"]) { --tw-shadow-color: rgba(0, 0, 0, .4) }
 html.dark .lift:hover { border-color: #2c4a8a; box-shadow: 0 14px 30px -12px rgba(0, 0, 0, .55) }
