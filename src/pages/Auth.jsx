@@ -17,7 +17,7 @@ export const AUTH_CSS = `
 .au-field { background: var(--field); border: 1px solid var(--line); transition: border-color .15s, box-shadow .15s }
 .au-field:focus-within { border-color: #a78bfa; box-shadow: 0 0 0 4px rgba(124,58,237,.28) }
 .au-field.bad { border-color: #f87171 }
-.au-card { background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 30px 80px -30px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.05) }
+.au-main .au-card { background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 30px 80px -30px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.05) }
 .au-art { -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 84%, transparent), linear-gradient(to bottom, transparent, #000 26%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent, #000 14%, #000 84%, transparent), linear-gradient(to bottom, transparent, #000 26%); mask-composite: intersect }
 .au-in { animation: au-in .45s ease-out both }
 @keyframes au-in { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
@@ -36,7 +36,7 @@ export const AUTH_PRO_CSS = `
 .au-pro .au-grad { background: linear-gradient(90deg,#2563eb,#4f46e5); box-shadow: 0 10px 26px -10px rgba(37,99,235,.7) }
 .au-pro .au-title-acc { background: linear-gradient(90deg,#60a5fa,#a5b4fc); -webkit-background-clip: text; background-clip: text; color: transparent }
 .au-pro .au-field:focus-within { border-color: #60a5fa; box-shadow: 0 0 0 4px rgba(59,130,246,.22) }
-.au-pro .au-card { box-shadow: 0 30px 80px -30px rgba(0,0,0,.75), 0 0 0 1px rgba(96,165,250,.06), inset 0 1px 0 rgba(255,255,255,.06) }
+.au-pro .au-main .au-card { box-shadow: 0 30px 80px -30px rgba(0,0,0,.75), 0 0 0 1px rgba(96,165,250,.06), inset 0 1px 0 rgba(255,255,255,.06) }
 .au-pro input::placeholder { color: #7886ad }
 .au-pro input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px #080e22 inset }
 .au-pro :focus-visible { outline-color: #93c5fd }
@@ -81,6 +81,14 @@ export const Brand = ({ size = 'text-4xl', center }) => <span className={`font-b
 const GoogleIcon = () => (
   <svg width="19" height="19" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.700 2.4 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.200l7.800 6.100C12.200 13.6 17.6 9.5 24 9.500z" /><path fill="#4285F4" d="M46.500 24.500c0-1.6-.1-3.1-.4-4.500H24v9h12.700c-.6 3-2.2 5.5-4.7 7.200l7.600 5.900c4.400-4.1 6.9-10.1 6.9-17.600z" /><path fill="#FBBC05" d="M10.400 28.700A14.500 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.700l-7.8-6.100A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.800z" /><path fill="#34A853" d="M24 48c6.500 0 11.9-2.1 15.9-5.800l-7.6-5.900c-2.1 1.4-4.9 2.3-8.3 2.3-6.4 0-11.8-4.3-13.7-10.100l-7.8 6.100C6.500 42.6 14.6 48 24 48z" /></svg>
 )
+// short laptop screens: a tighter card that stays clear of "Back to Home"
+const SHORT_CSS = `@media (min-width:1024px) and (max-height:860px){
+.au-main{align-items:flex-start;padding-top:4.75rem;padding-bottom:1rem}
+.au-main .au-card{padding-top:1.25rem;padding-bottom:1.25rem}
+.au-main .au-card .au-logo{display:none}.au-main .au-card .mb-4{margin-bottom:.6rem}.au-main .au-card .mb-5{margin-bottom:.75rem}.au-main .au-card .my-5{margin-top:.75rem;margin-bottom:.75rem}
+.au-main .au-card .au-head{margin-bottom:1rem}.au-main .au-card [role=tablist]{margin-bottom:1rem}
+.au-main .au-card>p{margin-top:1rem}}`
+
 // "Continue with Google": always shown; a provider without keys on the server answers "not set up"
 function Social() {
   const items = [['google', 'Google', <GoogleIcon key="g" />]]
@@ -310,7 +318,7 @@ export default function Auth({ portal, mode: m }) {
 
   return (
     <div className="au au-pro relative grid min-h-screen overflow-hidden lg:grid-cols-[1.12fr_1fr]">
-      <style>{AUTH_CSS + AUTH_PRO_CSS}</style>
+      <style>{AUTH_CSS + AUTH_PRO_CSS + SHORT_CSS}</style>
       <MovingBg />
 
       {/* phones and tablets: the big left side shrinks to a brand header */}
@@ -321,11 +329,11 @@ export default function Auth({ portal, mode: m }) {
 
       {admin && !forgot && !reset ? <AdminShowcase /> : <Showcase mode={mode} />}
 
-      <main className="relative flex items-center justify-center px-4 py-8 sm:px-8 lg:px-12">
+      <main className={`${admin ? '' : 'au-main '}relative flex items-center justify-center px-4 py-8 sm:px-8 lg:px-12`}>
         <div className="absolute right-8 top-8 hidden lg:block"><HomeLink /></div>
         <form key={`${portal}-${mode}`} onSubmit={submit} noValidate={false} className="au-card au-in w-full max-w-[470px] rounded-[28px] px-6 py-8 sm:px-10 sm:py-10">
-          <div className="mb-7 text-center">
-            <div className="hidden lg:block"><div className="mb-3 flex justify-center"><Logo size={64} /></div><Brand size="text-4xl" /></div>
+          <div className="au-head mb-7 text-center">
+            <div className="hidden lg:block"><div className="au-logo mb-3 flex justify-center"><Logo size={64} /></div><Brand size="text-4xl" /></div>
             <h1 className="text-xl lg:mt-3 font-normal text-white/95">{title}</h1>
             {admin && !forgot && !reset && <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-violet-500/20 px-3 py-1 text-xs text-violet-200"><ShieldCheck size={13} /> Restricted area for administrators</p>}
           </div>
