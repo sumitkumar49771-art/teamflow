@@ -1,4 +1,4 @@
-# One service = website + API + chat at one address (no Netlify, no CORS, no VITE_API_URL fuss)
+# One service = website + API + chat at one address (no CORS, no VITE_API_URL fuss)
 services:
   - type: web
     name: teamflow
@@ -31,4 +31,17 @@ services:
       - key: CLOUDINARY_API_KEY
         sync: false
       - key: CLOUDINARY_API_SECRET
+        sync: false
+      # Google / GitHub sign-in. Both URLs are this site's own address, e.g. https://teamflow.onrender.com
+      - key: CLIENT_URL
+        sync: false
+      - key: API_PUBLIC_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
         sync: false

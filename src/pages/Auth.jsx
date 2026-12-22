@@ -81,14 +81,13 @@ export const Brand = ({ size = 'text-4xl', center }) => <span className={`font-b
 const GoogleIcon = () => (
   <svg width="19" height="19" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.700 2.4 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.200l7.800 6.100C12.200 13.6 17.6 9.5 24 9.500z" /><path fill="#4285F4" d="M46.500 24.500c0-1.6-.1-3.1-.4-4.500H24v9h12.700c-.6 3-2.2 5.5-4.7 7.200l7.600 5.900c4.400-4.1 6.9-10.1 6.9-17.600z" /><path fill="#FBBC05" d="M10.400 28.700A14.500 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.700l-7.8-6.100A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.800z" /><path fill="#34A853" d="M24 48c6.500 0 11.9-2.1 15.9-5.800l-7.6-5.900c-2.1 1.4-4.9 2.3-8.3 2.3-6.4 0-11.8-4.3-13.7-10.100l-7.8 6.100C6.500 42.6 14.6 48 24 48z" /></svg>
 )
-// "Continue with Google / GitHub": shown only for the providers the server has keys for
-function Social({ list }) {
-  const items = [['google', 'Google', <GoogleIcon key="g" />], ['github', 'GitHub', <Github key="h" size={19} />]].filter(([k]) => list[k])
-  if (!items.length) return null
+// "Continue with Google / GitHub": always shown; a provider without keys on the server answers "not set up"
+function Social() {
+  const items = [['google', 'Google', <GoogleIcon key="g" />], ['github', 'GitHub', <Github key="h" size={19} />]]
   return (
     <>
       <div className="my-5 flex items-center gap-3 text-sm text-violet-200/70"><i className="h-px flex-1 bg-violet-400/20" />or<i className="h-px flex-1 bg-violet-400/20" /></div>
-      <div className={`grid gap-3 ${items.length > 1 ? 'sm:grid-cols-2' : ''}`}>
+      <div className={`grid gap-3 sm:grid-cols-2`}>
         {items.map(([k, t, icon]) => (
           <a key={k} href={`${API_URL}/auth/oauth/${k}`} className="au-field flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-2 py-3 text-[13px] font-medium text-white transition hover:border-violet-300">{icon}Continue with {t}</a>
         ))}
@@ -270,13 +269,12 @@ export default function Auth({ portal, mode: m }) {
   const [f, setF] = useState({ name: '', email: qs.get('email') || '', password: '', confirm: '', adminCode: '' })
   const [remember, setRemember] = useState(true)
   const [local, setLocal] = useState(''); const [note, setNote] = useState('')
-  const [providers, setProviders] = useState({}); const [show, setShow] = useState(false); const [showCode, setShowCode] = useState(false); const [busy, setBusy] = useState(false)
+  const [show, setShow] = useState(false); const [showCode, setShowCode] = useState(false); const [busy, setBusy] = useState(false)
   useEffect(() => { dispatch(clearError()); setLocal(''); setNote('') }, [portal, mode, dispatch])
   useEffect(() => { // back from Google/GitHub: the server has set the login cookie, so ask it who we are; or show why it failed
     if (qs.get('oauth') === '1') { setSession(true); dispatch(boot()); nav('/login', { replace: true }) }
     else if (qs.get('oauth_error')) { setLocal(qs.get('oauth_error')); nav(window.location.pathname, { replace: true }) }
   }, [qs, dispatch, nav])
-  useEffect(() => { if (!admin && (mode === 'login' || mode === 'register')) api.get('/auth/providers').then((r) => setProviders(r.data)).catch(() => setProviders({})) }, [admin, mode])
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const base = admin ? '/admin' : ''
   const run = (p) => { setBusy(true); p.finally(() => setBusy(false)) }
@@ -376,7 +374,7 @@ export default function Auth({ portal, mode: m }) {
             {busy ? <><Loader2 size={18} className="animate-spin" /> Please wait…</> : forgot ? <><Send size={18} /> Send reset link</> : reset ? <><KeyRound size={18} /> Update password</> : reg ? <><UserPlus size={18} /> Create account</> : <><LogIn size={18} /> Sign In</>}
           </button>
 
-          {!admin && (mode === 'login' || reg) && <Social list={providers} />}
+          {!admin && (mode === 'login' || reg) && <Social />}
 
           <p className="mt-6 text-center text-sm text-violet-100/80">
             {forgot || reset
