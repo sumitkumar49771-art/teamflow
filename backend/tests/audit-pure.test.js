@@ -11,7 +11,16 @@ const AuditLog = require('../models/AuditLog')
 describe('secrets are never logged', () => {
   const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJpZCI6IjY1YWJjZGVmMTIzNDU2Nzg5MDEyMzQ1NiJ9.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV'
   it('passwords, tokens, bearer headers, api keys and admin codes are replaced', () => {
-    for (const bad of ['password=Hunter2!', 'Password: "my secret pw"', `token: ${jwt}`, `Authorization: Bearer ${jwt}`, 'api_key=sk-abc123', 'ADMIN_CODE=letmein-now', jwt, 'x'.repeat(48)]) {
+    for (const bad of [
+      'password=Hunter2!',
+      'Password: "my secret pw"',
+      `token: ${jwt}`,
+      `Authorization: Bearer ${jwt}`,
+      'api_key=sk-abc123',
+      'ADMIN_CODE=letmein-now',
+      jwt,
+      'x'.repeat(48),
+    ]) {
       const out = clip(`Saved settings ${bad}`)
       assert.ok(out.includes('[hidden]'), bad)
       assert.ok(!/Hunter2|my secret pw|eyJhbGci|sk-abc123|letmein|xxxxxxxxxx/.test(out), out)
@@ -55,7 +64,10 @@ describe('filters can only narrow what a role may see', () => {
   const scope = { match: { user: me } }
   it('the role scope is always part of the query, whatever the person asks for', () => {
     const f = filterOf({ days: '7', user: String(new Types.ObjectId()), project: 'not-an-id', action: 'Updated Task', q: 'a.b(c' }, scope)
-    assert.ok(f.$and.some((x) => x.user === me), 'scope kept')
+    assert.ok(
+      f.$and.some((x) => x.user === me),
+      'scope kept'
+    )
     assert.ok(f.$and.some((x) => x.action === 'Updated Task'))
     assert.ok(!JSON.stringify(f.$and).includes('not-an-id'), 'a bad id is dropped')
   })
@@ -70,17 +82,32 @@ describe('filters can only narrow what a role may see', () => {
 
 describe('PDF export', () => {
   it('makes a real PDF with the records and the read-only note', async () => {
-    const out = new PassThrough(), chunks = []; out.on('data', (c) => chunks.push(c))
+    const out = new PassThrough(),
+      chunks = []
+    out.on('data', (c) => chunks.push(c))
     const done = new Promise((r) => out.on('end', r))
-    const rows = Array.from({ length: 80 }, (_, i) => ({ at: new Date(), userName: 'Sumit Kumar', role: 'admin', action: 'Updated Task', projectName: 'AI Innovation', details: `row ${i}`, changes: [{ field: 'status', from: 'To Do', to: 'Done' }], ip: '10.0.0.1' }))
-    pdf(out, rows, { scope: 'Complete system audit', days: 30, capped: false, by: 'Ada' }); await done
+    const rows = Array.from({ length: 80 }, (_, i) => ({
+      at: new Date(),
+      userName: 'Sumit Kumar',
+      role: 'admin',
+      action: 'Updated Task',
+      projectName: 'AI Innovation',
+      details: `row ${i}`,
+      changes: [{ field: 'status', from: 'To Do', to: 'Done' }],
+      ip: '10.0.0.1',
+    }))
+    pdf(out, rows, { scope: 'Complete system audit', days: 30, capped: false, by: 'Ada' })
+    await done
     const buf = Buffer.concat(chunks)
-    assert.equal(buf.subarray(0, 5).toString(), '%PDF-'); assert.ok(buf.length > 3000)
+    assert.equal(buf.subarray(0, 5).toString(), '%PDF-')
+    assert.ok(buf.length > 3000)
   })
 })
 
 describe('the audit log is append-only', () => {
-  const blocked = async (fn) => { await assert.rejects(Promise.race([fn(), new Promise((_, r) => setTimeout(() => r(new Error('hook did not fire')), 1500))]), /append-only/) }
+  const blocked = async (fn) => {
+    await assert.rejects(Promise.race([fn(), new Promise((_, r) => setTimeout(() => r(new Error('hook did not fire')), 1500))]), /append-only/)
+  }
   it('no update or delete goes through', async () => {
     await blocked(() => AuditLog.updateOne({}, { $set: { action: 'x' } }).exec())
     await blocked(() => AuditLog.updateMany({}, { $set: { action: 'x' } }).exec())
@@ -89,6 +116,11 @@ describe('the audit log is append-only', () => {
     await blocked(() => AuditLog.deleteOne({}).exec())
     await blocked(() => AuditLog.deleteMany({}).exec())
     await blocked(() => AuditLog.findOneAndDelete({}).exec())
-    await blocked(async () => { const d = new AuditLog({ action: 'a', module: 'b' }); d.isNew = false; d.markModified('action'); await d.save() })
+    await blocked(async () => {
+      const d = new AuditLog({ action: 'a', module: 'b' })
+      d.isNew = false
+      d.markModified('action')
+      await d.save()
+    })
   })
 })

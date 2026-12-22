@@ -22,7 +22,8 @@ const project = z.object({
 // the only reactions allowed (kept as escapes so the file encoding can never break them)
 const REACTIONS = ['\u{1F44D}', '\u2764\uFE0F', '\u{1F602}', '\u{1F62E}', '\u{1F622}', '\u{1F64F}']
 module.exports = {
-  STATUS, REACTIONS,
+  STATUS,
+  REACTIONS,
   reaction: z.object({ emoji: z.enum(REACTIONS) }),
   seen: z.object({ channel: z.string().max(100) }),
   mute: z.object({ channel: z.string().max(100), muted: z.boolean() }),
@@ -32,19 +33,38 @@ module.exports = {
   forgot: z.object({ email }),
   reset: z.object({ email, token: z.string().regex(/^[a-f\d]{64}$/i, 'Invalid reset link'), password: z.string().min(6).max(100) }),
   profile: z.object({
-    name: name.optional(), email: email.optional(), title: z.string().trim().max(40).optional(), timezone: z.string().trim().max(60).optional(),
+    name: name.optional(),
+    email: email.optional(),
+    title: z.string().trim().max(40).optional(),
+    timezone: z.string().trim().max(60).optional(),
     prefs: z.object({ theme: z.enum(['light', 'dark', 'system']).optional() }).optional(),
   }),
-  workspace: z.object({ name: z.string().trim().min(1).max(60).optional(), invitePolicy: z.enum(['owners', 'admins']).optional() }).refine((b) => b.name || b.invitePolicy, 'Nothing to change'),
+  workspace: z
+    .object({ name: z.string().trim().min(1).max(60).optional(), invitePolicy: z.enum(['owners', 'admins']).optional() })
+    .refine((b) => b.name || b.invitePolicy, 'Nothing to change'),
   password: z.object({ current: z.string().min(1), next: z.string().min(6).max(100) }),
-  role: z.object({ role: z.enum(['admin', 'member']).optional(), title: z.string().trim().min(1).max(40).optional() }).refine((b) => b.role || b.title, 'Send a role or a title'),
-  invite: z.object({ email, name: name.optional(), title: z.string().trim().max(40).optional(), project: z.string().regex(/^[a-f\d]{24}$/i).optional() }),
-  project, projectUpdate: project.partial(),
-  task, taskUpdate: task.partial(), move: z.object({ status: z.enum(STATUS) }),
+  role: z
+    .object({ role: z.enum(['admin', 'member']).optional(), title: z.string().trim().min(1).max(40).optional() })
+    .refine((b) => b.role || b.title, 'Send a role or a title'),
+  invite: z.object({
+    email,
+    name: name.optional(),
+    title: z.string().trim().max(40).optional(),
+    project: z
+      .string()
+      .regex(/^[a-f\d]{24}$/i)
+      .optional(),
+  }),
+  project,
+  projectUpdate: project.partial(),
+  task,
+  taskUpdate: task.partial(),
+  move: z.object({ status: z.enum(STATUS) }),
   teamReport: z.object({ lang: z.enum(['en', 'hinglish']).default('en') }),
   ask: z.object({ question: z.string().trim().min(3).max(300) }),
   help: z.object({ question: z.string().trim().min(1).max(500) }),
   comment: z.object({ text: z.string().trim().min(1).max(1000) }),
-  message: z.object({ channel: z.string().max(100).optional(), to: id.optional(), text: z.string().trim().min(1).max(2000), replyTo: id.optional() })
+  message: z
+    .object({ channel: z.string().max(100).optional(), to: id.optional(), text: z.string().trim().min(1).max(2000), replyTo: id.optional() })
     .refine((m) => m.channel || m.to, 'channel or to is required'),
 }

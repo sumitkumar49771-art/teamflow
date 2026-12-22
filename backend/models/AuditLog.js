@@ -17,12 +17,18 @@ const schema = new Schema({
   changes: [{ _id: false, field: String, from: String, to: String }], // old value -> new value
 })
 schema.index({ at: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 365 }) // the only way a row ever goes away: after one year, by the database itself
-schema.index({ project: 1, at: -1 }); schema.index({ user: 1, at: -1 }); schema.index({ action: 1, at: -1 })
+schema.index({ project: 1, at: -1 })
+schema.index({ user: 1, at: -1 })
+schema.index({ action: 1, at: -1 })
 
 // Append-only. The app can add rows and read them; no code path can change or delete one, so nothing is edited or removed silently.
 // (To make this hold even against someone with database access, give the app's database user insert + find rights on this collection only.)
-const locked = () => { throw new Error('Audit rows are append-only: they cannot be changed or deleted') }
+const locked = () => {
+  throw new Error('Audit rows are append-only: they cannot be changed or deleted')
+}
 schema.pre(['updateOne', 'updateMany', 'findOneAndUpdate', 'findOneAndReplace', 'replaceOne', 'deleteMany', 'findOneAndDelete'], locked)
 schema.pre('deleteOne', { query: true, document: true }, locked)
-schema.pre('save', function () { if (!this.isNew) locked() })
+schema.pre('save', function () {
+  if (!this.isNew) locked()
+})
 module.exports = mongoose.model('AuditLog', schema)

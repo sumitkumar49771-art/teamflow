@@ -13,21 +13,29 @@ let mongod, server, api, port
 const H = { 'X-Requested-With': 'teamflow' } // what our website adds to every request
 const cookieOf = (res) => (res.headers['set-cookie'] || []).find((c) => c.startsWith('tf_session='))
 const pair = (c) => c.split(';')[0] // "tf_session=<token>"
-const connect = (opts) => new Promise((res, rej) => {
-  const s = Client(`http://localhost:${port}`, { reconnection: false, ...opts })
-  s.on('connect', () => res(s)); s.on('connect_error', rej)
-})
+const connect = (opts) =>
+  new Promise((res, rej) => {
+    const s = Client(`http://localhost:${port}`, { reconnection: false, ...opts })
+    s.on('connect', () => res(s))
+    s.on('connect_error', rej)
+  })
 
 before(async () => {
   if (process.env.TEST_MONGO_URI) await mongoose.connect(process.env.TEST_MONGO_URI)
-  else { mongod = await MongoMemoryServer.create(); await mongoose.connect(mongod.getUri()) }
+  else {
+    mongod = await MongoMemoryServer.create()
+    await mongoose.connect(mongod.getUri())
+  }
   await mongoose.connection.dropDatabase()
-  server = require('../server'); api = request(require('../app'))
-  await new Promise((r) => server.listen(0, r)); port = server.address().port
+  server = require('../server')
+  api = request(require('../app'))
+  await new Promise((r) => server.listen(0, r))
+  port = server.address().port
 })
 after(async () => {
   await new Promise((r) => server.io.close(r))
-  await mongoose.disconnect(); if (mongod) await mongod.stop()
+  await mongoose.disconnect()
+  if (mongod) await mongod.stop()
 })
 
 describe('cookie login', () => {
@@ -35,14 +43,19 @@ describe('cookie login', () => {
   it('sign-up sets an httpOnly, SameSite=Lax cookie', async () => {
     const r = await api.post('/api/auth/register').send({ name: 'Cora', email: 'cora@test.dev', password: 'secret123' })
     assert.equal(r.status, 201)
-    const c = cookieOf(r); assert.ok(c, 'cookie is set')
-    assert.match(c, /HttpOnly/i); assert.match(c, /SameSite=Lax/i); assert.match(c, /Path=\//)
+    const c = cookieOf(r)
+    assert.ok(c, 'cookie is set')
+    assert.match(c, /HttpOnly/i)
+    assert.match(c, /SameSite=Lax/i)
+    assert.match(c, /Path=\//)
     assert.doesNotMatch(c, /Secure/i) // tests run over plain http
-    cookie = pair(c); token = r.body.token
+    cookie = pair(c)
+    token = r.body.token
   })
   it('the cookie alone signs you in for reading', async () => {
     const r = await api.get('/api/auth/me').set('Cookie', cookie)
-    assert.equal(r.status, 200); assert.equal(r.body.user.email, 'cora@test.dev')
+    assert.equal(r.status, 200)
+    assert.equal(r.body.user.email, 'cora@test.dev')
   })
   it('a Bearer token still works (scripts, older tabs)', async () => {
     assert.equal((await api.get('/api/auth/me').set('Authorization', `Bearer ${token}`)).status, 200)
@@ -52,7 +65,8 @@ describe('cookie login', () => {
     const r = await api.post('/api/auth/session').set('Cookie', cookie)
     assert.equal(r.status, 403)
     const ok = await api.post('/api/auth/session').set('Cookie', cookie).set(H)
-    assert.equal(ok.status, 200); assert.ok(cookieOf(ok))
+    assert.equal(ok.status, 200)
+    assert.ok(cookieOf(ok))
   })
   it('Bearer changes do not need the header', async () => {
     assert.equal((await api.post('/api/auth/session').set('Authorization', `Bearer ${token}`)).status, 200)
@@ -62,18 +76,22 @@ describe('cookie login', () => {
     try {
       const r = await api.post('/api/auth/login').send({ email: 'cora@test.dev', password: 'secret123' })
       assert.match(cookieOf(r), /Secure/i)
-    } finally { process.env.NODE_ENV = 'test' }
+    } finally {
+      process.env.NODE_ENV = 'test'
+    }
   })
   it('sign-out clears the cookie, and needs our header', async () => {
     assert.equal((await api.post('/api/auth/logout')).status, 403)
     const r = await api.post('/api/auth/logout').set(H)
     assert.equal(r.status, 200)
-    assert.match(cookieOf(r), /tf_session=;/); assert.match(cookieOf(r), /(Expires=Thu, 01 Jan 1970|Max-Age=0)/i)
+    assert.match(cookieOf(r), /tf_session=;/)
+    assert.match(cookieOf(r), /(Expires=Thu, 01 Jan 1970|Max-Age=0)/i)
   })
   it('changing the password gives this device a new cookie and ends the old login', async () => {
     const r = await api.patch('/api/users/me/password').set('Cookie', cookie).set(H).send({ current: 'secret123', next: 'newsecret456' })
     assert.equal(r.status, 200)
-    const fresh = pair(cookieOf(r)); assert.notEqual(fresh, cookie)
+    const fresh = pair(cookieOf(r))
+    assert.notEqual(fresh, cookie)
     assert.equal((await api.get('/api/auth/me').set('Cookie', fresh)).status, 200)
     assert.equal((await api.get('/api/auth/me').set('Cookie', cookie)).status, 401)
   })
@@ -81,12 +99,18 @@ describe('cookie login', () => {
 
 describe('cookie login for the chat socket', () => {
   let cookie
-  before(async () => { cookie = pair(cookieOf(await api.post('/api/auth/register').send({ name: 'Sam', email: 'sam@test.dev', password: 'secret123' }))) })
+  before(async () => {
+    cookie = pair(cookieOf(await api.post('/api/auth/register').send({ name: 'Sam', email: 'sam@test.dev', password: 'secret123' })))
+  })
   it('connects with the cookie alone', async () => {
-    const s = await connect({ extraHeaders: { cookie } }); assert.ok(s.connected); s.close()
+    const s = await connect({ extraHeaders: { cookie } })
+    assert.ok(s.connected)
+    s.close()
   })
   it('accepts the cookie from our own address', async () => {
-    const s = await connect({ extraHeaders: { cookie, origin: `http://localhost:${port}` } }); assert.ok(s.connected); s.close()
+    const s = await connect({ extraHeaders: { cookie, origin: `http://localhost:${port}` } })
+    assert.ok(s.connected)
+    s.close()
   })
   it('refuses the cookie when the page comes from another website', async () => {
     await assert.rejects(connect({ extraHeaders: { cookie, origin: 'https://evil.example' } }), /Unauthorized/)

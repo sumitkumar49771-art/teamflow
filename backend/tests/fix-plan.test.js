@@ -3,7 +3,8 @@ const assert = require('node:assert/strict')
 const { assess, fixPlan } = require('../utils/risk')
 
 describe('fix plan', () => {
-  const now = Date.now(), day = 864e5
+  const now = Date.now(),
+    day = 864e5
   const project = { owner: 'a', members: ['b'] }
   const task = (extra) => ({ status: 'To Do', priority: 'Medium', createdAt: new Date(now - 9 * day), dueDate: new Date(now - 3 * day), ...extra })
   it('only offers steps that really lower the score, best first', () => {

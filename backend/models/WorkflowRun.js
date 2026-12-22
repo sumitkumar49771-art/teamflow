@@ -10,7 +10,17 @@ const schema = new Schema({
   trigger: String,
   summary: { type: String, default: '', maxlength: 200 },
   emails: { type: Number, default: 0 },
-  steps: [{ _id: false, node: String, type: { type: String }, label: String, status: { type: String, enum: ['ok', 'failed'] }, message: { type: String, maxlength: 300 }, at: Date }],
+  steps: [
+    {
+      _id: false,
+      node: String,
+      type: { type: String },
+      label: String,
+      status: { type: String, enum: ['ok', 'failed'] },
+      message: { type: String, maxlength: 300 },
+      at: Date,
+    },
+  ],
   startedAt: { type: Date, default: Date.now },
   finishedAt: Date,
 })
