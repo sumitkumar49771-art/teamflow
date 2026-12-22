@@ -29,7 +29,7 @@ Built as a full-stack JavaScript app: React on the front, Express + MongoDB + So
 | Frontend | React 18, Vite, Tailwind CSS 4, Redux Toolkit, React Router, Recharts, React Flow |
 | Backend | Node.js 20, Express 4, Mongoose 9 (MongoDB), Socket.IO, Zod |
 | Services | Cloudinary (uploads), Gemini (AI), SMTP or Resend (email), all optional |
-| Quality | `node:test` + Supertest + in-memory MongoDB (159 tests), ESLint, GitHub Actions CI |
+| Quality | `node:test` + Supertest + in-memory MongoDB (300 tests), ESLint, GitHub Actions CI |
 | Deploy | Render (one service: site + API + chat) |
 
 ## Quick start
