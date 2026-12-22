@@ -22,6 +22,7 @@ const schema = new mongoose.Schema(
     },
     resetTokenHash: { type: String, select: false }, // sha256 of the e-mailed reset token (the token itself is never stored)
     resetExpires: { type: Date, select: false },
+    emailVerified: Boolean, // false = new sign-up waiting for the e-mail link; missing = older account, allowed
     tokenVersion: { type: Number, default: 0 }, // goes up on a password change: older sign-ins stop working
   },
   { timestamps: true }

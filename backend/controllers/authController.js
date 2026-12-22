@@ -2,6 +2,7 @@ const crypto = require('crypto')
 const jwt = require('jsonwebtoken')
 const User = require('../models/User')
 const LoginLog = require('../models/LoginLog')
+const verify = require('../services/verifyEmail')
 const { log: audit, safeEmail, cleanIp } = require('../utils/audit')
 const { asyncHandler, httpError, signToken, setSession, clearSession, cookieToken, CSRF_HEADER, CSRF_VALUE } = require('../utils/http')
 
@@ -80,7 +81,7 @@ const send = (res, user, status = 200, remember = true) => {
 exports.register = asyncHandler(async (req, res) => {
   const { name, email, password } = req.body
   if (await User.exists({ email })) throw httpError(409, 'Email already registered')
-  const user = await User.create({ name, email, password, role: 'member' })
+  const user = await User.create({ name, email, password, role: 'member', ...(verify.required() && { emailVerified: false }) })
   User.distinct('_id', { role: 'admin' })
     .then((ids) =>
       require('../services/notify').notify(ids.map(String), `${user.name} joined TeamFlow`, '/team', user.id, { type: 'team', title: 'New Team Member' })
@@ -89,6 +90,10 @@ exports.register = asyncHandler(async (req, res) => {
   require('../services/automation')
     .signup(user)
     .catch(() => {}) // automations listening for sign-ups; never slows or breaks registering
+  if (verify.required()) {
+    await verify.sendLink(user)
+    throw httpError(403, 'Account created. Open the link we e-mailed you, then sign in.')
+  }
   await record(req, user, 'signup')
   send(res, user, 201)
 })
@@ -106,6 +111,10 @@ exports.login = asyncHandler(async (req, res) => {
   }
   fails.delete(key)
   if (user.role === 'admin') throw httpError(403, 'This is an admin account. Please use the Admin login.')
+  if (verify.required() && user.emailVerified === false) {
+    await verify.sendLink(user)
+    throw httpError(403, 'Verify your e-mail first. Check your inbox for the link.')
+  }
   await record(req, user)
   send(res, user, 200, req.body.remember !== false)
 })
@@ -201,6 +210,7 @@ exports.resetPassword = asyncHandler(async (req, res) => {
     throw httpError(400, 'This reset link is invalid or has expired. Please ask for a new one.')
   }
   user.password = password
+  user.emailVerified = true // the reset link reached this inbox
   user.resetTokenHash = undefined
   user.resetExpires = undefined
   user.tokenVersion = (user.tokenVersion || 0) + 1 // every device that was signed in is signed out
@@ -335,6 +345,13 @@ exports.oauthCallback = asyncHandler(async (req, res) => {
     require('../services/automation')
       .signup(user)
       .catch(() => {})
+  }
+  if (user.emailVerified === false) {
+    // someone registered this address but never proved it: drop their password before the real owner gets in
+    user.password = crypto.randomBytes(32).toString('hex')
+    user.emailVerified = true
+    user.tokenVersion = (user.tokenVersion || 0) + 1
+    await user.save()
   }
   await record(req, user, isNew ? 'signup' : 'login')
   setSession(res, signToken(user.id, user.tokenVersion), true)
