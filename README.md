@@ -3,6 +3,10 @@
 Projects, Kanban tasks, team chat, analytics and no-code automations in one place, with an AI assistant on top.
 Built as a full-stack JavaScript app: React on the front, Express + MongoDB + Socket.IO on the back.
 
+> **Live demo:** https://teamflow-02r7.onrender.com
+
+![TeamFlow dashboard](screenshots/dashboard.png)
+
 ## Features
 
 - **Projects and tasks**: Kanban board with drag and drop, priorities, due dates, comments and attachments.
