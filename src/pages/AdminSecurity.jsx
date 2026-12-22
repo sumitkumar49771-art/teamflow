@@ -110,7 +110,7 @@ export function AdminSecurity() {
             <tbody>{d.events.map((e) => (
               <tr key={e.id} className="border-t border-slate-100"><td className="whitespace-nowrap py-2">{when(e.at)}</td><td>{e.user}</td>
                 <td><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${/Failed|blocked/.test(e.action) ? 'bg-red-50 text-red-600' : 'bg-slate-100 text-slate-600'}`}>{e.action}</span></td>
-                <td className="text-slate-600">{e.details}</td><td className="text-xs text-slate-500">{e.ip}</td></tr>))}</tbody></table>
+                <td className="text-slate-600">{e.details}</td><td className="text-xs text-slate-500">{String(e.ip||'').replace(/^::1$/,'127.0.0.1')}</td></tr>))}</tbody></table>
           {!d.events.length && <Empty>No security events yet.</Empty>}
         </div>)}
     </>

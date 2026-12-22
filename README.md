@@ -3,7 +3,7 @@
 Projects, Kanban tasks, team chat, analytics and no-code automations in one place, with an AI assistant on top.
 Built as a full-stack JavaScript app: React on the front, Express + MongoDB + Socket.IO on the back.
 
-> **Live demo:** _add your Render link here_  ·  **Screenshots:** _add 2–3 images to `docs/images/` and link them here_
+> **Live demo:** _add your Render link here_
 
 ## Features
 
@@ -16,7 +16,7 @@ Built as a full-stack JavaScript app: React on the front, Express + MongoDB + So
 - **Analytics**: dashboard, trends, performance per member, insights.
 - **Project Failure Predictor**: a risk score per project, built from overdue work, workload and progress, plus a **risk history** (weekly, up to 12 months) with risk factors and an insight.
 - **Company Brain**: upload PDFs and documents, then ask questions; answers come with clickable sources and a citations panel (file, page, excerpt).
-- **Automations**: visual builder (triggers, actions, if/else) with test runs and a run history. See [docs/AUTOMATIONS.md](docs/AUTOMATIONS.md).
+- **Automations**: visual builder (triggers, actions, if/else) with test runs and a run history.
 - **AI assistant**: Google Gemini for help, plans and team reports; falls back to built-in rule-based answers when no key is set.
 - Command palette, notifications, installable (PWA manifest), mobile friendly.
 
@@ -24,11 +24,11 @@ Built as a full-stack JavaScript app: React on the front, Express + MongoDB + So
 
 | Part | Tools |
 | --- | --- |
-| Frontend | React 18, Vite, Tailwind CSS 4, Redux Toolkit, React Router, Recharts, React Flow, dnd-kit |
+| Frontend | React 18, Vite, Tailwind CSS 4, Redux Toolkit, React Router, Recharts, React Flow |
 | Backend | Node.js 20, Express 4, Mongoose 9 (MongoDB), Socket.IO, Zod |
 | Services | Cloudinary (uploads), Gemini (AI), SMTP or Resend (email), all optional |
 | Quality | `node:test` + Supertest + in-memory MongoDB (159 tests), ESLint, GitHub Actions CI |
-| Deploy | Render (one service: site + API + chat) or Netlify + Render |
+| Deploy | Render (one service: site + API + chat) |
 
 ## Quick start
 
@@ -89,7 +89,6 @@ backend/
   middleware/   auth, validation, errors
   utils/        risk, performance, graph, rate limiter, safe HTTP
   tests/        API, security, visibility, engine, regression tests
-docs/           automation guide, history notes
 ```
 
 ## Security
@@ -104,10 +103,8 @@ docs/           automation guide, history notes
 ## Deploy
 
 - **Render (recommended):** `render.yaml` defines one service for site + API + chat. Fill the secret variables in the Render dashboard.
-- **Netlify + Render:** set `VITE_API_URL=https://<service>.onrender.com/api` in Netlify and add the Netlify address to `CLIENT_URL` on Render. See `netlify.toml`.
 - Turn on Render's *Auto-Deploy: After CI Checks Pass* so a failing push never goes live.
 
-If something breaks, see [RECOVERY.md](RECOVERY.md).
 
 ## License
 

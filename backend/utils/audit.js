@@ -17,6 +17,26 @@ const clip = (s, n = 300) => redact(String(s ?? '').replace(/[\r\n\t]+/g, ' ').t
 // The name of a failed login is the e-mail that was typed. People sometimes type the password in that box, so anything that is not an e-mail is not kept.
 const safeEmail = (s) => { const v = String(s ?? '').trim().toLowerCase(); return /^[^\s@]{1,64}@[^\s@]{1,255}$/.test(v) ? clip(v, 120) : '[not an e-mail]' }
 
+// "::1" and "::ffff:1.2.3.4" are just IPv6 spellings: show them as normal addresses.
+// On your own computer (localhost / home network) the browser and the server are the same machine, so the server only sees "::1" or 192.168.x.x.
+// For those, the PUBLIC address of this internet connection is looked up once (and refreshed every hour), so the log shows a real-looking IP
+// like it does online. On a real server (Render) the address is already the visitor's real one and this lookup is never used.
+const isLocalIp = (v) => v === '::1' || v === '127.0.0.1' || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|f[cd][0-9a-f]{2}:|fe80:)/i.test(v)
+let publicIp = ''
+const lookupPublicIp = async () => {
+  try {
+    const r = await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(4000) })
+    const t = (await r.text()).trim()
+    if (/^[\d.]{7,15}$/.test(t)) publicIp = t
+  } catch { /* offline: the log simply shows 127.0.0.1 */ }
+}
+if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') { lookupPublicIp(); setInterval(lookupPublicIp, 3600000).unref() }
+const cleanIp = (ip) => {
+  const v = String(ip ?? '').trim().replace(/^::ffff:/i, '')
+  if (v === '::1') return publicIp || '127.0.0.1'
+  return isLocalIp(v) && publicIp ? publicIp : v
+}
+
 // ---- old value -> new value ----
 // Only these fields are compared, and only the ones the request really sent. The body is never stored as a whole.
 const TRACKED = { Task: ['title', 'status', 'priority', 'assignee', 'dueDate'], Project: ['name', 'status', 'dueDate'], User: ['role'] }
@@ -56,7 +76,7 @@ async function log(req, { action, module, details = '', user = req.user, name, p
   try {
     const row = await AuditLog.create({
       user: user?._id || null, userName: clip(name ?? user?.name, 120), role: user?.role || null,
-      action: clip(action, 80), module: clip(module, 40), details: clip(details), ip: req.auditIp || req.ip, ms,
+      action: clip(action, 80), module: clip(module, 40), details: clip(details), ip: cleanIp(req.auditIp || req.ip), ms,
       project: project || null, projectName: clip(projectName, 120),
       changes: changes.map((c) => ({ field: clip(c.field, 40), from: clip(c.from, 120), to: clip(c.to, 120) })),
     })
@@ -99,4 +119,4 @@ const audited = (action, module, { model, field = 'name', detail, skip } = {}) =
   next()
 }
 
-module.exports = { log, audited, clip, redact, safeEmail, diffOf, projectOf }
+module.exports = { cleanIp, log, audited, clip, redact, safeEmail, diffOf, projectOf }

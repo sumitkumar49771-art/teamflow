@@ -12,7 +12,7 @@ const { auditR, adminR, authR, userR, settingsR, projR, taskR, notifR, chatR, an
 const app = express()
 // behind Render's proxy every request would look like it came from ONE ip: the admin brute-force lock (10 tries / ip) would then lock out everybody at once
 app.set('trust proxy', Number(process.env.TRUST_PROXY ?? 1))
-// CLIENT_URL can hold several addresses separated by commas, e.g. "https://my.netlify.app,http://localhost:5173"
+// CLIENT_URL can hold several addresses separated by commas, e.g. "https://my-site.example.com,http://localhost:5173"
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean)
 // Content-Security-Policy: the browser only runs our own scripts, so an injected <script> or inline handler is blocked.
 // style 'unsafe-inline' is needed for React inline styles; fonts come from Google Fonts; uploads (photos, voice, PDFs) from Cloudinary.

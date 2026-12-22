@@ -82,12 +82,14 @@ const pagesOf = (page, pages) => {
   return set.flatMap((n, i) => (i && n - set[i - 1] > 1 ? ['…' + n, n] : [n]))
 }
 
+const showIp = (ip) => (!ip ? '' : ip === '::1' ? '127.0.0.1' : String(ip).replace(/^::ffff:/i, ''))
+
 function Detail({ r, onClose }) {
   const when = new Date(r.at)
   const rows = [
     ['User', <span key="u" className="flex items-center gap-2"><Avatar name={r.user} size={24} /><b>{r.user}</b>{r.role && <span className="text-slate-500">({r.role === 'admin' ? 'Admin' : 'Member'})</span>}</span>],
     ['Action', <Pill key="a" r={r} />], ['What', r.action], ['Resource', r.resource], ['Project', r.project?.name || '—'],
-    ['Time', `${day(when)}, ${time(when)}`], ['IP address', r.ip || 'Hidden (not your activity)'],
+    ['Time', `${day(when)}, ${time(when)}`], ['IP address', showIp(r.ip) || 'Hidden (not your activity)'],
   ]
   return (
     <Modal title="Activity details" onClose={onClose}>
@@ -232,7 +234,7 @@ export default function AuditTrail() {
                     <td className="px-4 py-3"><Pill r={r} /></td>
                     <td className="whitespace-nowrap px-4 py-3 text-slate-700"><span className="flex items-center gap-2"><RI size={17} className="text-indigo-500" />{r.resource}</span></td>
                     <td className="max-w-[240px] px-4 py-3 text-slate-700"><span className="line-clamp-2">{r.details || r.action}</span>{r.project && <span className="text-xs text-slate-400">{r.project.name}</span>}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-slate-600">{r.ip || '—'}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-slate-600">{showIp(r.ip) || '—'}</td>
                     <td className="px-2 py-3"><button aria-label={`View details: ${r.action} by ${r.user}`} onClick={(e) => { e.stopPropagation(); setSel(r) }} className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><MoreVertical size={17} /></button></td>
                   </tr>) })}
               </tbody>

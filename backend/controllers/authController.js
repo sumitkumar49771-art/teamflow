@@ -2,7 +2,7 @@ const crypto = require('crypto')
 const jwt = require('jsonwebtoken')
 const User = require('../models/User')
 const LoginLog = require('../models/LoginLog')
-const { log: audit, safeEmail } = require('../utils/audit')
+const { log: audit, safeEmail, cleanIp } = require('../utils/audit')
 const { asyncHandler, httpError, signToken, setSession, clearSession, cookieToken, CSRF_HEADER, CSRF_VALUE } = require('../utils/http')
 
 // brute-force protection: 10 failed attempts / 15 min. Admin portal: per IP. Member login: per IP + email,
@@ -21,7 +21,7 @@ const deviceOf = exports.deviceOf = (ua = '') => {
 // a failed log write must never block someone from signing in
 const record = async (req, user, kind = 'login') => {
   try {
-    const ip = req.ip // the real client address (trust proxy is set in app.js)
+    const ip = cleanIp(req.ip) // the real client address (trust proxy is set in app.js)
     await LoginLog.create({ user: user._id, name: user.name, email: user.email, role: user.role, kind, ip, device: deviceOf(req.headers['user-agent']) })
     await audit(req, { user, action: kind === 'signup' ? 'Signed up' : 'Signed in', module: 'Security', details: deviceOf(req.headers['user-agent']) })
   } catch (e) { console.error('login log failed:', e.message) }
