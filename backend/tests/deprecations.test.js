@@ -8,10 +8,23 @@ const warnings = []
 process.on('warning', (w) => warnings.push(`${w.name}: ${w.message}`))
 const app = require('../app')
 let db, srv, base
-before(async () => { db = await MongoMemoryServer.create(); await mongoose.connect(db.getUri()); srv = app.listen(0); base = `http://localhost:${srv.address().port}/api` })
-after(async () => { srv.close(); await mongoose.disconnect(); await db.stop() })
+before(async () => {
+  db = await MongoMemoryServer.create()
+  await mongoose.connect(db.getUri())
+  srv = app.listen(0)
+  base = `http://localhost:${srv.address().port}/api`
+})
+after(async () => {
+  srv.close()
+  await mongoose.disconnect()
+  await db.stop()
+})
 const call = async (token, method, url, body) => {
-  const r = await fetch(base + url, { method, headers: { ...(token && { authorization: `Bearer ${token}` }), ...(body && { 'content-type': 'application/json' }) }, body: body && JSON.stringify(body) })
+  const r = await fetch(base + url, {
+    method,
+    headers: { ...(token && { authorization: `Bearer ${token}` }), ...(body && { 'content-type': 'application/json' }) },
+    body: body && JSON.stringify(body),
+  })
   return { ...(await r.json()), code: r.status }
 }
 
@@ -25,5 +38,8 @@ test('saving an automation does not trigger a Mongoose deprecation warning', asy
   assert.equal(saved.code, 200)
   assert.equal(saved.name, 'Rule renamed', 'the updated automation is returned, not the old one')
   await new Promise((r) => setTimeout(r, 100)) // Node reports warnings on the next tick
-  assert.deepEqual(warnings.filter((w) => /deprecat/i.test(w)), [])
+  assert.deepEqual(
+    warnings.filter((w) => /deprecat/i.test(w)),
+    []
+  )
 })

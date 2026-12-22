@@ -11,7 +11,9 @@ const middleware = (req, res, next) => {
     const ms = Number(process.hrtime.bigint() - t0) / 1e6
     const k = Math.floor(Date.now() / 60000)
     const b = buckets.get(k) || { n: 0, err: 0, ms: 0 }
-    b.n++; b.ms += ms; if (res.statusCode >= 500) b.err++
+    b.n++
+    b.ms += ms
+    if (res.statusCode >= 500) b.err++
     buckets.set(k, b)
     for (const key of buckets.keys()) if (key < k - MINUTES) buckets.delete(key)
   })
@@ -22,16 +24,25 @@ const middleware = (req, res, next) => {
 function snapshot(minutes = 15) {
   const now = Math.floor(Date.now() / 60000)
   const series = []
-  let n = 0, err = 0, ms = 0
+  let n = 0,
+    err = 0,
+    ms = 0
   for (let k = now - minutes + 1; k <= now; k++) {
     const b = buckets.get(k)
     series.push({ minute: new Date(k * 60000).toISOString(), requests: b?.n || 0, avgMs: b?.n ? Math.round(b.ms / b.n) : 0 })
-    if (b) { n += b.n; err += b.err; ms += b.ms }
+    if (b) {
+      n += b.n
+      err += b.err
+      ms += b.ms
+    }
   }
   return {
     windowMinutes: Math.min(minutes, Math.ceil((Date.now() - startedAt) / 60000)),
-    requests: n, perMinute: Math.round((n / minutes) * 10) / 10,
-    avgMs: n ? Math.round(ms / n) : null, errorRate: n ? Math.round((err / n) * 1000) / 10 : null, series,
+    requests: n,
+    perMinute: Math.round((n / minutes) * 10) / 10,
+    avgMs: n ? Math.round(ms / n) : null,
+    errorRate: n ? Math.round((err / n) * 1000) / 10 : null,
+    series,
   }
 }
 module.exports = { middleware, snapshot, startedAt }

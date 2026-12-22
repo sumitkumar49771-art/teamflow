@@ -11,13 +11,23 @@ async function latest() {
   if (failure.repo === repo && Date.now() - failure.at < 5 * 60000) return failure.data
   try {
     const r = await fetch(`https://api.github.com/repos/${repo}/actions/runs?per_page=8&branch=main`, {
-      headers: { accept: 'application/vnd.github+json', 'user-agent': 'teamflow-status' }, signal: AbortSignal.timeout(6000),
+      headers: { accept: 'application/vnd.github+json', 'user-agent': 'teamflow-status' },
+      signal: AbortSignal.timeout(6000),
     })
-    if (!r.ok) throw new Error(r.status === 404 ? 'Repository not found or private' : r.status === 403 ? 'GitHub rate limit reached' : `GitHub answered ${r.status}`)
+    if (!r.ok)
+      throw new Error(r.status === 404 ? 'Repository not found or private' : r.status === 403 ? 'GitHub rate limit reached' : `GitHub answered ${r.status}`)
     const j = await r.json()
     const runs = (j.workflow_runs || []).map((x) => ({
-      id: x.id, name: x.name, status: x.status, conclusion: x.conclusion, sha: String(x.head_sha || '').slice(0, 7),
-      message: String(x.head_commit?.message || '').split('\n')[0].slice(0, 100), at: x.updated_at || x.created_at, url: x.html_url,
+      id: x.id,
+      name: x.name,
+      status: x.status,
+      conclusion: x.conclusion,
+      sha: String(x.head_sha || '').slice(0, 7),
+      message: String(x.head_commit?.message || '')
+        .split('\n')[0]
+        .slice(0, 100),
+      at: x.updated_at || x.created_at,
+      url: x.html_url,
     }))
     cache = { at: Date.now(), repo, data: { configured: true, repo, runs } }
     return cache.data

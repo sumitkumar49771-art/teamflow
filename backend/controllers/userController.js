@@ -20,11 +20,14 @@ const cleanup = async (id, heir) => {
   await Project.updateMany({ members: id }, { $pull: { members: id } })
   if (heir) await Project.updateMany({ owner: id }, { $set: { owner: heir } })
   await ChatRead.deleteMany({ user: id })
-  await Notification.deleteMany({ user: id }); await HelpMessage.deleteMany({ user: id }); await User.findByIdAndDelete(id)
+  await Notification.deleteMany({ user: id })
+  await HelpMessage.deleteMany({ user: id })
+  await User.findByIdAndDelete(id)
 }
 exports.list = asyncHandler(async (_req, res) => res.json({ users: await User.find().sort('name') }))
 exports.updateMe = asyncHandler(async (req, res) => {
-  const { prefs, ...rest } = req.body; const { email } = rest
+  const { prefs, ...rest } = req.body
+  const { email } = rest
   if (email && (await User.exists({ email, _id: { $ne: req.user._id } }))) throw httpError(409, 'Email already in use')
   Object.assign(req.user, rest)
   if (prefs?.theme) req.user.set('prefs.theme', prefs.theme) // notification switches live in notifPrefs (see /notifications/preferences)
@@ -34,9 +37,12 @@ exports.updateMe = asyncHandler(async (req, res) => {
 exports.changePassword = asyncHandler(async (req, res) => {
   const u = await User.findById(req.user._id).select('+password')
   if (!(await u.matches(req.body.current))) throw httpError(400, 'Current password is wrong')
-  u.password = req.body.next; u.tokenVersion = (u.tokenVersion || 0) + 1; await u.save()
+  u.password = req.body.next
+  u.tokenVersion = (u.tokenVersion || 0) + 1
+  await u.save()
   live.signedOutElsewhere(u.id, String(req.get('x-socket-id') || ''))
-  const token = signToken(u.id, u.tokenVersion); setSession(res, token) // this device carries on with the new login
+  const token = signToken(u.id, u.tokenVersion)
+  setSession(res, token) // this device carries on with the new login
   res.json({ message: 'Password changed', token })
 })
 exports.setRole = asyncHandler(async (req, res) => {
@@ -50,17 +56,28 @@ exports.setRole = asyncHandler(async (req, res) => {
 exports.remove = asyncHandler(async (req, res) => {
   if (String(req.params.id) === req.user.id) throw httpError(400, 'Use DELETE /api/users/me to delete your own account')
   if (!(await User.exists({ _id: req.params.id }))) throw httpError(404, 'User not found')
-  await cleanup(req.params.id, req.user._id); live.accountRemoved(req.params.id); res.json({ message: 'User removed' })
+  await cleanup(req.params.id, req.user._id)
+  live.accountRemoved(req.params.id)
+  res.json({ message: 'User removed' })
 })
 exports.removeMe = asyncHandler(async (req, res) => {
-  if (req.user.role === 'admin' && (await User.countDocuments({ role: 'admin' })) === 1) throw httpError(400, 'You are the only admin. Make another admin first.')
-  const heir = (await User.findOne({ role: 'admin', _id: { $ne: req.user._id } }).select('_id').lean())?._id
-  await cleanup(req.user.id, heir); live.accountRemoved(req.user.id); res.json({ message: 'Account deleted' })
+  if (req.user.role === 'admin' && (await User.countDocuments({ role: 'admin' })) === 1)
+    throw httpError(400, 'You are the only admin. Make another admin first.')
+  const heir = (
+    await User.findOne({ role: 'admin', _id: { $ne: req.user._id } })
+      .select('_id')
+      .lean()
+  )?._id
+  await cleanup(req.user.id, heir)
+  live.accountRemoved(req.user.id)
+  res.json({ message: 'Account deleted' })
 })
 exports.avatar = asyncHandler(async (req, res) => {
   if (!req.file) throw httpError(400, 'Attach an image in the "file" field')
   const r = await upload(req.file.buffer, 'avatars')
-  req.user.avatar = r.secure_url; await req.user.save(); res.json({ user: req.user })
+  req.user.avatar = r.secure_url
+  await req.user.save()
+  res.json({ user: req.user })
 })
 
 // admin only: who signed in, when, and from what browser. Newest first; optional ?user=<id> and ?limit=
@@ -68,7 +85,19 @@ exports.logins = asyncHandler(async (req, res) => {
   const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 200, 1), 500)
   const filter = /^[a-f\d]{24}$/i.test(String(req.query.user || '')) ? { user: req.query.user } : {}
   const rows = await LoginLog.find(filter).sort({ _id: -1 }).limit(limit).lean()
-  res.json({ logins: rows.map((l) => ({ id: String(l._id), user: String(l.user), name: l.name, email: l.email, role: l.role, kind: l.kind, device: l.device, ip: l.ip, at: l.createdAt })) })
+  res.json({
+    logins: rows.map((l) => ({
+      id: String(l._id),
+      user: String(l.user),
+      name: l.name,
+      email: l.email,
+      role: l.role,
+      kind: l.kind,
+      device: l.device,
+      ip: l.ip,
+      at: l.createdAt,
+    })),
+  })
 })
 
 // Invite by email: admins, and people who own a project. The email carries a link to the sign-up page; nobody is created until they sign up.
@@ -91,10 +120,15 @@ exports.invite = asyncHandler(async (req, res) => {
   const link = `${base}/register?email=${encodeURIComponent(email)}`
   if (!mail.configured()) return res.json({ sent: false, link, message: 'Email is not set up on the server, so copy the link and send it yourself.' })
   const hello = name ? `Hi ${esc(name)},` : 'Hi,'
-  await mail.send({
-    to: email, subject: `${req.user.name} invited you to TeamFlow`,
-    html: `<p>${hello}</p><p><b>${esc(req.user.name)}</b> invited you to join their team on TeamFlow${where ? ` (project <b>${esc(where)}</b>)` : ''}.</p><p><a href="${link}">Create your account</a></p><p style="color:#64748b;font-size:12px">If you were not expecting this, you can ignore this email.</p>`,
-  }).catch(() => { throw httpError(502, 'The invitation email could not be sent. Check the server email settings.') })
+  await mail
+    .send({
+      to: email,
+      subject: `${req.user.name} invited you to TeamFlow`,
+      html: `<p>${hello}</p><p><b>${esc(req.user.name)}</b> invited you to join their team on TeamFlow${where ? ` (project <b>${esc(where)}</b>)` : ''}.</p><p><a href="${link}">Create your account</a></p><p style="color:#64748b;font-size:12px">If you were not expecting this, you can ignore this email.</p>`,
+    })
+    .catch(() => {
+      throw httpError(502, 'The invitation email could not be sent. Check the server email settings.')
+    })
   res.json({ sent: true, link, message: `Invitation sent to ${email}` })
 })
 
@@ -102,11 +136,16 @@ exports.invite = asyncHandler(async (req, res) => {
 // The last sign-ins of this account (newest first). Sessions are cookies, not rows, so this is the honest list: "where was I signed in".
 exports.sessions = asyncHandler(async (req, res) => {
   const rows = await LoginLog.find({ user: req.user._id }).sort({ _id: -1 }).limit(10).lean()
-  res.json({ current: deviceOf(req.get('user-agent') || ''), sessions: rows.map((l) => ({ id: String(l._id), kind: l.kind, device: l.device, ip: l.ip, at: l.createdAt })) })
+  res.json({
+    current: deviceOf(req.get('user-agent') || ''),
+    sessions: rows.map((l) => ({ id: String(l._id), kind: l.kind, device: l.device, ip: l.ip, at: l.createdAt })),
+  })
 })
 // every other device is signed out at once (the same trick as a password change); this one carries on
 exports.logoutAll = asyncHandler(async (req, res) => {
-  const u = await User.findById(req.user._id); u.tokenVersion = (u.tokenVersion || 0) + 1; await u.save()
+  const u = await User.findById(req.user._id)
+  u.tokenVersion = (u.tokenVersion || 0) + 1
+  await u.save()
   live.signedOutElsewhere(u.id, String(req.get('x-socket-id') || ''))
   setSession(res, signToken(u.id, u.tokenVersion))
   res.json({ message: 'Signed out of all other devices' })
@@ -115,12 +154,25 @@ exports.logoutAll = asyncHandler(async (req, res) => {
 exports.exportMe = asyncHandler(async (req, res) => {
   const id = req.user._id
   const [projects, tasks, notifications, assistant, messages] = await Promise.all([
-    Project.find(await projectFilter(req.user)).select('name description status dueDate createdAt').lean(), // the projects this person can see: owned, joined, or holding a task in
-    Task.find({ $or: [{ assignee: id }, { createdBy: id }] }).select('title description status priority dueDate createdAt').limit(5000).lean(),
+    Project.find(await projectFilter(req.user))
+      .select('name description status dueDate createdAt')
+      .lean(), // the projects this person can see: owned, joined, or holding a task in
+    Task.find({ $or: [{ assignee: id }, { createdBy: id }] })
+      .select('title description status priority dueDate createdAt')
+      .limit(5000)
+      .lean(),
     Notification.find({ user: id }).select('text link read createdAt').sort('-createdAt').limit(1000).lean(),
     HelpMessage.find({ user: id }).select('role text createdAt').sort('createdAt').limit(1000).lean(),
     Message.find({ sender: id, deletedForAll: false }).select('channel text createdAt').sort('createdAt').limit(5000).lean(),
   ])
   res.setHeader('Content-Disposition', 'attachment; filename="teamflow-my-data.json"')
-  res.json({ exportedAt: new Date().toISOString(), profile: req.user, projects, tasks, notifications, assistantConversation: assistant, chatMessagesSent: messages })
+  res.json({
+    exportedAt: new Date().toISOString(),
+    profile: req.user,
+    projects,
+    tasks,
+    notifications,
+    assistantConversation: assistant,
+    chatMessagesSent: messages,
+  })
 })

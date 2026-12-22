@@ -16,5 +16,7 @@ exports.protect = asyncHandler(async (req, _res, next) => {
   req.user = user
   next()
 })
-exports.authorize = (...roles) => (req, _res, next) =>
-  roles.includes(req.user.role) ? next() : next(httpError(403, 'You do not have permission for this action'))
+exports.authorize =
+  (...roles) =>
+  (req, _res, next) =>
+    roles.includes(req.user.role) ? next() : next(httpError(403, 'You do not have permission for this action'))

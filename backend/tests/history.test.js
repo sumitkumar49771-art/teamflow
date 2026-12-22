@@ -12,30 +12,49 @@ const Project = require('../models/Project')
 const Task = require('../models/Task')
 let db, srv, base, token, pid
 const call = async (method, url, body) => {
-  const r = await fetch(base + url, { method, headers: { ...(token && { authorization: `Bearer ${token}` }), ...(body && { 'content-type': 'application/json' }) }, body: body && JSON.stringify(body) })
+  const r = await fetch(base + url, {
+    method,
+    headers: { ...(token && { authorization: `Bearer ${token}` }), ...(body && { 'content-type': 'application/json' }) },
+    body: body && JSON.stringify(body),
+  })
   return { ...(await r.json()), code: r.status }
 }
 before(async () => {
-  db = await MongoMemoryServer.create(); await mongoose.connect(db.getUri()); await RiskSnapshot.init()
-  srv = app.listen(0); base = `http://localhost:${srv.address().port}/api`
+  db = await MongoMemoryServer.create()
+  await mongoose.connect(db.getUri())
+  await RiskSnapshot.init()
+  srv = app.listen(0)
+  base = `http://localhost:${srv.address().port}/api`
   token = (await call('POST', '/auth/register', { name: 'Aman', email: 'aman@t.com', password: 'Passw0rd!23' })).token
   const p = await call('POST', '/projects', { name: 'Apollo' })
   pid = p._id || p.id || p.project?._id
   await call('POST', '/tasks', { title: 'Fix login', project: pid, dueDate: '2020-01-01', priority: 'High' })
 })
-after(async () => { srv.close(); await mongoose.disconnect(); await db.stop() })
+after(async () => {
+  srv.close()
+  await mongoose.disconnect()
+  await db.stop()
+})
 
 test('project summary returns the sources it was given', async () => {
   const real = ai.complete
   let sent
-  ai.complete = async ({ user }) => { sent = user; return '- one overdue task [1]' }
+  ai.complete = async ({ user }) => {
+    sent = user
+    return '- one overdue task [1]'
+  }
   try {
     const r = await call('POST', '/brain/summary', { project: pid })
     assert.equal(r.code, 200)
-    assert.deepEqual(r.sources.map((s) => [s.n, s.kind]), [[1, 'live']])
+    assert.deepEqual(
+      r.sources.map((s) => [s.n, s.kind]),
+      [[1, 'live']]
+    )
     assert.match(r.sources[0].snippet, /PROJECT Apollo/)
     assert.match(sent, /\[1\] Apollo: live project data/)
-  } finally { ai.complete = real }
+  } finally {
+    ai.complete = real
+  }
 })
 
 test('saved risk history does not change when tasks are deleted', async () => {

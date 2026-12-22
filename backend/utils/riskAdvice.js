@@ -34,8 +34,24 @@ function recommend(project, tasks, { now = Date.now(), team = [] } = {}) {
   // 2. blockers: an overdue task that other open tasks are waiting for (counted through the whole chain)
   const waiting = new Map() // task id -> the open tasks that wait for it directly
   for (const t of open) for (const d of t.dependsOn || []) if (byId.has(id(d))) waiting.set(id(d), [...(waiting.get(id(d)) || []), id(t)])
-  const chain = (k) => { const out = new Set(); const walk = (x) => { for (const n of waiting.get(x) || []) if (!out.has(n)) { out.add(n); walk(n) } }; walk(k); out.delete(k); return [...out] }
-  const blockers = open.filter(late).map((t) => ({ t, down: chain(id(t)) })).filter((x) => x.down.length).sort((a, b) => b.down.length - a.down.length)
+  const chain = (k) => {
+    const out = new Set()
+    const walk = (x) => {
+      for (const n of waiting.get(x) || [])
+        if (!out.has(n)) {
+          out.add(n)
+          walk(n)
+        }
+    }
+    walk(k)
+    out.delete(k)
+    return [...out]
+  }
+  const blockers = open
+    .filter(late)
+    .map((t) => ({ t, down: chain(id(t)) }))
+    .filter((x) => x.down.length)
+    .sort((a, b) => b.down.length - a.down.length)
     .map(({ t, down }) => {
       const titles = down.slice(0, 3).map((k) => byId.get(k).title)
       return card(t, { blocks: down.length, why: `${down.length} open task(s) wait for it: ${titles.join(', ')}${down.length > 3 ? '…' : ''}.` })
@@ -48,31 +64,66 @@ function recommend(project, tasks, { now = Date.now(), team = [] } = {}) {
   for (const t of open) if (t.assignee) load.set(id(t.assignee), load.get(id(t.assignee)) + 1)
   const average = people.size ? [...load.values()].reduce((s, n) => s + n, 0) / people.size : 0
   const sim = new Map(load)
-  const overloaded = people.size < 2 ? [] : [...load].filter(([, n]) => n >= MIN_OPEN && n >= TIMES * average).sort((a, b) => b[1] - a[1]).map(([k, n]) => {
-    const move = []
-    const movable = open.filter((t) => id(t.assignee) === k && t.status === 'To Do').sort(byDue)
-    for (const t of movable.slice(0, Math.max(0, Math.min(3, n - Math.ceil(average))))) {
-      const [to] = [...sim].filter(([p]) => p !== k).sort((a, b) => a[1] - b[1])[0] || []
-      if (!to || sim.get(to) + 2 > sim.get(k)) break // moving it must really even things out
-      sim.set(k, sim.get(k) - 1); sim.set(to, sim.get(to) + 1)
-      move.push({ taskId: id(t), title: t.title, to: { id: to, name: people.get(to) }, toOpen: sim.get(to) })
-    }
-    return { id: k, name: people.get(k), open: n, average: Math.round(average * 10) / 10, why: `${people.get(k)} has ${n} open task(s); the team average is ${average.toFixed(1)}.`, move }
-  })
+  const overloaded =
+    people.size < 2
+      ? []
+      : [...load]
+          .filter(([, n]) => n >= MIN_OPEN && n >= TIMES * average)
+          .sort((a, b) => b[1] - a[1])
+          .map(([k, n]) => {
+            const move = []
+            const movable = open.filter((t) => id(t.assignee) === k && t.status === 'To Do').sort(byDue)
+            for (const t of movable.slice(0, Math.max(0, Math.min(3, n - Math.ceil(average))))) {
+              const [to] = [...sim].filter(([p]) => p !== k).sort((a, b) => a[1] - b[1])[0] || []
+              if (!to || sim.get(to) + 2 > sim.get(k)) break // moving it must really even things out
+              sim.set(k, sim.get(k) - 1)
+              sim.set(to, sim.get(to) + 1)
+              move.push({ taskId: id(t), title: t.title, to: { id: to, name: people.get(to) }, toOpen: sim.get(to) })
+            }
+            return {
+              id: k,
+              name: people.get(k),
+              open: n,
+              average: Math.round(average * 10) / 10,
+              why: `${people.get(k)} has ${n} open task(s); the team average is ${average.toFixed(1)}.`,
+              move,
+            }
+          })
 
   // 4. affected tasks: every open task that adds to the risk, with the reason(s)
   const lateIds = new Set(open.filter(late).map(id))
-  const affected = open.map((t) => {
-    const flags = [], blocked = (t.dependsOn || []).some((d) => lateIds.has(id(d)))
-    let points = 0
-    if (late(t)) { flags.push('Overdue'); points += 3 } else if (due(t) !== null && due(t) <= today + SOON * DAY) { flags.push('Due soon'); points += 2 }
-    if (blocked) { flags.push('Waits for an overdue task'); points += 2 }
-    if (!t.assignee) { flags.push('No owner'); points += 1 }
-    if (points && t.priority === 'High') { flags.push('High priority'); points += 1 }
-    return { t, flags, points }
-  }).filter((x) => x.points).sort((a, b) => b.points - a.points || byDue(a.t, b.t))
+  const affected = open
+    .map((t) => {
+      const flags = [],
+        blocked = (t.dependsOn || []).some((d) => lateIds.has(id(d)))
+      let points = 0
+      if (late(t)) {
+        flags.push('Overdue')
+        points += 3
+      } else if (due(t) !== null && due(t) <= today + SOON * DAY) {
+        flags.push('Due soon')
+        points += 2
+      }
+      if (blocked) {
+        flags.push('Waits for an overdue task')
+        points += 2
+      }
+      if (!t.assignee) {
+        flags.push('No owner')
+        points += 1
+      }
+      if (points && t.priority === 'High') {
+        flags.push('High priority')
+        points += 1
+      }
+      return { t, flags, points }
+    })
+    .filter((x) => x.points)
+    .sort((a, b) => b.points - a.points || byDue(a.t, b.t))
   return {
-    deadline, blockers, overloaded,
+    deadline,
+    blockers,
+    overloaded,
     affected: { total: affected.length, items: affected.slice(0, 8).map(({ t, flags }) => card(t, { flags })) },
     any: !!(deadline.total || blockers.length || overloaded.length),
   }
@@ -86,13 +137,24 @@ function rise(score, level, prev) {
 }
 
 // One saved risk record as a row of the Risk History table. A day with no score has no delay either (the saved 0 would be a guess).
-const FACTOR = { deadline: 'Deadline Pressure', resource: 'Resource Shortage', dependencies: 'Task Dependencies', scope: 'Scope Changes', workload: 'Team Workload' }
+const FACTOR = {
+  deadline: 'Deadline Pressure',
+  resource: 'Resource Shortage',
+  dependencies: 'Task Dependencies',
+  scope: 'Scope Changes',
+  workload: 'Team Workload',
+}
 function historyRow(r) {
   const top = Object.entries(r.factors || {}).sort((a, b) => b[1] - a[1])[0]
   const scored = r.score !== null && r.score !== undefined
   return {
-    date: new Date(r.day).toISOString().slice(0, 10), score: scored ? r.score : null, success: r.success ?? null, level: r.level || null,
-    delay: scored ? r.delay ?? null : null, open: r.open ?? null, top: scored && top && top[1] > 0 ? { name: FACTOR[top[0]] || top[0], value: top[1] } : null,
+    date: new Date(r.day).toISOString().slice(0, 10),
+    score: scored ? r.score : null,
+    success: r.success ?? null,
+    level: r.level || null,
+    delay: scored ? (r.delay ?? null) : null,
+    open: r.open ?? null,
+    top: scored && top && top[1] > 0 ? { name: FACTOR[top[0]] || top[0], value: top[1] } : null,
   }
 }
 

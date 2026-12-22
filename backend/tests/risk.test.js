@@ -3,7 +3,8 @@ const assert = require('node:assert')
 const { assess, confidence } = require('../utils/risk')
 const { matchNotes } = require('../utils/riskLinks')
 
-const now = Date.parse('2026-12-14T10:00:00Z'), ago = (d) => new Date(now - d * 864e5)
+const now = Date.parse('2026-12-14T10:00:00Z'),
+  ago = (d) => new Date(now - d * 864e5)
 const project = { members: ['a'], dueDate: ago(2) }
 const task = (o) => ({ createdAt: ago(20), updatedAt: ago(20), status: 'To Do', priority: 'High', dueDate: ago(3), ...o })
 
@@ -26,8 +27,14 @@ const busy = [...Array.from({ length: 3 }, (_, i) => mk(i, { status: 'Done', com
 test('risk: every factor is 0-100 and has a detail sentence', () => {
   const a = assess(live, busy, { now })
   assert.deepEqual(a.factors.map((f) => f.key).sort(), ['deadline', 'dependencies', 'resource', 'scope', 'workload'])
-  for (const f of a.factors) { assert.ok(f.value >= 0 && f.value <= 100); assert.ok(f.detail.length > 10) }
-  assert.deepEqual(a.factors.map((f) => f.value), [...a.factors.map((f) => f.value)].sort((x, y) => y - x)) // worst first
+  for (const f of a.factors) {
+    assert.ok(f.value >= 0 && f.value <= 100)
+    assert.ok(f.detail.length > 10)
+  }
+  assert.deepEqual(
+    a.factors.map((f) => f.value),
+    [...a.factors.map((f) => f.value)].sort((x, y) => y - x)
+  ) // worst first
 })
 test('risk: a task that waits for an open task raises the dependency factor; scope grows with new tasks', () => {
   const dep = (a) => assess(live, a, { now }).factors.find((f) => f.key === 'dependencies').value
@@ -37,7 +44,8 @@ test('risk: a task that waits for an open task raises the dependency factor; sco
   assert.ok(scope([...busy, ...Array.from({ length: 6 }, (_, i) => mk(50 + i, { createdAt: ago(3) }))]) > scope(busy))
 })
 test('risk: on-time chance falls as the forecast finish passes the deadline; no deadline = no chance', () => {
-  const slow = assess(live, busy, { now }), fast = assess(live, [...busy.slice(0, 3), mk(99)], { now })
+  const slow = assess(live, busy, { now }),
+    fast = assess(live, [...busy.slice(0, 3), mk(99)], { now })
   assert.ok(fast.success > slow.success)
   assert.equal(assess({ ...live, dueDate: null }, busy, { now }).success, null)
   assert.equal(assess(live, busy.slice(0, 3), { now }).success, 100) // nothing left to do
@@ -61,8 +69,18 @@ test('risk links: Company Brain notes are matched to the top factors only, once 
     { _id: 'n2', kind: 'document', title: 'Lunch menu', text: 'Pizza on Friday.' },
     { _id: 'n3', kind: 'document', title: 'Staffing', text: 'Use a contractor when capacity is short; keep the deadline in view.' },
   ]
-  const factors = [{ key: 'deadline', name: 'Deadline Pressure', value: 90 }, { key: 'resource', name: 'Resource Shortage', value: 75 }, { key: 'scope', name: 'Scope Changes', value: 10 }]
+  const factors = [
+    { key: 'deadline', name: 'Deadline Pressure', value: 90 },
+    { key: 'resource', name: 'Resource Shortage', value: 75 },
+    { key: 'scope', name: 'Scope Changes', value: 10 },
+  ]
   const hits = matchNotes(notes, factors)
-  assert.deepEqual(hits.map((h) => [h.id, h.factor]), [['n1', 'deadline'], ['n3', 'deadline'], ])
+  assert.deepEqual(
+    hits.map((h) => [h.id, h.factor]),
+    [
+      ['n1', 'deadline'],
+      ['n3', 'deadline'],
+    ]
+  )
   assert.ok(!hits.some((h) => h.id === 'n2'))
 })

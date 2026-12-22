@@ -21,8 +21,14 @@ async function riskScan(now = Date.now()) {
   const projects = await Project.find({ status: { $nin: ['Completed', 'Archived'] } }).lean()
   if (!projects.length) return
   const byProject = {}
-  for (const t of await Task.find({ project: { $in: projects.map((p) => p._id) } }).select('-description -attachments').lean()) (byProject[t.project] ||= []).push(t)
-  const saved = await snapshots.load(projects.map((p) => p._id), now - 7 * DAY) // the saved scores of about a week ago
+  for (const t of await Task.find({ project: { $in: projects.map((p) => p._id) } })
+    .select('-description -attachments')
+    .lean())
+    (byProject[t.project] ||= []).push(t)
+  const saved = await snapshots.load(
+    projects.map((p) => p._id),
+    now - 7 * DAY
+  ) // the saved scores of about a week ago
   for (const p of projects) {
     const a = assess(p, byProject[p._id] || [], { now })
     if (a.score == null) continue
@@ -34,7 +40,8 @@ async function riskScan(now = Date.now()) {
       const text = `${head} by ${up.by} points in a week (${Math.round(up.from)}% → ${Math.round(up.to)}%, now ${a.level}).${a.reasons[0] ? ` ${a.reasons[0]}` : ''}`
       const stable = new RegExp(`^${escapeRegex(head)}`)
       const heard = []
-      for (const u of new Set([p.owner, ...admins].map(String))) if (!(await Notification.exists({ user: u, type: 'risk', text: stable, createdAt: { $gte: new Date(now - DAY) } }))) heard.push(u)
+      for (const u of new Set([p.owner, ...admins].map(String)))
+        if (!(await Notification.exists({ user: u, type: 'risk', text: stable, createdAt: { $gte: new Date(now - DAY) } }))) heard.push(u)
       if (heard.length) await notify(heard, text, `/projects/${p._id}`, null, { type: 'risk', title: 'Early Warning' })
       continue
     }
@@ -55,14 +62,18 @@ async function securityScan(now = Date.now()) {
     const head = `Security alert: ${s.key}`
     const stable = new RegExp(`^${escapeRegex(head)}`)
     const heard = []
-    for (const u of admins) if (!(await Notification.exists({ user: u, type: 'system', text: stable, createdAt: { $gte: new Date(now - 6 * 36e5) } }))) heard.push(u)
+    for (const u of admins)
+      if (!(await Notification.exists({ user: u, type: 'system', text: stable, createdAt: { $gte: new Date(now - 6 * 36e5) } }))) heard.push(u)
     if (heard.length) await notify(heard, `${head}. ${s.text}.`, '/admin/audit', null, { type: 'system', title: 'Security Alert' })
   }
 }
 
 async function deadlineScan(now = Date.now()) {
   const today = startOf(now)
-  const due = await Task.find({ status: { $ne: 'Done' }, assignee: { $ne: null }, dueDate: { $gte: new Date(today), $lt: new Date(today + 2 * DAY) } }).select('title assignee dueDate').limit(200).lean()
+  const due = await Task.find({ status: { $ne: 'Done' }, assignee: { $ne: null }, dueDate: { $gte: new Date(today), $lt: new Date(today + 2 * DAY) } })
+    .select('title assignee dueDate')
+    .limit(200)
+    .lean()
   for (const t of due) {
     const when = startOf(t.dueDate) === today ? 'today' : 'tomorrow'
     const text = `Task "${t.title}" is due ${when} (${pretty(t.dueDate)}).`

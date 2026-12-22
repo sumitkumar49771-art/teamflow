@@ -1,4 +1,3 @@
-
 import { createRoot } from 'react-dom/client'
 import { Provider } from 'react-redux'
 import { BrowserRouter } from 'react-router-dom'
@@ -10,7 +9,9 @@ import './index.css'
 createRoot(document.getElementById('root')).render(
   <Provider store={store}>
     <BrowserRouter>
-      <ErrorBoundary scope="app"><App /></ErrorBoundary>
+      <ErrorBoundary scope="app">
+        <App />
+      </ErrorBoundary>
     </BrowserRouter>
   </Provider>
 )
