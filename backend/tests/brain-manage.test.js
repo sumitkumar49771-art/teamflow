@@ -109,3 +109,36 @@ test('knowledge management: add a typed document, edit it, review rule, project 
   assert.equal((await call(boss, 'GET', '/brain')).items.find((i) => i._id === up.id).title, 'Leave policy')
   assert.ok(other.id)
 })
+
+const file = (name, content, extra = {}) => { const f = new FormData(); f.append('file', new Blob([content]), name); for (const [k, v] of Object.entries(extra)) f.append(k, v); return f }
+
+test('duplicates: the same file or the same name is flagged first, and only the person who confirms adds it again', async () => {
+  const KnowledgeFile = require('../models/KnowledgeFile')
+  const boss = await reg('Boss3'); await User.updateOne({ email: 'boss3@t.com' }, { role: 'admin' })
+  const ann = await reg('Ann'), bob = await reg('Bob')
+  const secret = (await call(ann, 'POST', '/projects', { name: 'Secret' })).project._id // Bob is not in it
+  const first = await call(boss, 'POST', '/brain', file('Holiday Calendar.txt', 'Fifteen public holidays for everyone'))
+  assert.equal(first.code, 201)
+  assert.ok((await KnowledgeFile.findOne({ item: first.id })).hash.length === 64, 'the file fingerprint is stored')
+  // same bytes under another name
+  const renamed = await call(ann, 'POST', '/brain', file('copy-of-holidays.txt', 'Fifteen public holidays for everyone'))
+  assert.equal(renamed.code, 409); assert.equal(renamed.duplicate.title, 'Holiday Calendar.txt'); assert.match(renamed.message, /already in Company Brain/)
+  // same name (the extension and the case do not matter), different content
+  const named = await call(ann, 'POST', '/brain', file('x.txt', 'Something else entirely', { title: 'HOLIDAY calendar.pdf' }))
+  assert.equal(named.code, 409, 'the same name'); assert.equal(named.duplicate.id, first.id)
+  // confirming adds it
+  assert.equal((await call(ann, 'POST', '/brain', file('copy-of-holidays.txt', 'Fifteen public holidays for everyone', { force: '1' }))).code, 201)
+  // a typed document and a decision follow the same rule
+  assert.equal((await call(boss, 'POST', '/brain', text('Onboarding', 'Step one', { kind: 'document' }))).code, 201)
+  assert.equal((await call(boss, 'POST', '/brain', text('onboarding', 'Another text', { kind: 'document' }))).code, 409)
+  assert.equal((await call(boss, 'POST', '/brain', text('Onboarding', 'A decision with the same name'))).code, 409)
+  assert.equal((await call(boss, 'POST', '/brain', text('Onboarding', 'Step one', { kind: 'document', force: 'true' }))).code, 201)
+  // the same name in another project is a different document
+  assert.equal((await call(ann, 'POST', '/brain', text('Onboarding', 'For the secret project', { kind: 'document', project: secret }))).code, 201)
+  // nothing is revealed about what the person cannot see: Bob is not in "Secret"
+  const hidden = await call(ann, 'POST', '/brain', file('plan.txt', 'Only for the secret project', { project: secret }))
+  assert.equal(hidden.code, 201)
+  const probe = await call(bob, 'POST', '/brain', file('anything.txt', 'Only for the secret project'))
+  assert.equal(probe.code, 201, 'Bob is not told that this exists')
+  assert.equal((await call(bob, 'POST', '/brain', file('again.txt', 'Only for the secret project'))).code, 409, 'but his own copy is visible to him')
+})

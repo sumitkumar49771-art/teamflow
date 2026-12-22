@@ -7,6 +7,8 @@ const ai = require('../services/ai')
 const { assess } = require('../utils/risk')
 const { asyncHandler: h, httpError } = require('../utils/http')
 const mongoose = require('mongoose')
+const crypto = require('crypto')
+const norm = (t) => String(t || '').toLowerCase().replace(/\.(pdf|docx|txt)$/, '').replace(/\s+/g, ' ').trim() // "Policy.pdf" and "policy" are the same name
 const isId = (x) => /^[a-f\d]{24}$/i.test(String(x || ''))
 
 const isAdmin = (u) => u.role === 'admin'
@@ -111,8 +113,16 @@ exports.create = h(async (req, res) => {
   const name = String(title || req.file?.originalname || '').trim().slice(0, 200)
   if (!name || !text) throw httpError(400, 'A title and some readable text are required (scanned PDFs have no text)')
   if (project && !(await myProjects(req.user)).some((p) => String(p._id) === project)) throw httpError(403, 'You are not in this project')
+  // the same file, or the same name in the same place, is probably a mistake: say so (409) unless the person confirms with force
+  const hash = req.file ? crypto.createHash('sha256').update(req.file.buffer).digest('hex') : null
+  if (!['1', 'true'].includes(String(req.body.force))) {
+    const seen = await Knowledge.find(visible(req.user, await myProjects(req.user))).select('title project').lean() // only what this person may see: nothing is revealed about the rest
+    const same = hash ? new Set((await KnowledgeFile.find({ hash }).select('item').lean()).map((f) => String(f.item))) : new Set()
+    const dup = seen.find((i) => same.has(String(i._id))) || seen.find((i) => norm(i.title) === norm(name) && String(i.project || '') === String(project || ''))
+    if (dup) return res.status(409).json({ message: `“${dup.title}” is already in Company Brain.`, duplicate: { id: String(dup._id), title: dup.title } })
+  }
   const item = await Knowledge.create({ kind: req.file || req.body.kind === 'document' ? 'document' : 'decision', title: name, text, chunks: split(pages, req.file?.originalname.toLowerCase().endsWith('.pdf')).slice(0, 200), project: project || null, createdBy: req.user._id, status: isAdmin(req.user) ? 'approved' : 'pending' })
-  if (req.file) await KnowledgeFile.create({ item: item._id, name: req.file.originalname, data: req.file.buffer }).catch(async (e) => { await item.deleteOne(); throw e })
+  if (req.file) await KnowledgeFile.create({ item: item._id, name: req.file.originalname, hash, data: req.file.buffer }).catch(async (e) => { await item.deleteOne(); throw e })
   res.status(201).json({ id: item.id, status: item.status })
 })
 

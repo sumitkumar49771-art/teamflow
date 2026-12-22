@@ -18,12 +18,12 @@ const call = async (token, method, url, body) => {
 }
 const reg = async (name) => (await call(null, 'POST', '/auth/register', { name, email: `${name.toLowerCase()}@t.com`, password: 'Passw0rd!23' })).token
 const pdf = fs.readFileSync(path.join(__dirname, 'fixtures', 'policy.pdf')) // 3 pages; page 2 is the leave policy
-const upload = (token, bytes, name = 'policy.pdf') => { const f = new FormData(); f.append('title', name); f.append('file', new Blob([bytes]), name); return call(token, 'POST', '/brain', f) }
+const upload = (token, bytes, name = 'policy.pdf', extra = {}) => { const f = new FormData(); f.append('title', name); f.append('file', new Blob([bytes]), name); for (const [k, v] of Object.entries(extra)) f.append(k, v); return call(token, 'POST', '/brain', f) }
 
 // Regression: a small PDF used to fail with "Could not read this file" on the first uploads after a server start.
 test('brain: a small PDF uploads every time, and keeps its page numbers', async () => {
   const token = await reg('Pia')
-  for (let i = 1; i <= 4; i++) assert.equal((await upload(token, pdf, `policy-${i}.pdf`)).code, 201, `upload #${i} must be accepted`)
+  for (let i = 1; i <= 4; i++) assert.equal((await upload(token, pdf, `policy-${i}.pdf`, { force: '1' })).code, 201, `upload #${i} must be accepted`) // the same file four times on purpose: confirmed, so not a duplicate warning
   const doc = await Knowledge.findOne({ title: 'policy-1.pdf' }).lean()
   const pages = doc.chunks.map((c) => c.page)
   assert.deepEqual(pages, [1, 2, 3], 'one chunk per page, numbered from 1')

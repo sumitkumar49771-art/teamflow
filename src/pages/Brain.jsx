@@ -24,6 +24,7 @@ const clean = (t) => t.replace(/\*\*/g, '').replace(/^\s*\* /gm, '• ')
 
 const OK = ['pdf', 'docx', 'txt']; const MAX = 5 * 1024 * 1024
 const size = (n) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)
+const isReady = (x) => !x.error && x.state !== 'done' && x.state !== 'duplicate' // still to be sent
 const checkFile = (f) => (!OK.includes(f.name.split('.').pop().toLowerCase()) ? 'Only PDF, DOCX or TXT' : !f.size ? 'The file is empty' : f.size > MAX ? 'Larger than 5 MB' : '')
 
 // Edit a document or a decision: title, project and (for typed ones) the text
@@ -105,27 +106,43 @@ export default function Brain() {
 
   // ---- upload: several files at once, each one checked, with its own progress
   const patch = (key, p) => setQueue((l) => l.map((x) => (x.key === key ? { ...x, ...p } : x)))
-  const addFiles = (list) => { const picked = [...list]; setQueue((l) => [...l, ...picked.map((file) => ({ file, key: `${file.name}-${file.size}-${Math.random()}`, error: checkFile(file), state: 'ready', pct: 0 }))].slice(0, 10)) } // copied first: the input is emptied right after the pick
-  const upload = () => run(async () => {
-    const ready = queue.filter((x) => !x.error && x.state !== 'done'); let ok = 0; let bad = 0
-    for (const it of ready) {
-      patch(it.key, { state: 'uploading', pct: 0 })
-      try {
-        const body = new FormData(); if (ready.length === 1 && upTitle.trim()) body.append('title', upTitle.trim()); body.append('project', upProject); body.append('file', it.file)
-        const r = await api.post('/brain', body, { onUploadProgress: (e) => patch(it.key, { pct: e.total ? Math.round((e.loaded / e.total) * 100) : 0 }) })
-        patch(it.key, { state: 'done', pct: 100, msg: r.data.status === 'pending' ? 'Waiting for admin approval' : 'Added' }); ok++
-      } catch (e) { patch(it.key, { state: 'failed', error: e.response?.data?.message || 'Upload failed' }); bad++ }
+  const addFiles = (list) => { const picked = [...list]; setQueue((l) => [...l, ...picked.map((file, idx) => ({ file, key: `${file.name}-${file.size}-${Math.random()}`, error: checkFile(file) || (l.some((x) => x.state !== 'done' && x.file.name === file.name && x.file.size === file.size) || picked.slice(0, idx).some((o) => o.name === file.name && o.size === file.size) ? 'Already in this list' : ''), state: 'ready', pct: 0 }))].slice(0, 10)) } // copied first: the input is emptied right after the pick
+  // sends one file; `force` adds it even though it looks like a copy of something already there
+  const sendOne = async (it, title, force) => {
+    patch(it.key, { state: 'uploading', pct: 0, dup: null })
+    try {
+      const body = new FormData(); if (title) body.append('title', title); body.append('project', upProject); body.append('file', it.file); if (force) body.append('force', '1')
+      const r = await api.post('/brain', body, { onUploadProgress: (e) => patch(it.key, { pct: e.total ? Math.round((e.loaded / e.total) * 100) : 0 }) })
+      patch(it.key, { state: 'done', pct: 100, msg: r.data.status === 'pending' ? 'Waiting for admin approval' : 'Added' }); return 'ok'
+    } catch (e) {
+      const d = e.response?.status === 409 && e.response.data.duplicate
+      if (d) { patch(it.key, { state: 'duplicate', dup: d.title }); return 'dup' }
+      patch(it.key, { state: 'failed', error: e.response?.data?.message || 'Upload failed' }); return 'bad'
     }
+  }
+  const upload = () => run(async () => {
+    const ready = queue.filter(isReady); const res = []
+    for (const it of ready) res.push(await sendOne(it, ready.length === 1 && upTitle.trim(), false))
+    const n = (k) => res.filter((x) => x === k).length
     setUpTitle(''); await load()
-    setMsg(`${ok} file${ok === 1 ? '' : 's'} added${!admin && ok ? '. An admin has to approve them before answers use them' : ''}${bad ? `, ${bad} failed` : ''}`)
+    setMsg(`${n('ok')} file${n('ok') === 1 ? '' : 's'} added${!admin && n('ok') ? '. An admin has to approve them before answers use them' : ''}${n('dup') ? `, ${n('dup')} already in Company Brain (choose Upload anyway to add it again)` : ''}${n('bad') ? `, ${n('bad')} failed` : ''}`)
   })
+  const again = (it) => run(async () => { await sendOne(it, '', true); await load() })
+  // a typed document or decision with the name of an existing one: ask before adding it
+  const postItem = async (body) => {
+    try { return await api.post('/brain', body) } catch (e) {
+      const d = e.response?.status === 409 && e.response.data.duplicate; if (!d) throw e
+      if (!(await confirmAsk(`“${d.title}” is already in Company Brain. Add this one anyway?`, { title: 'Looks like a copy', confirmLabel: 'Add anyway' }))) return null
+      body.append('force', '1'); return api.post('/brain', body)
+    }
+  }
   const writeDoc = () => run(async () => {
     const body = new FormData(); body.append('title', wTitle); body.append('text', wText); body.append('kind', 'document'); body.append('project', upProject)
-    const r = await api.post('/brain', body); setWTitle(''); setWText(''); setWriting(false); await load(); setMsg(r.data.status === 'pending' ? 'Sent for admin approval' : 'Saved')
+    const r = await postItem(body); if (!r) return; setWTitle(''); setWText(''); setWriting(false); await load(); setMsg(r.data.status === 'pending' ? 'Sent for admin approval' : 'Saved')
   })
   const saveDecision = () => run(async () => {
     const body = new FormData(); body.append('title', kbTitle); body.append('text', kbText); body.append('project', upProject)
-    const r = await api.post('/brain', body); setKbTitle(''); setKbText(''); await load(); setMsg(r.data.status === 'pending' ? 'Sent for admin approval' : 'Saved')
+    const r = await postItem(body); if (!r) return; setKbTitle(''); setKbText(''); await load(); setMsg(r.data.status === 'pending' ? 'Sent for admin approval' : 'Saved')
   })
   const search = () => run(async () => setFound(find.trim() || findProject ? (await api.get('/brain', { params: { q: find, project: findProject } })).data.items : null))
   const del = async (i) => {
@@ -202,12 +219,13 @@ export default function Brain() {
                   <FileText size={15} className="shrink-0 text-red-500" /><span className="min-w-0 flex-1 truncate font-medium text-slate-800">{x.file.name}</span><span className="text-slate-500">{size(x.file.size)}</span>
                   {x.state === 'uploading' && <span className="w-24"><span className="block h-1.5 overflow-hidden rounded-full bg-slate-200"><span className="block h-full bg-indigo-500" style={{ width: `${x.pct}%` }} /></span></span>}
                   {x.state === 'done' && <span className="font-semibold text-emerald-700">{x.msg}</span>}
+                  {x.state === 'duplicate' && <><span className="font-semibold text-amber-700">Already added as “{x.dup}”</span><button className="font-semibold text-indigo-600 underline" onClick={() => again(x)}>Upload anyway</button></>}
                   {x.error && <span role="alert" className="font-semibold text-red-600">{x.error}</span>}
                   {x.state !== 'uploading' && <button aria-label={`Remove ${x.file.name}`} className="text-slate-400 hover:text-slate-700" onClick={() => setQueue((l) => l.filter((y) => y.key !== x.key))}><X size={14} /></button>}</li>)}</ul>}
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <select aria-label="Belongs to" className={`${field} sm:!w-64`} value={upProject} onChange={(e) => setUpProject(e.target.value)}><option value="">Belongs to: whole company</option>{data.projects.map((p) => <option key={p._id} value={p._id}>Belongs to: {p.name}</option>)}</select>
-                  {queue.filter((x) => !x.error && x.state !== 'done').length === 1 && <input className={`${field} sm:!w-64`} value={upTitle} onChange={(e) => setUpTitle(e.target.value)} placeholder="Title (optional)" />}
-                  <button className={`${btn} ml-auto`} disabled={busy || !queue.some((x) => !x.error && x.state !== 'done')} onClick={upload}>Upload{queue.filter((x) => !x.error && x.state !== 'done').length > 1 ? ` ${queue.filter((x) => !x.error && x.state !== 'done').length} files` : ''}</button>
+                  {queue.filter(isReady).length === 1 && <input className={`${field} sm:!w-64`} value={upTitle} onChange={(e) => setUpTitle(e.target.value)} placeholder="Title (optional)" />}
+                  <button className={`${btn} ml-auto`} disabled={busy || !queue.some(isReady)} onClick={upload}>Upload{queue.filter(isReady).length > 1 ? ` ${queue.filter(isReady).length} files` : ''}</button>
                   {queue.some((x) => x.state === 'done') && <button className={link} onClick={() => setQueue((l) => l.filter((x) => x.state !== 'done'))}>Clear finished</button>}</div>
                 {!admin && <p className="mt-2 text-xs text-slate-500">What you add is checked by an admin before answers use it.</p>}</div>
               <div>{!writing ? <button className={link} onClick={() => setWriting(true)}><PenLine size={13} className="mr-1 inline" />Write a document instead</button>
