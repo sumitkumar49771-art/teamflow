@@ -89,6 +89,11 @@ export default function Home() {
           </ul>
         </section>
       </main>
+
+      <footer className="mx-auto flex max-w-6xl gap-5 px-5 pb-8 text-sm text-violet-100/75 sm:px-8">
+        <a href="/privacy.html" className="hover:text-white">Privacy Policy</a>
+        <a href="/terms.html" className="hover:text-white">Terms of Service</a>
+      </footer>
     </div>
   )
 }

@@ -316,9 +316,10 @@ export function ChatBox({ channel, height = 'h-96', others = 1, readOnly = false
     setOlder(false)
   }
   // scroll down for a new message, but not when older ones were added at the top
+  const newestId = msgs[msgs.length - 1]?.id
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'nearest' })
-  }, [msgs[msgs.length - 1]?.id])
+  }, [newestId])
   // opening a chat (or a new message arriving while it is open and visible) marks it seen
   const last = msgs[msgs.length - 1]
   const lastFromOther = !!last && last.sender.id !== me.id

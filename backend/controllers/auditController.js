@@ -188,7 +188,7 @@ exports.security = h(async (req, res) => {
       .lean(),
   ])
   let suspicious = []
-  if (scope.level === 'admin') suspicious = (await detect(since)).map(({ key, ...x }) => x)
+  if (scope.level === 'admin') suspicious = (await detect(since)).map(({ key: _key, ...x }) => x)
   res.json({
     days,
     level: scope.level,

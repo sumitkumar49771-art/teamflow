@@ -36,16 +36,6 @@ const chain = (...blocks) =>
     blocks.slice(1).map((_b, i) => [`n${i}`, 'out', `n${i + 1}`])
   )
 const M = (n) => require(`../models/${n}`)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const until = async (fn) => {
-  const end = Date.now() + 6000
-  for (;;) {
-    const v = await fn()
-    if (v) return v
-    if (Date.now() > end) throw new Error('timed out')
-    await sleep(40)
-  }
-}
 const notes = (u, re) =>
   M('Notification')
     .find({ user: u._id })

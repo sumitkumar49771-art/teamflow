@@ -263,12 +263,6 @@ function Showcase({ mode }) {
 
 // Illustration for the admin portal: server rack, dashboard laptop and an ADMIN shield (inline SVG, no image file needed)
 function AdminArt() {
-  const bars = [
-    [0, 62],
-    [1, 54],
-    [2, 70],
-    [3, 48],
-  ]
   return (
     <svg
       viewBox="0 0 860 400"

@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { Routes, Route } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { boot, startSession } from './store'
 import Layout from './pages/Layout'
 import AdminLayout from './pages/AdminLayout'
 import Auth from './pages/Auth'
 import Home from './pages/Home'
+import NotFound from './pages/NotFound'
 import { Splash, ConfirmHost, btn } from './ui'
 // pages load when they are first opened, so the first screen downloads far less code
 const named = (load, key) => lazy(() => load().then((m) => ({ default: m[key] })))
@@ -35,7 +36,6 @@ const Settings = lazy(() => import('./pages/Settings'))
 
 export default function App() {
   const dispatch = useDispatch()
-  const { pathname } = useLocation()
   const { user: me, ready, offline } = useSelector((s) => s.auth)
   useEffect(() => {
     dispatch(boot())
@@ -62,14 +62,14 @@ export default function App() {
   return (
     <>
       <div key={shell} className="shell-in">
-        <Routing me={me} pathname={pathname} />
+        <Routing me={me} />
       </div>
       <ConfirmHost />
     </>
   )
 }
 
-function Routing({ me, pathname }) {
+function Routing({ me }) {
   if (!me)
     return (
       <Suspense fallback={<Splash />}>
@@ -81,7 +81,7 @@ function Routing({ me, pathname }) {
           <Route path="/reset-password" element={<Auth portal="user" mode="reset" />} />
           <Route path="/admin/login" element={<Auth portal="admin" mode="login" />} />
           <Route path="/admin/register" element={<Auth portal="admin" mode="register" />} />
-          <Route path="*" element={<Navigate to={pathname.startsWith('/admin') ? '/admin/login' : '/login'} replace />} />
+          <Route path="*" element={<NotFound me={me} />} />
         </Routes>
       </Suspense>
     )
@@ -107,7 +107,7 @@ function Routing({ me, pathname }) {
             <Route path="workflows" element={<Workflows />} />
             <Route path="settings" element={<Settings />} />
           </Route>
-          <Route path="*" element={<Navigate to="/admin" replace />} />
+          <Route path="*" element={<NotFound me={me} />} />
         </Routes>
       </Suspense>
     )
@@ -130,7 +130,7 @@ function Routing({ me, pathname }) {
           <Route path="audit" element={<AuditTrail />} />
           <Route path="settings" element={<Settings />} />
         </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound me={me} />} />
       </Routes>
     </Suspense>
   )

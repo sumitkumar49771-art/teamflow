@@ -43,7 +43,7 @@ test('chat history: follow-ups share one chat, the AI sees the earlier turn, cha
   await User.updateOne({ email: 'boss@t.com' }, { role: 'admin' })
   const aman = await reg('Aman'),
     other = await reg('Other')
-  const pid = (await call(aman, 'POST', '/projects', { name: 'Apollo' }))._id || (await call(aman, 'GET', '/projects')).projects[0]._id
+  await call(aman, 'POST', '/projects', { name: 'Apollo' })
   const doc = await call(boss, 'POST', '/brain', text('Leave rule', 'Employees get twelve casual leaves', { kind: 'document' }))
   assert.equal(doc.code, 201)
   const real = { enabled: ai.enabled, complete: ai.complete }
