@@ -17,7 +17,7 @@ export const AUTH_CSS = `
 .au-field { background: var(--field); border: 1px solid var(--line); transition: border-color .15s, box-shadow .15s }
 .au-field:focus-within { border-color: #a78bfa; box-shadow: 0 0 0 4px rgba(124,58,237,.28) }
 .au-field.bad { border-color: #f87171 }
-.au-main .au-card { background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 30px 80px -30px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.05) }
+.au-card { background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 30px 80px -30px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.05) }
 .au-art { -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 84%, transparent), linear-gradient(to bottom, transparent, #000 26%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent, #000 14%, #000 84%, transparent), linear-gradient(to bottom, transparent, #000 26%); mask-composite: intersect }
 .au-in { animation: au-in .45s ease-out both }
 @keyframes au-in { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
@@ -36,7 +36,7 @@ export const AUTH_PRO_CSS = `
 .au-pro .au-grad { background: linear-gradient(90deg,#2563eb,#4f46e5); box-shadow: 0 10px 26px -10px rgba(37,99,235,.7) }
 .au-pro .au-title-acc { background: linear-gradient(90deg,#60a5fa,#a5b4fc); -webkit-background-clip: text; background-clip: text; color: transparent }
 .au-pro .au-field:focus-within { border-color: #60a5fa; box-shadow: 0 0 0 4px rgba(59,130,246,.22) }
-.au-pro .au-main .au-card { box-shadow: 0 30px 80px -30px rgba(0,0,0,.75), 0 0 0 1px rgba(96,165,250,.06), inset 0 1px 0 rgba(255,255,255,.06) }
+.au-pro .au-card { box-shadow: 0 30px 80px -30px rgba(0,0,0,.75), 0 0 0 1px rgba(96,165,250,.06), inset 0 1px 0 rgba(255,255,255,.06) }
 .au-pro input::placeholder { color: #7886ad }
 .au-pro input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px #080e22 inset }
 .au-pro :focus-visible { outline-color: #93c5fd }
@@ -329,7 +329,7 @@ export default function Auth({ portal, mode: m }) {
 
       {admin && !forgot && !reset ? <AdminShowcase /> : <Showcase mode={mode} />}
 
-      <main className={`${admin ? '' : 'au-main '}relative flex items-center justify-center px-4 py-8 sm:px-8 lg:px-12`}>
+      <main className="au-main relative flex items-center justify-center px-4 py-8 sm:px-8 lg:px-12">
         <div className="absolute right-8 top-8 hidden lg:block"><HomeLink /></div>
         <form key={`${portal}-${mode}`} onSubmit={submit} noValidate={false} className="au-card au-in w-full max-w-[470px] rounded-[28px] px-6 py-8 sm:px-10 sm:py-10">
           <div className="au-head mb-7 text-center">
