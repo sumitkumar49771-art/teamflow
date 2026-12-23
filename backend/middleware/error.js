@@ -21,7 +21,10 @@ exports.errorHandler = (err, _req, res, _next) => {
     status = 400
     message = 'Invalid JSON body'
   }
-  if (status >= 500) console.error(err)
+  if (status >= 500) {
+    console.error(err)
+    require('../services/monitor').report(err)
+  }
   // In production an unexpected crash only says "Server error" (the details stay in the log). A 503 raised on purpose by our own code
   // ("uploads are not set up", "AI is not set up") is written for the person, so it is shown as it is.
   const hide = status >= 500 && !(err.status === 503 && err.expose !== false) && process.env.NODE_ENV === 'production'

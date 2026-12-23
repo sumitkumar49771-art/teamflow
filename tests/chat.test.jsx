@@ -3,7 +3,7 @@ import { afterEach, beforeAll, expect, test } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
-import { ChatBox } from '../src/pages/Chat'
+import { ChatBox, HelpChat } from '../src/pages/Chat'
 import { api } from '../src/api'
 import { login, store } from '../src/store'
 
@@ -46,4 +46,15 @@ test('typing a message and pressing Send posts it and shows it', async () => {
   expect(sent[0]).toMatchObject({ channel: 'team', text: 'My reply' })
   expect(await screen.findByText('My reply')).toBeTruthy()
   expect(box.value).toBe('')
+})
+
+test('help chat still renders after moving to its own file', () => {
+  render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <HelpChat />
+      </MemoryRouter>
+    </Provider>
+  )
+  expect(screen.getByPlaceholderText('Ask me anything...')).toBeTruthy()
 })
