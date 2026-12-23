@@ -27,9 +27,7 @@ export default class ErrorBoundary extends Component {
     return (
       <div role="alert" className={`grid place-items-center px-4 ${app ? 'min-h-screen' : 'py-16'}`}>
         <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-          <span className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white">
-            TF
-          </span>
+          <img src="/icon.svg" alt="" className="mx-auto mb-4 h-12 w-12" />
           <div className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full bg-amber-50 text-amber-500">
             <AlertTriangle size={20} />
           </div>

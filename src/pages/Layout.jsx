@@ -141,6 +141,8 @@ export default function Layout() {
         <div className="mb-8 flex items-center gap-2.5 px-2 [@media(max-height:900px)]:mb-5">
           {ws.logo ? (
             <img src={ws.logo} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover" />
+          ) : ws.name === 'TeamFlow' ? (
+            <img src="/icon.svg" alt="" className="h-9 w-9 shrink-0 drop-shadow-md" />
           ) : (
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-indigo-400 to-violet-500 text-xs font-bold text-white shadow-lg shadow-indigo-500/30">
               {initialsOf(ws.name)}
@@ -170,9 +172,7 @@ export default function Layout() {
       <div className={`scrim ${open ? 'is-open' : ''}`} onClick={() => setOpen(false)} aria-hidden="true" />
       <main className="flex-1 min-w-0 p-3 pb-28 sm:p-4 sm:pb-28 md:p-5 md:pb-5">
         <header className="sticky top-0 z-20 -mx-3 mb-4 flex items-center gap-2 border-b border-slate-200/70 bg-white/55 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur sm:-mx-4 sm:gap-3 sm:px-4 md:static md:mx-0 md:mb-5 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white shadow-md shadow-indigo-500/30 md:hidden">
-            TF
-          </span>
+          <img src="/icon.svg" alt="" className="h-9 w-9 shrink-0 drop-shadow-md md:hidden" />
           <HeaderSearch />
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-4">
             <span className="hidden sm:flex items-center gap-1.5 text-sm">

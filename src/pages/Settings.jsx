@@ -388,6 +388,8 @@ function WorkspaceCard({ compact = false }) {
           <div className="flex items-center gap-4">
             {ws.logo ? (
               <img src={ws.logo} alt="Workspace logo" className="h-16 w-16 rounded-2xl object-cover ring-2 ring-pj-line" />
+            ) : ws.name === 'TeamFlow' ? (
+              <img src="/icon.svg" alt="TeamFlow logo" className="h-16 w-16" />
             ) : (
               <span className="grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-indigo-400 to-violet-500 text-lg font-bold text-white">
                 {initialsOf(ws.name)}

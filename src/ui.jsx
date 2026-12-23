@@ -229,9 +229,7 @@ export const Splash = () => {
   return (
     <div className="grid min-h-screen place-items-center" role="status" aria-label="Loading TeamFlow">
       <div className="flex flex-col items-center gap-4">
-        <span className="breathe grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-lg font-bold text-white">
-          TF
-        </span>
+        <img src="/icon.svg" alt="" className="breathe h-14 w-14" />
         <span className="flex items-center gap-2 text-sm text-slate-500">
           <Loader2 size={15} className="spinner" /> Loading your workspace…
         </span>
