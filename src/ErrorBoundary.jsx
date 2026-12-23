@@ -1,3 +1,4 @@
+import { reportError } from './reportErrors'
 import { Component } from 'react'
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react'
 
@@ -15,6 +16,7 @@ export default class ErrorBoundary extends Component {
     return { error }
   }
   componentDidCatch(error, info) {
+    reportError(error)
     console.error('Screen crashed:', error, info?.componentStack)
   }
   render() {

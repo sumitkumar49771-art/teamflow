@@ -43,6 +43,16 @@ app.use(
 const dbUp = () => mongoose.connection.readyState === 1
 app.use(metrics.middleware)
 app.get('/api/health', (_req, res) => res.json({ ok: true, db: dbUp() ? 'up' : 'down' }))
+// errors from the browser (see src/reportErrors.js); limited so it cannot be used to flood Sentry
+app.post('/api/client-error', (req, res) => {
+  const { message, page } = req.body || {}
+  if (message && require('./utils/limit').allow(`client-error:${req.ip}`, 10, 15 * 60000)) {
+    const err = new Error(`Browser (${String(page).slice(0, 100)}): ${String(message).slice(0, 2000)}`)
+    console.error(err.message)
+    require('./services/monitor').report(err)
+  }
+  res.status(204).end()
+})
 // database unreachable: answer at once instead of making every request wait 10 seconds. It reconnects by itself.
 app.use('/api', (_req, res, next) => (dbUp() ? next() : res.status(503).json({ message: 'The database is reconnecting. Please try again in a moment.' })))
 app.use('/api/admin', adminR)

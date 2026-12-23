@@ -3,7 +3,7 @@ import { afterEach, beforeAll, expect, test } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
-import { ChatBox, HelpChat } from '../src/pages/Chat'
+import Chat, { ChatBox, HelpChat } from '../src/pages/Chat'
 import { api } from '../src/api'
 import { login, store } from '../src/store'
 
@@ -57,4 +57,15 @@ test('help chat still renders after moving to its own file', () => {
     </Provider>
   )
   expect(screen.getByPlaceholderText('Ask me anything...')).toBeTruthy()
+})
+
+test('the whole chat page renders after the split', () => {
+  const view = render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <Chat />
+      </MemoryRouter>
+    </Provider>
+  )
+  expect(view.container.firstChild).toBeTruthy()
 })

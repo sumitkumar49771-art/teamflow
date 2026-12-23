@@ -5,6 +5,7 @@ import { store } from './store'
 import App from './App'
 import ErrorBoundary from './ErrorBoundary'
 import './index.css'
+import './reportErrors'
 
 createRoot(document.getElementById('root')).render(
   <Provider store={store}>
